@@ -210,7 +210,7 @@ class Game(private val project: Project) : Disposable {
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
-        idle.stop(); arena.stopAttract(); arena.qr = null
+        idle.stop(); arena.stopAttract(); arena.qr = null; arena.card = null
         showHunks(offer)
         val sub = when (offer.source) {
             "LIVE" -> "NO CODING · Junie just wrote two changes to $champName's code · yours fights for 20 s"
@@ -355,10 +355,26 @@ class Game(private val project: Project) : Disposable {
                     // result screen: bars frozen at the final hp, the winner marked; the between-fights header only after the 6-s hold
                     arena.winnerWord = if (r.reason == "standoff") "HOLDS" else "WINNER"
                     arena.winnerSide = if (r.challengerWon) 2 else 1
-                    javax.swing.Timer(6000) { if (!fighting && !crowning && arena.choice == null) { headerBetweenFights(); arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true) } }.apply { isRepeats = false; start() }
+                    // review r6 §14: the result is the champion card. Tag, line, sentence, hp and seconds all come from this fight.
+                    val secs = "%.1f".format(r.ticks.size / 10.0)
+                    val champLine = if (r.challengerWon) null else championLine(r, oldChampion)
+                    arena.card = if (r.challengerWon) ArenaPanel.ResultCard("VISITOR $round", "TOOK THE TITLE", winLine, why, "beat $rival · ${r.challHp} – ${r.champHp} · $secs s")
+                        else ArenaPanel.ResultCard(rival, if (r.reason == "standoff") "HOLDS" else "DEFENDS ×$reign",
+                            champLine?.second?.substringBefore("//")?.trim().orEmpty(), champLine?.second?.substringAfter("//", "")?.trim().orEmpty(),
+                            "${if (r.reason == "standoff") "vs" else "beat"} VISITOR $round · ${r.champHp} – ${r.challHp} · $secs s")
+                    // after the hold (and after the initials, however long they take) the ready screen, with the card in the corner for 10 s
+                    val gen = ++resultGen
+                    lateinit var toReady: javax.swing.Timer
+                    toReady = javax.swing.Timer(6000) {
+                        if (gen != resultGen || fighting || arena.choice != null) return@Timer
+                        if (crowning || System.currentTimeMillis() < resultUntil) { toReady.initialDelay = 300; toReady.restart(); return@Timer }
+                        headerBetweenFights(); arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true); arena.cardToCorner()
+                    }.apply { isRepeats = false; start() }
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)
-                    if (r.challengerWon) writeChampion(newChampion) { showChampion(changed); crown(round, why, changed) } else showChampion(null)
+                    // the editor below scrolls to the winning line and flashes its band twice (the visitor's file for a new champion: bot.js is being rewritten)
+                    if (r.challengerWon) { changed?.let { challTrace?.flash(it) }; writeChampion(newChampion) { showChampion(changed); crown(round, why, changed) } }
+                    else { showChampion(null); champLine?.let { champTrace?.flash(it.first) } }
                     if (!r.challengerWon && next?.isDone == true && next?.getNow(null) != null) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
                     else if (next == null) nextButton.isEnabled = true
                     listeners.forEach { it() }
@@ -385,6 +401,7 @@ class Game(private val project: Project) : Disposable {
         dlg.show()
         champName = unique(dlg.initials, taken)
         // the QR carries the winner's tag too, so caption, payload and ticker name the same player (review r5: "VISITOR 2" vs ZED)
+        arena.card?.let { it.tag = champName; arena.repaint() }
         lastCard?.let { arena.qrCaption = "$champName · TAKE YOUR CARD"   /* review r6: the longer caption ran past the island */; arena.qr = Qr.of(it(champName)) }
         nameFile.writeText(champName)
         history.appendText("${Instant.now()} visitor=$visitor name=$champName crowned\n")
@@ -399,6 +416,16 @@ class Game(private val project: Project) : Disposable {
         if (next?.isDone == true && next?.getNow(null) != null) nextButton.isEnabled = true
     }
     private var crowning = false
+    private var resultGen = 0
+
+    /** The champion's line on a defence: the one that landed its last blow, else (standoff, no blow) the one that ran most.
+     *  0-based index and the line's text in the champion's file as it fought. */
+    private fun championLine(r: FightResult, file: File): Pair<Int, String>? {
+        val at = r.ticks.lastOrNull { t -> t.events.any { it.startsWith("0:hit") } }?.aLine
+            ?: r.ticks.mapNotNull { it.aLine }.groupingBy { it.substringBefore(':') }.eachCount().maxByOrNull { it.value }?.key
+        val n = at?.substringBefore(':')?.toIntOrNull()?.minus(1) ?: return null
+        return file.readLines().getOrNull(n)?.let { n to it }
+    }
 
     private class NameTag(val text: String) : com.intellij.openapi.editor.EditorCustomElementRenderer {
         override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =

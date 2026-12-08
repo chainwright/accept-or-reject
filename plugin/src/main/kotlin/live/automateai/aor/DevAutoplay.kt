@@ -156,6 +156,7 @@ class DevAutoplay : ProjectActivity {
             fun shot(tag: String) = shots?.let { d -> SwingUtilities.invokeAndWait { snap(File(d, "%02d_%s.png".format(step++, tag))) } }
             while (played < rounds) {
                 while (!game.readyForNext) Thread.sleep(500)
+                Thread.sleep(1200)   // past the 0.3-s shrink of the champion card into the corner
                 shot("ready")
                 val pick = if (Math.random() < 0.5) "Accept A" else "Accept B"
                 Thread {
@@ -165,9 +166,22 @@ class DevAutoplay : ProjectActivity {
                 }.start()
                 ApplicationManager.getApplication().invokeLater { game.playRound() }   // IDE queue: write-safe, like a key press
                 Thread.sleep(8000); shot("fight")
+                // the 6-s result: the champion card (after the initials dialog, if the visitor took the title)
+                var waited = 0
+                while (waited < 60_000 && !(game.arena.cardOnResult && !InitialsDialog.showing)) { Thread.sleep(200); waited += 200 }
+                if (waited < 60_000) {
+                    Thread.sleep(800)   // a new champion's initials dialog opens just after the card (08.12 run: the shot caught the dialog)
+                    while (InitialsDialog.showing) Thread.sleep(200)
+                    Thread.sleep(900); shot("result")
+                }
                 played++
                 thisLogger().warn("AOR autoplay: round $played clicked $pick")
             }
+            // the ready screen once the corner card has gone (10 s after it moved there)
+            while (!game.readyForNext) Thread.sleep(500)
+            shot("ready"); var w = 0
+            while (game.arena.card != null && w < 30_000) { Thread.sleep(250); w += 250 }
+            shot("cardgone")
             Thread.sleep((System.getProperty("aor.endwait") ?: "25").toLong() * 1000); shot("end")
             thisLogger().warn("AOR autoplay: done $played rounds")
         }.start()

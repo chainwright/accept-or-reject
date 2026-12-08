@@ -34,7 +34,29 @@ class LineTrace(private val editor: Editor, private val color: Color) {
         }
     }
 
+    private var flashTimer: javax.swing.Timer? = null
+    private val flashAttrs = TextAttributes().apply { backgroundColor = Color(color.red, color.green, color.blue, 170) }
+
+    /** Result screen (review r6 §14): scroll to [line] (0-based) and flash its band twice, 2 × 200 ms, then leave it lit. */
+    fun flash(line: Int) {
+        if (editor.isDisposed || line !in 0 until editor.document.lineCount) return
+        flashTimer?.stop()
+        editor.scrollingModel.scrollTo(com.intellij.openapi.editor.LogicalPosition(line, 0), com.intellij.openapi.editor.ScrollType.CENTER)
+        fun setBand(a: TextAttributes?) {
+            band?.let { if (it.isValid) editor.markupModel.removeHighlighter(it) }
+            band = a?.let { editor.markupModel.addLineHighlighter(line, HighlighterLayer.SELECTION + 1, it) }
+        }
+        setBand(flashAttrs)
+        var step = 0
+        flashTimer = javax.swing.Timer(200) {
+            step++
+            if (editor.isDisposed) { flashTimer?.stop(); return@Timer }
+            when (step) { 1, 3 -> setBand(null); 2 -> setBand(flashAttrs); else -> { setBand(bandAttrs); flashTimer?.stop() } }
+        }.apply { start() }
+    }
+
     fun reset() {
+        flashTimer?.stop()
         dim.values.forEach { editor.markupModel.removeHighlighter(it) }; dim.clear()
         band?.let { editor.markupModel.removeHighlighter(it) }; band = null
         gutter.values.forEach { editor.markupModel.removeHighlighter(it) }; gutter.clear(); counts.clear()
