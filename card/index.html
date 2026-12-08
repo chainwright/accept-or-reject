@@ -5,69 +5,162 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Accept or Reject · your card</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
-  /* booth palette (ArenaPanel / Booth.kt): same colours the visitor just saw on the big screen */
-  :root { --bg:#0E0F13; --card:#1A1C22; --gold:#F5C451; --coral:#FF6A5C; --ink:#F2F4F6; --muted:#A2A8B4; --live:#3EDE86; --band:#2A2410; }
+  /* review r7 change 3: the take-home is a picture (1080×1350) with Save and Share; fonts are served from here, not Google */
+  @font-face { font-family:'JBM'; src:url('fonts/jbm-400.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'JBM'; src:url('fonts/jbm-800.woff2') format('woff2'); font-weight:800; font-display:swap; }
+  /* booth palette (ArenaPanel / Booth.kt): the colours the visitor just saw on the big screen */
+  :root { --bg:#0E0F13; --card:#1A1C22; --gold:#F5C451; --coral:#FF6A5C; --ink:#F2F4F6; --muted:#A2A8B4; --band:#2A2410; }
   * { box-sizing:border-box; margin:0; }
-  html,body { background:var(--bg); color:var(--ink); font-family:'JetBrains Mono',ui-monospace,Menlo,monospace; }
-  body { min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:24px 16px 32px; gap:20px; }
-  .card { width:100%; max-width:440px; background:var(--card); border-top:3px solid var(--gold); border-radius:14px; padding:24px 22px 22px; box-shadow:0 18px 50px rgba(0,0,0,.45); }
-  .top { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; align-items:baseline; white-space:nowrap; font-size:12px; letter-spacing:.12em; color:var(--muted); text-transform:uppercase; }
-  .tag { font-size:clamp(56px,18vw,88px); font-weight:800; color:var(--gold); line-height:1; margin:18px 0 6px; letter-spacing:-.02em; word-break:break-all; }
-  .verdict { font-size:20px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
-  .verdict.won { color:var(--ink); } .verdict.lost { color:var(--coral); } .verdict.standoff { color:var(--muted); }
-  .score { margin-top:6px; font-size:14px; color:var(--muted); }
-  .label { margin-top:22px; font-size:11px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
-  .code { margin-top:8px; background:var(--band); border-left:3px solid var(--gold); border-radius:6px; padding:12px 12px; font-size:14px; line-height:1.5; color:var(--gold); white-space:pre-wrap; word-break:break-word; }
-  .why { margin-top:10px; font-size:15px; line-height:1.5; color:var(--ink); }
-  .why::before { content:"Junie: "; color:var(--muted); }
-  .foot { margin-top:22px; padding-top:14px; border-top:1px solid #2A2D35; font-size:12px; line-height:1.6; color:var(--muted); }
-  .foot b { color:var(--ink); font-weight:700; }
+  html,body { background:var(--bg); color:var(--ink); font-family:'JBM',ui-monospace,Menlo,monospace; }
+  body { min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:20px 16px 32px; gap:16px; }
+  #pic { width:100%; max-width:440px; aspect-ratio:4/5; border-radius:14px; box-shadow:0 18px 50px rgba(0,0,0,.45); background:var(--card); display:block; }
+  .row { display:flex; gap:10px; width:100%; max-width:440px; }
+  button { flex:1; font:800 16px/1 'JBM',ui-monospace,monospace; letter-spacing:.06em; padding:16px 12px; border-radius:12px; border:0; cursor:pointer; }
+  #save { background:var(--gold); color:#14120A; }
+  #share { background:#262931; color:var(--ink); }
+  button:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
   .hint { max-width:440px; font-size:12px; color:var(--muted); text-align:center; line-height:1.6; }
-  .empty .tag { font-size:40px; }
-  a { color:var(--gold); }
+  .what { max-width:440px; font-size:13px; color:var(--muted); line-height:1.6; }
+  .what b { color:var(--ink); }
 </style>
 </head>
 <body>
-<main class="card" id="card" aria-live="polite">
-  <div class="top"><span>Accept or Reject</span><span id="visitor"></span></div>
-  <div class="tag" id="tag">ACCEPT<br>OR REJECT</div>
-  <div class="verdict" id="verdict"></div>
-  <div class="score" id="score"></div>
-  <div id="pickwrap" hidden>
-    <div class="label" id="picklabel">The change you picked</div>
-    <div class="code" id="code"></div>
-    <div class="why" id="why"></div>
-  </div>
-  <div class="foot"><b>A fighting game played inside IntelliJ IDEA.</b> Junie writes two changes to the champion bot's code. You pick one with A or B, and the IDE runs the fight, marking the line that fired on every hit.</div>
-</main>
-<p class="hint" id="hint">Screenshot this card to keep it. Nothing about you is stored: the card is drawn from the link itself.</p>
+<img id="pic" alt="Your Accept or Reject card">
+<div class="row" id="buttons" hidden>
+  <button id="save" type="button">Save image</button>
+  <button id="share" type="button">Share</button>
+</div>
+<p class="hint" id="hint">On iPhone you can also press and hold the picture to save it. Nothing about you is stored: the card is drawn on your phone from the link itself.</p>
+<p class="what"><b>Accept or Reject</b> is a fighting game played inside IntelliJ IDEA. Junie writes two changes to the champion bot's code, you pick one with A or B, and the IDE runs the fight, marking the line that fired on every hit.</p>
 <script>
-  // data lives in the URL fragment (#v=..&n=..), which browsers never send to the server
-  const q = new URLSearchParams(location.hash.slice(1));
-  const $ = id => document.getElementById(id);
-  const get = k => (q.get(k) || '').slice(0, 120);
-  if (q.has('n')) {
-    const tag = get('n'), rival = get('r') || 'the champion', [mine, theirs] = (get('s') || '').split('-');
-    const o = get('o');
-    $('tag').textContent = tag;
-    if (tag.length > 5) $('tag').style.fontSize = 'clamp(40px,12vw,60px)';   // VISITOR 3: no initials yet
-    $('visitor').textContent = q.has('v') ? 'Visitor ' + get('v') + (q.has('k') ? ' · change ' + get('k') : '') : '';
-    const v = $('verdict');
-    if (o === 'won') { v.textContent = 'Took the title'; v.className = 'verdict won'; }
-    else if (o === 'standoff') { v.textContent = 'Standoff · ' + rival + ' holds'; v.className = 'verdict standoff'; }
-    else { v.textContent = 'Challenged ' + rival; v.className = 'verdict lost'; }
-    if (mine && theirs) $('score').textContent = (o === 'won' ? 'beat ' + rival : rival + ' held') + ' · ' + mine + ' – ' + theirs + ' HP';
-    if (get('c')) { $('pickwrap').hidden = false; $('code').textContent = get('c'); $('why').textContent = get('w'); if (o === 'won') $('picklabel').textContent = 'The line that won'; }
-    document.title = tag + ' · Accept or Reject';
-  } else {
-    document.body.classList.add('empty');
-    $('verdict').textContent = 'Scan the QR at the booth';
-    $('hint').textContent = 'This page shows the card from a booth QR code. Open it from the QR to see your pick.';
+// data lives in the URL fragment (#v=..&n=..), which browsers never send to the server
+const q = new URLSearchParams(location.hash.slice(1));
+const get = k => (q.get(k) || '').slice(0, 120);
+const C = { bg:'#0E0F13', card:'#1A1C22', gold:'#F5C451', coral:'#FF6A5C', ink:'#F2F4F6', muted:'#A2A8B4', band:'#2A2410', line:'#2A2D35' };
+const W = 1080, H = 1350, P = 84;
+
+function wrap(ctx, text, maxW) {
+  const words = text.split(/\s+/).filter(Boolean), out = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width <= maxW) cur = t; else { if (cur) out.push(cur); cur = w; } }
+  if (cur) out.push(cur); return out;
+}
+function fit(ctx, text, maxW, size, min, weight) {
+  let s = size; ctx.font = `${weight} ${s}px JBM, monospace`;
+  while (s > min && ctx.measureText(text).width > maxW) { s -= 2; ctx.font = `${weight} ${s}px JBM, monospace`; }
+  return s;
+}
+function clip(ctx, text, maxW) {
+  if (ctx.measureText(text).width <= maxW) return text;
+  let t = text; while (t && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…';
+}
+function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+function draw() {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = C.card; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = C.gold; ctx.fillRect(0, 0, W, 10);
+  ctx.textBaseline = 'alphabetic';
+  const has = q.has('n');
+  const tag = has ? get('n') : 'ACCEPT OR REJECT';
+  const o = get('o'), rival = get('r') || 'the champion', [mine, theirs] = (get('s') || '').split('-').map(x => parseInt(x, 10));
+  const won = o === 'won', stand = o === 'standoff';
+  const accent = won ? C.gold : stand ? C.muted : C.coral;
+
+  // header
+  ctx.font = '800 30px JBM, monospace'; ctx.fillStyle = C.muted;
+  ctx.fillText('ACCEPT OR REJECT', P, 96);
+  if (q.has('v')) { const s = 'VISITOR ' + get('v') + (q.has('k') ? ' · CHANGE ' + get('k') : ''); ctx.fillText(s, W - P - ctx.measureText(s).width, 96); }
+
+  if (!has) {
+    ctx.fillStyle = C.gold; fit(ctx, 'Scan the QR', W - 2 * P, 120, 60, 800); ctx.fillText('Scan the QR', P, 420);
+    ctx.fillStyle = C.ink; ctx.font = '400 40px JBM, monospace'; ctx.fillText('at the booth to see your card.', P, 500);
+    return cv;
   }
+
+  // the tag, big, and the verdict
+  ctx.fillStyle = C.gold; const ts = fit(ctx, tag, W - 2 * P, 260, 110, 800); ctx.fillText(tag, P, 150 + ts * 0.78);
+  let y = 150 + ts * 0.78 + 86;
+  const verdict = won ? 'TOOK THE TITLE' : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS' : 'CHALLENGED ' + rival.toUpperCase();
+  ctx.fillStyle = accent; fit(ctx, verdict, W - 2 * P, 56, 34, 800); ctx.fillText(verdict, P, y);
+
+  // the fight strip: both bars at the final hp, from the score in the link
+  y += 60;
+  if (Number.isFinite(mine) && Number.isFinite(theirs)) {
+    const bw = (W - 2 * P - 40) / 2, bh = 30;
+    const bar = (x, hp, col, right) => {
+      ctx.fillStyle = '#2A2D35'; rr(ctx, x, y, bw, bh, 8); ctx.fill();
+      const f = Math.max(0, Math.min(1, hp / 150)) * bw; ctx.fillStyle = col;
+      rr(ctx, right ? x + bw - f : x, y, Math.max(f, 0.1), bh, 8); ctx.fill();
+    };
+    bar(P, mine, accent, false); bar(P + bw + 40, theirs, '#6B7180', true);
+    ctx.font = '800 34px JBM, monospace';
+    ctx.fillStyle = C.ink; ctx.fillText(tag + ' ' + mine, P, y + bh + 50);
+    const r = theirs + ' ' + rival; ctx.fillStyle = C.muted; ctx.fillText(r, W - P - ctx.measureText(r).width, y + bh + 50);
+    y += bh + 50;
+  }
+
+  // the line of code and Junie's sentence
+  if (get('c')) {
+    y += 70;
+    ctx.font = '800 26px JBM, monospace'; ctx.fillStyle = C.muted;
+    ctx.fillText(won ? 'THE LINE THAT WON' : 'THE CHANGE YOU PICKED', P, y);
+    y += 26;
+    ctx.font = '800 36px JBM, monospace';
+    const lines = wrap(ctx, get('c'), W - 2 * P - 60).slice(0, 3);
+    const bandH = lines.length * 50 + 40;
+    ctx.fillStyle = C.band; rr(ctx, P, y, W - 2 * P, bandH, 14); ctx.fill();
+    ctx.fillStyle = accent; ctx.fillRect(P, y, 8, bandH);
+    ctx.fillStyle = C.gold; lines.forEach((l, i) => ctx.fillText(l, P + 36, y + 58 + i * 50));
+    y += bandH + 30;
+    if (get('w')) {
+      ctx.font = '400 38px JBM, monospace'; ctx.fillStyle = C.ink;
+      const ws = wrap(ctx, 'Junie: ' + get('w'), W - 2 * P).slice(0, 3);
+      ws.forEach((l, i) => ctx.fillText(i === 2 ? clip(ctx, l, W - 2 * P) : l, P, y + 44 + i * 54));
+    }
+  }
+
+  // the key the visitor pressed, as the booth's big A/B keycaps
+  if (q.has('k')) {
+    const k = get('k').slice(0, 1).toUpperCase(), s = 190, kx = P, ky = H - 150 - 60 - s;
+    ctx.fillStyle = '#0B0C10'; rr(ctx, kx, ky + 14, s, s, 28); ctx.fill();
+    ctx.fillStyle = k === 'B' ? C.coral : C.gold; rr(ctx, kx, ky, s, s, 28); ctx.fill();
+    ctx.fillStyle = '#14120A'; ctx.font = '800 130px JBM, monospace';
+    ctx.fillText(k, kx + (s - ctx.measureText(k).width) / 2, ky + s / 2 + 46);
+    ctx.fillStyle = C.ink; ctx.font = '800 44px JBM, monospace'; ctx.fillText('YOU PRESSED ' + k, kx + s + 48, ky + 82);
+    ctx.fillStyle = C.muted; ctx.font = '400 32px JBM, monospace';
+    ctx.fillText('Junie wrote it. The IDE ran it.', kx + s + 48, ky + 138);
+  }
+
+  // footer: date (this phone's day, the card is opened at the booth) and where it comes from
+  ctx.fillStyle = C.line; ctx.fillRect(P, H - 150, W - 2 * P, 2);
+  ctx.font = '400 30px JBM, monospace'; ctx.fillStyle = C.muted;
+  const d = new Date().toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
+  ctx.fillText('Played inside IntelliJ IDEA · ' + d, P, H - 90);
+  return cv;
+}
+
+async function main() {
+  try { await Promise.all([document.fonts.load('800 40px JBM'), document.fonts.load('400 40px JBM')]); } catch (e) {}
+  const cv = draw();
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const url = URL.createObjectURL(blob);
+  const pic = document.getElementById('pic'); pic.src = url;
+  const name = (q.get('n') || 'card').replace(/[^A-Za-z0-9]+/g, '_') + '_accept_or_reject.png';
+  if (!q.has('n')) { document.getElementById('hint').textContent = 'This page shows the card from a booth QR code. Open it from the QR to see your pick.'; return; }
+  document.title = get('n') + ' · Accept or Reject';
+  document.getElementById('buttons').hidden = false;
+  document.getElementById('save').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+  const file = new File([blob], name, { type:'image/png' });
+  const sh = document.getElementById('share');
+  if (navigator.canShare && navigator.canShare({ files:[file] })) {
+    sh.onclick = () => navigator.share({ files:[file], title:'Accept or Reject', text:get('n') + ' at Accept or Reject' }).catch(() => {});
+  } else if (navigator.share) {
+    sh.onclick = () => navigator.share({ title:'Accept or Reject', text:get('n') + ' at Accept or Reject', url:location.href }).catch(() => {});
+  } else { sh.hidden = true; }
+}
+main();
 </script>
 </body>
 </html>
