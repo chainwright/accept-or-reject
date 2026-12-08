@@ -48,9 +48,10 @@ class ArenaPanel : JPanel() {
             g.color = JBColor.foreground(); g.font = g.font.deriveFont(Font.BOLD, 22f)
             g.drawString(banner, pad, height / 2); return
         }
-        fun xOf(x: Double) = pad + (x / 10.0 * w).toInt()
-        bot(g, xOf(t.ax), trackY, champColor, t.aact, t.events, "0")
-        bot(g, xOf(t.bx), trackY, challColor, t.bact, t.events, "1")
+        val r = 22; val inner = w - 2 * (r + 10)
+        fun xOf(x: Double) = pad + r + 10 + (x / 10.0 * inner).toInt()
+        bot(g, xOf(t.ax), trackY, champColor, t.aact, t.events, "0", -1)
+        bot(g, xOf(t.bx), trackY, challColor, t.bact, t.events, "1", 1)
         hpBar(g, pad, 20, w / 2 - 20, t.ahp, champColor, champLabel)
         hpBar(g, pad + w / 2 + 20, 20, w / 2 - 20, t.bhp, challColor, challLabel)
         g.color = JBColor.foreground(); g.font = g.font.deriveFont(Font.PLAIN, 14f)
@@ -58,7 +59,7 @@ class ArenaPanel : JPanel() {
         if (banner.isNotEmpty()) { g.font = g.font.deriveFont(Font.BOLD, 22f); g.drawString(banner, pad, height / 2 - 20) }
     }
 
-    private fun bot(g: Graphics2D, x: Int, y: Int, c: Color, act: String, ev: List<String>, who: String) {
+    private fun bot(g: Graphics2D, x: Int, y: Int, c: Color, act: String, ev: List<String>, who: String, side: Int) {
         val r = 22
         g.color = c
         when (act) {
@@ -67,7 +68,9 @@ class ArenaPanel : JPanel() {
         }
         g.fillOval(x - r, y - 2 * r, 2 * r, 2 * r)
         g.color = JBColor.foreground(); g.font = g.font.deriveFont(Font.BOLD, 13f)
-        g.drawString(act, x - g.fontMetrics.stringWidth(act) / 2, y + 22)
+        // labels sit on the outer side of each bot so two bots in contact never overlap their text
+        val lw = g.fontMetrics.stringWidth(act)
+        g.drawString(act, if (side < 0) x - lw + r / 2 else x - r / 2, y + 22 + (if (side > 0) 18 else 0))
         val mark = when {
             ev.any { it.startsWith("$who:hit") } -> "HIT"
             ev.contains("$who:counter") -> "COUNTER"

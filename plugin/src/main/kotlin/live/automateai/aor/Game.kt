@@ -70,7 +70,7 @@ class Game(private val project: Project) : Disposable {
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ed) }
         val left = JPanel(BorderLayout()).apply { add(title, BorderLayout.NORTH); add(ed.component, BorderLayout.CENTER) }
         val right = JPanel(BorderLayout()).apply {
-            add(JPanel(BorderLayout()).apply { add(status, BorderLayout.CENTER); add(nextButton, BorderLayout.EAST) }, BorderLayout.NORTH)
+            add(JPanel(BorderLayout()).apply { add(status, BorderLayout.CENTER); add(JPanel(BorderLayout()).apply { add(junieNote, BorderLayout.CENTER); add(nextButton, BorderLayout.EAST) }, BorderLayout.EAST) }, BorderLayout.NORTH)
             add(arena, BorderLayout.CENTER)
             add(recent, BorderLayout.SOUTH)
         }
@@ -96,17 +96,19 @@ class Game(private val project: Project) : Disposable {
 
     private fun ui(r: () -> Unit) = ApplicationManager.getApplication().invokeLater(r)
 
-    private fun prepareNext() {
+    private val junieNote = JBLabel().apply { font = font.deriveFont(Font.PLAIN, 13f); foreground = JBColor.GRAY }
+
+    private fun prepareNext(championText: String = champion.readText()) {
         nextButton.isEnabled = false
-        status.text = "  Junie is writing two changes for the next visitor…"
+        junieNote.text = "Junie is writing two changes for the next visitor…  "
         val out = File(work, "next")
-        val champCopy = File(work, "champion_for_next.js").also { champion.copyTo(it, overwrite = true) }
+        val champCopy = File(work, "champion_for_next.js").also { it.writeText(championText) }
         next = CompletableFuture.supplyAsync {
             runCatching { Engine.preparePair(home, champCopy, lastFight, out) }.onFailure { thisLogger().warn("AOR lane failed", it) }.getOrNull()
         }.whenComplete { offer, _ ->
             ui {
-                if (offer == null) { status.text = "  Junie had no pair this time. Press Next visitor to ask again."; nextButton.isEnabled = true; next = null }
-                else if (!fighting) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
+                if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
+                else { junieNote.text = "Junie's next pair is ready (${offer.source}).  "; if (!fighting) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -136,14 +138,15 @@ class Game(private val project: Project) : Disposable {
                 lastFight = Engine.describe(r)
                 history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=${dlg.timedOut} decide_ms=$decideMs source=${offer.source} " +
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
-                if (r.challengerWon) writeChampion(challenger.readText())
-                prepareNext() // Junie starts on the next pair while this fight plays
+                val newChampion = if (r.challengerWon) challenger.readText() else oldChampion.readText()
+                prepareNext(newChampion) // Junie starts on the next pair while this fight plays
                 arena.play(r, "CHAMPION", "VISITOR $round (change $letter)") {
                     fighting = false
-                    if (r.challengerWon) reign = 0 else reign++
+                    if (r.challengerWon) { writeChampion(newChampion); reign = 0 } else reign++
                     arena.setBanner(if (r.challengerWon) "NEW CHAMPION: visitor $round" else "TITLE DEFENDED")
                     showChampion(if (r.challengerWon) changed else null)
-                    if (next?.isDone == true) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
+                    if (next?.isDone == true && next?.getNow(null) != null) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
+                    else if (next == null) nextButton.isEnabled = true
                     listeners.forEach { it() }
                 }
             }
