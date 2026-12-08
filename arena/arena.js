@@ -34,7 +34,9 @@ function compile(file) {
 function view(self, other) {
   const distance = Math.abs(self.x - other.x);
   const near = distance <= REACH;
-  const pub = b => Object.freeze({ hp: b.hp, x: b.x, near, cooldown: b.cd, dodgeCooldown: b.dcd });
+  // guardBroken: the shield has been held too long and no longer blocks; without it a "shield when the enemy is ready" bot
+  // had no answer at all (07.12: 0 of 36 one-line changes beat it at any hp)
+  const pub = b => Object.freeze({ hp: b.hp, x: b.x, near, cooldown: b.cd, dodgeCooldown: b.dcd, guardBroken: !!b.broken });
   return { me: pub(self), enemy: pub(other), distance };
 }
 
@@ -54,6 +56,10 @@ function decide(script, self, other) {
   }
 }
 
+// A champion that keeps the title gets tired: each defense costs it TIRED_STEP hp at the start of the next fight (up to TIRED_MAX
+// defenses). Without it an evolved champion beat 49–50 of 50 one-line changes (07.12 probe), and visitors lost 150/0.
+const TIRED_STEP = +(process.env.AOR_TIRED_STEP || 8), TIRED_MAX = 6;
+const tiredHp = (defenses, hp = 150) => hp - TIRED_STEP * Math.min(Math.max(0, defenses | 0), TIRED_MAX);
 const DEFAULT_RULES = { shrinkFrom: 120, shrinkRate: 0.04, parry: 2, counter: 15, tiebreak: true, hitChance: 0.8, seed: 1, hp: 150, shieldHit: SHIELDED_HIT, dodgeCd: DODGE_CD, shieldMax: 6, stallFrom: 100, stallWindow: 20, stallCost: 2 };
 
 // small seeded PRNG: the same seed replays the same fight exactly
@@ -65,7 +71,7 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
   const landed = [0, 0];
   const roll = rng(R.seed);
   let lo = 0, hi = TRACK;
-  const b = [{ hp: R.hp, x: 0, cd: 0, dcd: 0, riposte: 0, dir: 1, shieldRun: 0, lastSwing: 0 }, { hp: R.hp, x: TRACK, cd: 0, dcd: 0, riposte: 0, dir: -1, shieldRun: 0, lastSwing: 0 }];
+  const b = [{ hp: R.champHp ?? R.hp, x: 0, cd: 0, dcd: 0, riposte: 0, dir: 1, shieldRun: 0, lastSwing: 0 }, { hp: R.hp, x: TRACK, cd: 0, dcd: 0, riposte: 0, dir: -1, shieldRun: 0, lastSwing: 0 }];
   const ticks = [];
   const timeouts = [0, 0];
   let winner = null, reason = 'time';
@@ -86,9 +92,9 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
     const dodging = [0, 1].map(i => d[i].act === 'dodge' && b[i].dcd === 0);
     // a shield held too long breaks: it stops blocking until the bot lowers it
     const shielding = [0, 1].map(i => {
-      if (d[i].act !== 'shield') { b[i].shieldRun = 0; return false; }
+      if (d[i].act !== 'shield') { b[i].shieldRun = 0; b[i].broken = false; return false; }
       b[i].shieldRun++;
-      if (R.shieldMax && b[i].shieldRun > R.shieldMax) { if (b[i].shieldRun === R.shieldMax + 1) ev.push(`${i}:guardbreak`); return false; }
+      if (R.shieldMax && b[i].shieldRun > R.shieldMax) { if (b[i].shieldRun === R.shieldMax + 1) ev.push(`${i}:guardbreak`); b[i].broken = true; return false; }
       return true;
     });
     for (let i = 0; i < 2; i++) if (d[i].act === 'attack') b[i].lastSwing = t;
@@ -119,6 +125,9 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
       if (d[i].err) { ev.push(`${i}:err ${d[i].err}`); if (/timed out/.test(d[i].err)) timeouts[i]++; }
     }
     ticks.push({ t, a: { x: b[0].x, hp: b[0].hp, act: d[0].act, line: d[0].line }, b: { x: b[1].x, hp: b[1].hp, act: d[1].act, line: d[1].line }, ev });
+    // nobody has landed a blow by the time stalling starts to cost hp: a standoff, the title stays (and the booth moves on).
+    // Without this a tired champion lost no-contact fights on bleed alone (07.12 run 13).
+    if (R.stallFrom != null && t >= R.stallFrom && landed[0] + landed[1] === 0) { reason = 'standoff'; winner = 'champion'; break; }
     if (timeouts[0] || timeouts[1]) { // a bot that blows its time budget forfeits at once
       reason = 'forfeit'; winner = timeouts[1] ? 'champion' : 'challenger'; break;
     }
@@ -136,13 +145,15 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
   return { winner, reason, landed, hp: { champion: b[0].hp, challenger: b[1].hp }, ticks: ticks.length, trace: ticks };
 }
 
-module.exports = { fight, ACTIONS, TICKS, DEFAULT_RULES };
+module.exports = { fight, tiredHp, ACTIONS, TICKS, DEFAULT_RULES };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
-  const [champ, chall] = args.filter((a, i) => !a.startsWith('--') && !(args[i - 1] || '').startsWith('--seed'));
+  const [champ, chall] = args.filter((a, i) => !a.startsWith('--') && !['--seed', '--tired'].includes(args[i - 1]));
   const seedAt = args.indexOf('--seed');
   const rules = seedAt >= 0 ? { seed: +args[seedAt + 1] } : {};
+  const tiredAt = args.indexOf('--tired');
+  if (tiredAt >= 0) rules.champHp = tiredHp(+args[tiredAt + 1]);
   const t0 = Date.now();
   const r = fight(champ, chall, rules);
   r.ms = Date.now() - t0;

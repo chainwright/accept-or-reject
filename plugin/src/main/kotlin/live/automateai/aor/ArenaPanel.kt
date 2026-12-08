@@ -74,6 +74,7 @@ class ArenaPanel : JPanel() {
             repaint()
         }.also { it.start() }
     }
+    val bannerText get() = banner
     fun stopAttract() { attract?.stop(); attract = null; attractText = null }
 
     fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "") {
@@ -229,7 +230,7 @@ class ArenaPanel : JPanel() {
         }
         // event word: punches in big, settles, fades
         val p = pop
-        if (p != null && popFrames < 40) {
+        if (p != null && popFrames < 40 && attractText == null) {   // no event words under the idle title: they read as clutter
             val k = min(1.0, popFrames / 8.0)
             val scale = 1.7 - 0.7 * (1 - (1 - k) * (1 - k))
             val alpha = if (popFrames < 28) 1f else (1f - (popFrames - 28) / 12f).coerceIn(0f, 1f)
@@ -250,7 +251,8 @@ class ArenaPanel : JPanel() {
         g.color = Booth.CORAL; g.drawString(fb, ax + aw - px(40) - g.fontMetrics.stringWidth(fb), floorY + px(44))
 
         attractText?.let { (a, b) ->
-            g.color = Color(14, 15, 19, 170); g.fillRect(ax, ay, aw, ah)
+            g.color = Color(14, 15, 19, 190); g.fillRect(ax, ay, aw, ah)
+            g.color = Color(14, 15, 19, 245); g.fillRect(ax, ay + ah / 2 - px(110), aw, px(190))   // solid band: the title never sits on the replay
             val beat = 1.0 + 0.04 * Math.sin(frame / 6.0)
             g.font = Booth.mono(Font.BOLD, (px(96) * beat).toFloat()); g.color = Booth.TEXT
             center(a, ay + ah / 2)

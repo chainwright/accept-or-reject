@@ -1,0 +1,1 @@
+Shield when low on health to stall and survive incoming damage.

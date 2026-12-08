@@ -72,12 +72,15 @@ class RoundDialog(
             g.font = Booth.mono(Font.BOLD, 64f); g.color = Booth.TEXT
             g.drawString("PICK ONE. IT FIGHTS.", 20, 96)
             g.font = Booth.mono(Font.BOLD, 22f); g.color = Booth.MUTED
-            g.drawString("NO CODING · PRESS A OR B · Junie wrote two changes to the champion; yours fights it for 20 s", 22, 134)
+            g.drawString("NO CODING · PRESS A OR B · $who two changes to the champion; yours fights it for 20 s", 22, 134)
             val n = "${(left + 9) / 10}"
             g.font = Booth.mono(Font.BOLD, 120f); g.color = if (left <= 30) Booth.CORAL else Booth.TEXT
             g.drawString(n, width - 20 - g.fontMetrics.stringWidth(n), 140)
         }
     }
+
+    // say honestly where the pair came from: Junie just now, Junie earlier (reserve), or the arena's own test fights
+    private val who = when (offer.source) { "LIVE" -> "Junie wrote"; "CACHED" -> "Junie's earlier ideas, as"; else -> "The arena tested" }
 
     // the header comment is for Junie, not for the visitor: hide it on this screen
     private fun shown(text: String) = text.lines().dropWhile { it.trimStart().startsWith("//") }.joinToString("\n")
@@ -106,7 +109,7 @@ class RoundDialog(
             font = Booth.mono(Font.BOLD, 34f); foreground = Booth.TEXT; background = Booth.ISLAND
             lineWrap = true; wrapStyleWord = true; isEditable = false; isFocusable = false
         }
-        val chip = JLabel(" ${offer.source} · Junie ").apply {
+        val chip = JLabel(if (offer.source == "AUTO") " AUTO · arena " else " ${offer.source} · Junie ").apply {
             font = Booth.mono(Font.BOLD, 18f); isOpaque = true; foreground = Booth.STAGE
             background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
         }

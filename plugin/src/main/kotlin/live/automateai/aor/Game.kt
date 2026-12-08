@@ -108,6 +108,7 @@ class Game(private val project: Project) : Disposable {
         idle.start()
         showChampion(null)
         prepareNext()
+        arena.setBanner("GET READY", "Junie is writing the first pair…", Booth.MUTED)
     }
 
     private fun showChampion(newLine: Int?) {
@@ -132,18 +133,19 @@ class Game(private val project: Project) : Disposable {
 
     private val junieNote = JBLabel().apply { font = font.deriveFont(Font.PLAIN, 13f); foreground = JBColor.GRAY }
 
-    private fun prepareNext(championText: String = champion.readText()) {
+    private fun prepareNext(championText: String = champion.readText(), defenses: Int = reign) {
         nextButton.isEnabled = false
         junieNote.text = "Junie is writing the next pair…"; liveChip.text = " JUNIE "
         val out = File(work, "next")
         val champCopy = File(work, "champion_for_next.js").also { it.writeText(championText) }
         next = CompletableFuture.supplyAsync {
-            runCatching { Engine.preparePair(home, champCopy, lastFight, out) }.onFailure { thisLogger().warn("AOR lane failed", it) }.getOrNull()
+            runCatching { Engine.preparePair(home, champCopy, lastFight, out, defenses) }.onFailure { thisLogger().warn("AOR lane failed", it) }.getOrNull()
         }.whenComplete { offer, _ ->
             ui {
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
-                       junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                       junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"
+                       if (arena.bannerText == "GET READY") arena.setBanner("YOUR TURN", "NO CODING · PRESS A OR B · BEAT THE CHAMPION"); if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -168,30 +170,31 @@ class Game(private val project: Project) : Disposable {
         val changed = oldChampion.readLines().let { old -> challenger.readLines().indices.firstOrNull { challenger.readLines()[it] != old.getOrNull(it) } }
         fighting = true
         status.text = "  Visitor $round: \"$why\"${if (dlg.timedOut) " (time ran out, picked at random)" else ""}"
-        CompletableFuture.supplyAsync { Engine.fight(home, oldChampion, challenger, round) }.whenComplete { r, err ->
+        CompletableFuture.supplyAsync { Engine.fight(home, oldChampion, challenger, round, reign) }.whenComplete { r, err ->
             ui {
                 if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
                 lastFight = Engine.describe(r)
                 history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=${dlg.timedOut} decide_ms=$decideMs source=${offer.source} matters=${offer.matters} " +
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
                 val newChampion = if (r.challengerWon) challenger.readText() else oldChampion.readText()
-                prepareNext(newChampion) // Junie starts on the next pair while this fight plays
+                prepareNext(newChampion, if (r.challengerWon) 0 else reign + 1) // Junie starts on the next pair while this fight plays
                 val chText = challenger.readText()
                 WriteCommandAction.runWriteCommandAction(project) { challEditor?.document?.setText(chText) }
                 challEditor?.let { foldHeader(it) }
                 challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
                 champTrace?.reset(); challTrace?.reset()
-                arena.play(r, champName, if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign", "VISITOR $round", "\"$why\"",
+                arena.play(r, champName, if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP", "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
                     lastResult = r
                     idle.restart()
-                    if (r.challengerWon) { writeChampion(newChampion); reign = 0 } else reign++
-                    if (r.challengerWon) ApplicationManager.getApplication().invokeLater { crown(round, why, changed) }
+                    if (r.challengerWon) reign = 0 else reign++
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
                     if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round · \"$why\" · challenge their bot", Booth.CORAL, winLine)
                     else arena.setBanner("DEFENDED ×$reign", "the champion holds · YOUR TURN · PRESS A OR B", Booth.GOLD)
-                    showChampion(if (r.challengerWon) changed else null)
+                    // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
+                    // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)
+                    if (r.challengerWon) writeChampion(newChampion) { showChampion(changed); crown(round, why, changed) } else showChampion(null)
                     if (!r.challengerWon && next?.isDone == true && next?.getNow(null) != null) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
                     else if (next == null) nextButton.isEnabled = true
                     listeners.forEach { it() }
@@ -246,21 +249,22 @@ class Game(private val project: Project) : Disposable {
         }
     }
 
-    private fun writeChampion(text: String) {
-        val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(champion) ?: return
-        val doc = FileDocumentManager.getInstance().getDocument(vf) ?: return
+    private fun writeChampion(text: String, then: () -> Unit = {}) = ApplicationManager.getApplication().invokeLater {
+        val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(champion) ?: return@invokeLater
+        val doc = FileDocumentManager.getInstance().getDocument(vf) ?: return@invokeLater
         WriteCommandAction.runWriteCommandAction(project, "New Champion", null, {
             doc.setText(text)
             FileDocumentManager.getInstance().saveDocument(doc)
         })
         editor?.let { foldHeader(it) }
+        then()
     }
 
     override fun dispose() {}
 
     companion object {
         const val STARTER = "// Arena bot. Called every tick, no memory between calls.\n" +
-            "// me / enemy: { hp, x, near, cooldown, dodgeCooldown, distance }\n" +
+            "// me / enemy: { hp, x, near, cooldown, dodgeCooldown, guardBroken, distance }\n" +
             "function move(me, enemy) {\n  return (\n    me.near ? 'attack' :\n    'forward'\n  );\n}\nmodule.exports = { move };\n"
         private val games = HashMap<Project, Game>()
         fun of(project: Project) = games.getOrPut(project) { Game(project).also { Disposer.register(project, it) } }

@@ -28,8 +28,8 @@ object Engine {
         return out
     }
 
-    fun fight(home: File, champion: File, challenger: File, seed: Int): FightResult {
-        val lines = run(home, 30, "arena.js", champion.absolutePath, challenger.absolutePath, "--seed", seed.toString(), "--lines")
+    fun fight(home: File, champion: File, challenger: File, seed: Int, defenses: Int = 0): FightResult {
+        val lines = run(home, 30, "arena.js", champion.absolutePath, challenger.absolutePath, "--seed", seed.toString(), "--tired", defenses.toString(), "--lines")
         val head = lines.first { it.startsWith("RESULT ") }.split(" ")
         val ticks = lines.filter { it.startsWith("T ") }.map {
             val f = it.split(" ")
@@ -39,9 +39,9 @@ object Engine {
     }
 
     /** Asks Junie (through lane.js) for the next pair against [champion]. Blocks for ~20 s; call it in the background. */
-    fun preparePair(home: File, champion: File, lastFight: String, out: File): Offer? {
+    fun preparePair(home: File, champion: File, lastFight: String, out: File, defenses: Int = 0): Offer? {
         out.mkdirs()
-        run(home, 180, "lane.js", "prepare", champion.absolutePath, lastFight, out.absolutePath, "--tries", "2")
+        run(home, 180, "lane.js", "prepare", champion.absolutePath, lastFight, out.absolutePath, "--tries", "2", "--tired", defenses.toString())
         val meta = File(out, "pair.json").takeIf { it.exists() }?.readText() ?: return null
         val source = Regex("\"source\":\\s*\"(\\w+)\"").find(meta)?.groupValues?.get(1) ?: "NONE"
         if (source == "NONE") return null
@@ -58,6 +58,9 @@ object Engine {
         val a = champion.readLines(); val b = variant.readLines()
         return b.filterIndexed { i, l -> l != a.getOrNull(i) }.firstOrNull()?.trim() ?: "(no change)"
     }
+
+    /** hp a champion loses per defense (mirrors TIRED_STEP/TIRED_MAX in arena.js) */
+    fun tired(defenses: Int) = 8 * defenses.coerceIn(0, 6)
 
     fun describe(r: FightResult): String =
         "${if (r.challengerWon) "the challenger" else "the champion"} won by ${r.reason} at tick ${r.ticks.size}; champion hp ${r.champHp}, challenger hp ${r.challHp}."
