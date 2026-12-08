@@ -160,7 +160,7 @@ function testHint(cands) {
   if (!good.length) return ' In test fights no simple one-branch change beat it; try something new.';
   return ` Test fights (branch added at the top): these WON: ${good.map(c => `${code(c)} (${Math.round(c.w * 100)}%)`).join('; ')}.` +
     (bad.length ? ` These LOST every time: ${bad.map(code).join('; ')}.` : '') +
-    ' Make one of your two changes a winner (you may rephrase or refine it); the other a different idea.';
+    ' Make one of your two changes a winner (you may rephrase or refine it) and the other a tempting, sensible-sounding idea that the test fights show LOSING (like the lost ones above), so the visitor\'s pick decides the fight.';
 }
 
 function candidates(champ) {
