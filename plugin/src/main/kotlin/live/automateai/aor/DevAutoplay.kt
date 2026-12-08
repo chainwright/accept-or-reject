@@ -37,6 +37,57 @@ class DevAutoplay : ProjectActivity {
                 }
             }.apply { isDaemon = true }.start()
         }
+        // -Daor.monkey=<minutes>: random clicks, wheel, drags and key chords (Cmd+W, Cmd+Q, Cmd+, Double Shift…) posted to the real
+        // event queue while the booth plays; then: arena tab still open, no extra windows, rounds still counted (AD_R2 §7 "the lock fails")
+        System.getProperty("aor.monkey")?.toDoubleOrNull()?.let { minutes -> Thread {
+            waitForGame(project); Thread.sleep(5000)
+            val rnd = java.util.Random(7); val end = System.currentTimeMillis() + (minutes * 60_000).toLong()
+            var events = 0; var maxWindows = 0
+            val last = java.util.ArrayDeque<String>()
+            fun note(e: String) { last.addLast(e); if (last.size > 6) last.removeFirst() }
+            val staff = java.awt.event.InputEvent.CTRL_DOWN_MASK or java.awt.event.InputEvent.ALT_DOWN_MASK or java.awt.event.InputEvent.SHIFT_DOWN_MASK
+            val mods = intArrayOf(0, java.awt.event.InputEvent.META_DOWN_MASK, java.awt.event.InputEvent.SHIFT_DOWN_MASK, java.awt.event.InputEvent.CTRL_DOWN_MASK, java.awt.event.InputEvent.ALT_DOWN_MASK,
+                java.awt.event.InputEvent.META_DOWN_MASK or java.awt.event.InputEvent.SHIFT_DOWN_MASK)
+            val keys = intArrayOf(java.awt.event.KeyEvent.VK_W, java.awt.event.KeyEvent.VK_Q, java.awt.event.KeyEvent.VK_COMMA, java.awt.event.KeyEvent.VK_SHIFT, java.awt.event.KeyEvent.VK_ESCAPE,
+                java.awt.event.KeyEvent.VK_TAB, java.awt.event.KeyEvent.VK_ENTER, java.awt.event.KeyEvent.VK_F12, java.awt.event.KeyEvent.VK_E, java.awt.event.KeyEvent.VK_O, java.awt.event.KeyEvent.VK_N,
+                java.awt.event.KeyEvent.VK_1, java.awt.event.KeyEvent.VK_DELETE, java.awt.event.KeyEvent.VK_Z, java.awt.event.KeyEvent.VK_X, java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B)
+            while (System.currentTimeMillis() < end) {
+                SwingUtilities.invokeAndWait {
+                    val frame = com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project) ?: return@invokeAndWait
+                    val q = java.awt.Toolkit.getDefaultToolkit().systemEventQueue; val t = System.currentTimeMillis()
+                    val x = rnd.nextInt(frame.width); val y = rnd.nextInt(frame.height)
+                    val c = SwingUtilities.getDeepestComponentAt(frame, x, y) ?: frame; val p = SwingUtilities.convertPoint(frame, x, y, c)
+                    val kind = rnd.nextInt(5)
+                    note("k=$kind at ($x,$y) ${c.javaClass.simpleName} initials=${InitialsDialog.showing}")
+                    when (kind) {
+                        0, 1 -> { val btn = if (rnd.nextInt(4) == 0) java.awt.event.MouseEvent.BUTTON3 else java.awt.event.MouseEvent.BUTTON1
+                            val n = 1 + rnd.nextInt(2)
+                            for (id in listOf(java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED, java.awt.event.MouseEvent.MOUSE_CLICKED))
+                                q.postEvent(java.awt.event.MouseEvent(c, id, t, if (btn == java.awt.event.MouseEvent.BUTTON3) java.awt.event.InputEvent.BUTTON3_DOWN_MASK else java.awt.event.InputEvent.BUTTON1_DOWN_MASK, p.x, p.y, n, btn == java.awt.event.MouseEvent.BUTTON3, btn)) }
+                        2 -> q.postEvent(java.awt.event.MouseWheelEvent(c, java.awt.event.MouseEvent.MOUSE_WHEEL, t, 0, p.x, p.y, 0, false, java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL, 3, if (rnd.nextBoolean()) 1 else -1))
+                        3 -> { q.postEvent(java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_PRESSED, t, java.awt.event.InputEvent.BUTTON1_DOWN_MASK, p.x, p.y, 1, false, 1))
+                            q.postEvent(java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_DRAGGED, t, java.awt.event.InputEvent.BUTTON1_DOWN_MASK, p.x + 200, p.y + 40, 1, false, 1))
+                            q.postEvent(java.awt.event.MouseEvent(c, java.awt.event.MouseEvent.MOUSE_RELEASED, t, 0, p.x + 200, p.y + 40, 1, false, 1)) }
+                        else -> { var m = mods[rnd.nextInt(mods.size)]; if ((m and staff) == staff) m = 0
+                            val k = keys[rnd.nextInt(keys.size)]
+                            note("   key ${java.awt.event.KeyEvent.getKeyText(k)} mods=${java.awt.event.InputEvent.getModifiersExText(m)}")
+                            val f = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: frame
+                            q.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_PRESSED, t, m, k, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+                            q.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_RELEASED, t, m, k, java.awt.event.KeyEvent.CHAR_UNDEFINED)) }
+                    }
+                    events++
+                    val nowW = Window.getWindows().filter { it.isShowing && it.width > 100 && it.height > 100 && it != frame }
+                    if (nowW.size > maxWindows) thisLogger().warn("AOR monkey: new window ${nowW.map { w -> w.javaClass.simpleName + ((w as? java.awt.Dialog)?.title?.let { ":$it" } ?: "") }} after ${last.joinToString(" | ")}")
+                    maxWindows = maxOf(maxWindows, nowW.size)
+                }
+                Thread.sleep(40)
+            }
+            Thread.sleep(3000)
+            val open = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFiles.map { it.name }
+            val extra = Window.getWindows().filter { it.isShowing && it.width > 100 && it.height > 100 && it != com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project) }.map { w -> w.javaClass.simpleName + ((w as? java.awt.Frame)?.title?.let { ":$it" } ?: (w as? java.awt.Dialog)?.title?.let { ":$it" } ?: "") }
+            val rounds = File(project.basePath, ".aor/history.log").takeIf { it.exists() }?.readLines()?.count { it.contains(" winner=") } ?: 0
+            thisLogger().warn("AOR monkey: minutes=$minutes events=$events open=$open extraWindowsNow=$extra maxExtraWindowsSeen=$maxWindows rounds=$rounds fullscreen=${(com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx)?.isInFullScreen}")
+        }.start() }
         // -Daor.locktest=true: the input lock (review r2 #3) against synthetic clicks and keys posted to the real event queue, no real mouse
         if (System.getProperty("aor.locktest") == "true") Thread {
             waitForGame(project); Thread.sleep(4000)

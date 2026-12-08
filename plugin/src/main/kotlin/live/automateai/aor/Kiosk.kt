@@ -80,18 +80,75 @@ private class IdeBooth(private val project: Project) {
         hidden.forEach { twm.getToolWindow(it)?.hide() }
         (com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx)?.toggleFullScreen(true)
         if (System.getProperty("aor.nolock") != "true")   // nolock: dev control run for the lock test only
-            com.intellij.ide.IdeEventQueue.getInstance().addDispatcher(com.intellij.ide.IdeEventQueue.EventDispatcher { e -> filter(e, game) }, lock)
+            installFirst(com.intellij.ide.IdeEventQueue.EventDispatcher { e -> filter(e, game) })
         // double Shift / double Ctrl are caught by the IDE's own handler before any plugin dispatcher (08.12 lock test): switch them off for the booth
         // no balloons over the booth (update offers, indexing, plugin tips): the IDE's own "do not disturb"; restored on exit
         if (System.getProperty("aor.nolock") != "true") com.intellij.notification.impl.NotificationsConfigurationImpl.getInstanceImpl().let { balloonsBefore = it.SHOW_BALLOONS; it.SHOW_BALLOONS = false }
+        if (System.getProperty("aor.nolock") != "true") { closePopups(); heal.start() }
         if (System.getProperty("aor.nolock") != "true") doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().suppressAction(it) }
     }
 
+    /**
+     * The lock must run before the IDE's own dispatchers: addDispatcher appends to the end of the list, and the glass pane and
+     * keymap dispatchers registered earlier still saw stripe-button drags and Cmd+Shift+A (08.12 monkey test: Git tool window
+     * floated, Find Action opened). Booth-only: insert at index 0 by reflection; fall back to addDispatcher if the field moves.
+     */
+    private fun installFirst(d: com.intellij.ide.IdeEventQueue.EventDispatcher) {
+        val q = com.intellij.ide.IdeEventQueue.getInstance()
+        val list = runCatching {
+            val f = com.intellij.ide.IdeEventQueue::class.java.getDeclaredField("dispatchers"); f.isAccessible = true
+            @Suppress("UNCHECKED_CAST") (f.get(q) as MutableList<com.intellij.ide.IdeEventQueue.EventDispatcher>)
+        }.getOrNull()
+        if (list != null) {
+            list.add(0, d)
+            com.intellij.openapi.util.Disposer.register(lock) { list.remove(d) }
+            com.intellij.openapi.diagnostic.Logger.getInstance(Kiosk::class.java).warn("AOR lock: first of ${list.size} dispatchers")
+        } else {
+            q.addDispatcher(d, lock)
+            com.intellij.openapi.diagnostic.Logger.getInstance(Kiosk::class.java).warn("AOR lock: reflection failed, appended")
+        }
+    }
+
+    /**
+     * Second line of defence: the IDE hands events to an open popup before any dispatcher (IdePopupManager), so a 12-min monkey
+     * test still floated tool windows and opened Find Action (08.12). Every second the booth puts itself back: tool windows hidden,
+     * popups cancelled, foreign dialogs closed (not the initials dialog), the arena tab selected.
+     */
+    private var ticks = 0
+    // every 250 ms: no popup may stay open, because an open popup gets input before our lock; every 1 s: the rest of the heal
+    private val heal = javax.swing.Timer(250) { closePopups(); if (++ticks % 4 == 0) healOnce() }.apply { isRepeats = true }
+    private fun closePopups() {
+        if (com.intellij.openapi.ui.popup.JBPopupFactory.getInstance().isPopupActive && !InitialsDialog.showing) {
+            com.intellij.ide.IdeEventQueue.getInstance().popupManager.closeAllPopups(); healed++
+        }
+    }
+    var healed = 0; private set
+    private fun healOnce() {
+        if (project.isDisposed) return
+        val twm = com.intellij.openapi.wm.ToolWindowManager.getInstance(project)
+        twm.toolWindowIds.mapNotNull { twm.getToolWindow(it) }.filter { it.isVisible }.forEach { it.hide(); healed++ }
+        val frame = com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project)
+        for (w in java.awt.Window.getWindows()) {
+            if (!w.isShowing || w == frame) continue
+            if (w is java.awt.Dialog && (w as? javax.swing.JDialog)?.contentPane?.let { cp -> javax.swing.SwingUtilities.getAncestorOfClass(InitialsDialog::class.java, cp) } == null && !InitialsDialog.showing) {
+                w.dispatchEvent(java.awt.event.WindowEvent(w, java.awt.event.WindowEvent.WINDOW_CLOSING)); healed++
+            } else if (w !is java.awt.Dialog && w.width > 100 && w.height > 60 && w !is java.awt.Frame) { w.isVisible = false; healed++ }   // stray popups
+        }
+        val fem = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
+        if (fem.selectedFiles.firstOrNull() != file) fem.openFile(file, true)
+    }
+
+    private val dbg = System.getProperty("aor.monkey") != null
     private fun filter(e: java.awt.AWTEvent, game: Game): Boolean {
+        if (dbg && ((e is java.awt.event.KeyEvent && e.id == KeyEvent.KEY_PRESSED && (e.modifiersEx and KeyEvent.META_DOWN_MASK) != 0) ||
+                    (e is java.awt.event.MouseEvent && e.id == java.awt.event.MouseEvent.MOUSE_DRAGGED)))
+            com.intellij.openapi.diagnostic.Logger.getInstance(Kiosk::class.java).warn("AOR lock saw: ${e.javaClass.simpleName} id=${e.id} ${(e as? KeyEvent)?.let { KeyEvent.getKeyText(it.keyCode) } ?: ""} src=${e.source?.javaClass?.simpleName}")
         if (e is java.awt.event.KeyEvent) {
             val staff = KeyEvent.CTRL_DOWN_MASK or KeyEvent.ALT_DOWN_MASK or KeyEvent.SHIFT_DOWN_MASK
             if (e.keyCode == KeyEvent.VK_Q && (e.modifiersEx and staff) == staff) { if (e.id == KeyEvent.KEY_PRESSED) Kiosk.close(); return true }
-            if (InitialsDialog.showing && (e.keyCode in KeyEvent.VK_A..KeyEvent.VK_Z || e.keyCode == KeyEvent.VK_ENTER || e.keyCode == KeyEvent.VK_BACK_SPACE || e.id == KeyEvent.KEY_TYPED)) return false
+            // initials: plain letters, Enter, Backspace only — no Cmd/Ctrl/Alt (08.12 monkey test: Cmd+E/O… slipped through the dialog and opened 5 floating tool windows)
+            val plain = (e.modifiersEx and (KeyEvent.META_DOWN_MASK or KeyEvent.CTRL_DOWN_MASK or KeyEvent.ALT_DOWN_MASK)) == 0
+            if (InitialsDialog.showing && plain && (e.keyCode in KeyEvent.VK_A..KeyEvent.VK_Z || e.keyCode == KeyEvent.VK_ENTER || e.keyCode == KeyEvent.VK_BACK_SPACE || e.id == KeyEvent.KEY_TYPED)) return false
             if (e.id == KeyEvent.KEY_PRESSED && e.modifiersEx == 0) game.press(e.keyCode)
             return true
         }
@@ -99,6 +156,7 @@ private class IdeBooth(private val project: Project) {
     }
 
     fun close() {
+        heal.stop()
         com.intellij.openapi.util.Disposer.dispose(lock)
         balloonsBefore?.let { com.intellij.notification.impl.NotificationsConfigurationImpl.getInstanceImpl().SHOW_BALLOONS = it }
         doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().unsuppressAction(it) }
