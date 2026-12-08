@@ -1,0 +1,1 @@
+Attack the enemy when their shield breaks to deal critical damage.

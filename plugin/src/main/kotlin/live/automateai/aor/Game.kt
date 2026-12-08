@@ -242,6 +242,8 @@ class Game(private val project: Project) : Disposable {
 
     /** Syntax colours yes, inspections no: a squiggle under "cooldown" reads as an error on a booth screen. */
     private fun quiet(vf: com.intellij.openapi.vfs.VirtualFile) {
+        // booth IDE: no inlay hints (": string" after move(me, enemy) is noise for a visitor; 08.12 run28)
+        com.intellij.codeInsight.hints.InlayHintsSettings.instance().let { if (it.hintsEnabledGlobally()) it.setEnabledGlobally(false) }
         com.intellij.psi.PsiManager.getInstance(project).findFile(vf)?.let {
             com.intellij.codeInsight.daemon.impl.analysis.HighlightLevelUtil.forceRootHighlighting(it, com.intellij.codeInsight.daemon.impl.analysis.FileHighlightingSetting.SKIP_INSPECTION)
         }

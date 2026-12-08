@@ -1,1 +1,0 @@
-Block incoming champion strikes while waiting for my attack to recharge.
