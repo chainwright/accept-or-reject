@@ -157,6 +157,11 @@ async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, 
     fs.renameSync(usable.A, path.join(out, 'A.js')); fs.renameSync(usable.B, path.join(out, 'B.js')); whyFromLines(usable.c.lines, out);
     return write(out, { source: 'LIVE', secs: total, tries, winrate: { A: usable.c.wa, B: usable.c.wb }, matters: false, lines: usable.c.lines, attempts });
   }
+  // the dead end (08.12 bench, long run): a fresh champion that no reserve change and no one-branch change beats, and no Junie.
+  // NONE gave no fight, so the champion never got tired and every later visitor got NONE too. Two different arena changes that
+  // do not decide the fight still give the visitor a round (labelled AUTO, matters false); the defence makes the champion tired.
+  const weak = synthAny(champ, out, cands);
+  if (weak) return write(out, { source: 'AUTO', secs: total, tries, winrate: weak.winrate, matters: false, lines: weak.lines, attempts });
   copyWhy(out, out, '-', '-');
   return write(out, { source: 'NONE', secs: total, tries, matters: false, attempts });
 }
@@ -226,6 +231,15 @@ function synth(champ, out, cands = candidates(champ)) {
     return { winrate: { A: w.w, B: lose.w }, lines };
   }
   return null;
+}
+
+function synthAny(champ, out, cands) {
+  const by = [...cands].sort((x, y) => y.w - x.w);
+  const a = by[0], b = a && by.find(x => x.a !== a.a);
+  if (!a || !b) return null;
+  fs.copyFileSync(a.f, path.join(out, 'A.js')); fs.copyFileSync(b.f, path.join(out, 'B.js'));
+  const lines = { A: a.line, B: b.line }; whyFromLines(lines, out);
+  return { winrate: { A: a.w, B: b.w }, lines };
 }
 
 function transplant(champ, out, cacheDir = path.join(__dirname, 'cache'), lastOut = lastOffer(out)) {

@@ -52,5 +52,14 @@ let syn; try { syn = fight(starter, raw('syn', "function move( { return 'attack'
 ok(syn && syn.winner === 'champion' && syn.trace[0].ev.some(e => e.startsWith('1:err syntax')), 'a bot that does not parse idles with the reason, the arena does not crash');
 ok(!fight(bot('mathy', ["Math.abs(me.x - enemy.x) <= 1.5 ? 'attack' :", "'forward'"]), starter, { seed: 1 }).trace.some(t => t.ev.some(e => e.startsWith('0:err'))), 'Math.abs works inside a bot');
 
-console.log(fails ? `${fails} FAILED` : 'all rules hold');
-process.exit(fails ? 1 : 0);
+// the dead end (08.12 bench, long run): a fresh champion that no reserve and no one-branch change beats, Junie unreachable.
+// The lane must still give the visitor a round (AUTO, matters false), or the champion never tires and the booth stays empty.
+const hard = raw('hard', "// Arena bot. Called every tick, no memory between calls.\n// me / enemy: { hp, x, near, cooldown, dodgeCooldown, guardBroken, distance }\nfunction move(me, enemy) {\n  return (\n    me.near && me.cooldown < 1 ? 'attack' : // Attack nearby enemy when weapon is ready.\n    me.near && me.dodgeCooldown < 1 ? 'dodge' : // Dodge attacks.\n    me.near && me.cooldown < 1 ? 'attack' : // Attack immediately when ready to strike first.\n    me.near && enemy.cooldown < 1 ? 'shield' : // Shield when the champion is close and ready to strike.\n    me.near && me.cooldown < 1 ? 'attack' : // Attack the enemy when close and ready to strike.\n    me.near && enemy.cooldown < 1 ? 'dodge' : // Dodge ready enemy strikes.\n    me.near ? 'attack' :\n    'forward'\n  );\n}\nmodule.exports = { move };\n");
+(async () => {
+  const pathWas = process.env.PATH; process.env.PATH = '/nonexistent';   // no Junie at all
+  lane.setTired(0); const dead = path.join(tmp, 'dead'), empty = path.join(tmp, 'emptycache'); fs.mkdirSync(empty);
+  const m = await lane.prepare(hard, 'x', dead, 1, empty, 1, 0); process.env.PATH = pathWas;
+  ok(m.source === 'AUTO' && fs.existsSync(path.join(dead, 'A.js')), `no Junie, no reserve, unbeatable fresh champion: still a pair (${m.source})`);
+  console.log(fails ? `${fails} FAILED` : 'all rules hold');
+  process.exit(fails ? 1 : 0);
+})();
