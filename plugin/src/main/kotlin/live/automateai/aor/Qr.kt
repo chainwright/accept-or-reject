@@ -16,6 +16,12 @@ object Qr {
         return "Accept or Reject #$visitor$letter: $why\n$body"
     }
 
+    /** The visitor's own pick, ~150 bytes, so the QR has big modules (review r3: the whole bot was 85x85 at 2.6 px/module). */
+    fun change(visitor: Int, letter: String, why: String, line: String): String {
+        val code = line.substringBefore("//").trim().replace(Regex("\\s+"), " ")
+        return "Accept or Reject, visitor $visitor, change $letter: $code\n$why".take(200)
+    }
+
     fun of(text: String): BufferedImage? = runCatching {
         val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0,
             mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 0, EncodeHintType.CHARACTER_SET to "UTF-8"))

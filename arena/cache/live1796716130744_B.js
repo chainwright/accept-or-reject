@@ -2,7 +2,8 @@
 // me / enemy: { hp, x, near, cooldown, dodgeCooldown, guardBroken, distance }
 function move(me, enemy) {
   return (
-    me.near && enemy.cooldown < 1 ? 'shield' : // Shield up close when the enemy is ready to attack.
+    me.near && enemy.cooldown < 1 ? 'dodge' : // Dodge ready enemy strikes up close to evade and hit back harder.
+    me.near && me.cooldown < 1 ? 'attack' : // Attack up close whenever attack is ready to strike first.
     me.near && me.dodgeCooldown < 1 ? 'dodge' : // Dodge ready enemy attacks to evade damage and strike harder next.
     me.near && me.cooldown > 0 ? 'shield' : // Block attacks while waiting for the next strike.
     me.near && me.cooldown < 1 ? 'attack' : // Attack immediately when close and ready to strike first.

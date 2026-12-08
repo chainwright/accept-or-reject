@@ -1,1 +1,0 @@
-Shield when enemy is ready to attack to block incoming blows.

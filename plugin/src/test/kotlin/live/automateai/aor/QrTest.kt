@@ -49,4 +49,12 @@ module.exports = { move };
         assertEquals(t, r.text)
         println("QR ${img.width}x${img.height} modules for ${t.length} chars")
     }
+
+    @Test fun changeIsShortWithBigModules() {
+        val t = Qr.change(9, "B", "Dodge when the nearby enemy is ready to attack.", "    me.near && enemy.cooldown < 1 && me.dodgeCooldown < 1 ? 'dodge' : // Dodge when the nearby enemy is ready to attack.")
+        assertTrue("length ${t.length}: $t", t.length <= 160)
+        val img = Qr.of(t)!!
+        assertTrue("modules ${img.width}", img.width <= 45)   // ~ version 6-7: at 300 px on screen that is >= 6.5 px per module
+        println("QR change ${img.width}x${img.height} for ${t.length} chars: $t")
+    }
 }

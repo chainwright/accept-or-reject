@@ -49,15 +49,15 @@ class Game(private val project: Project) : Disposable {
     private var fighting = false
     private var lastResult: FightResult? = null
     private val nameFile = File(work, "champion_name")
-    private var champName = nameFile.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null } ?: "CHAMPION"
-    private val idle = javax.swing.Timer(30_000) { if (!fighting) arena.startAttract(lastResult, beatLine(), "NO CODING · PRESS A OR B · $champName: ${reignLine().lowercase()}") }.apply { isRepeats = false }
+    private var champName = nameFile.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null } ?: "KAI"   // a name from the first visitor on (review r3: "Beat CHAMPION." read as a placeholder)
+    private val idle = javax.swing.Timer(30_000) { if (!fighting) arena.startAttract(lastResult, beatLine(), "NO CODING · PICK ONE · PRESS A OR B") }.apply { isRepeats = false }
     /** Fan loop (review r2): the ready screen names the champion to beat; a fresh title is "BEAT KAI", not "YOUR TURN". */
-    private fun beatLine() = if (champName == "CHAMPION") "BEAT THE CHAMPION" else "BEAT $champName"
+    private fun beatLine() = "BEAT $champName"
     private fun reignLine() = if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
     /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
     private var resultUntil = 0L
     val readyForNext get() = nextButton.isEnabled && System.currentTimeMillis() >= resultUntil
-    private fun headerBetweenFights() = arena.setHeader(champName, reignLine(), "NEXT: YOU", "\"Press A or B. Beat $champName.\"")
+    private fun headerBetweenFights() = arena.setHeader(champName, reignLine(), "NEXT: YOU", "Press A or B. Beat $champName.")
     val listeners = mutableListOf<() -> Unit>()
 
     val arena = ArenaPanel()
@@ -167,7 +167,7 @@ class Game(private val project: Project) : Disposable {
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
                        junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"
-                       if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), "NO CODING · PRESS A OR B · Junie writes two changes · you pick one"); headerBetweenFights() }; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                       if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true); headerBetweenFights() }; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -324,12 +324,14 @@ class Game(private val project: Project) : Disposable {
                     idle.restart()
                     if (r.challengerWon) reign = 0 else reign++
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
-                    if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round · \"$why\" · challenge their bot", Booth.CORAL, winLine)
+                    if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round took the title with change $letter", Booth.CORAL, winLine)
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "nobody landed a blow in 5 s · $champName keeps the title · who beats $champName?", Booth.MUTED)
-                    else arena.setBanner("$champName DEFENDS ×$reign", "the champion holds · next visitor: press A or B", Booth.GOLD)
+                    else arena.setBanner("$champName DEFENDS ×$reign", "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
-                    arena.qrCaption = "SCAN: YOUR BOT"; arena.qr = Qr.of(Qr.botText(round, letter, why, chText))
-                    if (!r.challengerWon) javax.swing.Timer(2500) { if (!fighting) headerBetweenFights() }.apply { isRepeats = false; start() }
+                    arena.qrCaption = "SCAN: YOUR BOT"; arena.qr = Qr.of(Qr.change(round, letter, why, Engine.changedLine(oldChampion, challenger)))
+                    // result screen: bars frozen at the final hp, the winner marked; the between-fights header only after the 6-s hold
+                    arena.winnerSide = if (r.challengerWon) 2 else 1
+                    javax.swing.Timer(6000) { if (!fighting && !crowning && arena.choice == null) { headerBetweenFights(); arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true) } }.apply { isRepeats = false; start() }
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)
                     if (r.challengerWon) writeChampion(newChampion) { showChampion(changed); crown(round, why, changed) } else showChampion(null)
@@ -353,11 +355,9 @@ class Game(private val project: Project) : Disposable {
         val ed = editor
         if (ed != null && line != null && line < ed.document.lineCount) {
             ed.inlayModel.getAfterLineEndElementsInRange(0, ed.document.textLength).forEach { Disposer.dispose(it) }
-            val stamp = java.time.LocalTime.now().withNano(0).withSecond(0)
-            ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, NameTag("← $champName · $stamp"))
+            ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, NameTag("← $champName"))   // short enough to stay inside the line (review r3: "← JUN · 01:41" was clipped)
         }
         showChampion(line)
-        headerBetweenFights()
         resultUntil = maxOf(resultUntil, System.currentTimeMillis() + 3000)   // the name lands on the big screen before the next round can start
         crowning = false
         if (next?.isDone == true && next?.getNow(null) != null) nextButton.isEnabled = true

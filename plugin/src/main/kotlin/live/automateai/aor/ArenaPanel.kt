@@ -142,22 +142,28 @@ class ArenaPanel : JPanel() {
 
     /** The header between fights (fan loop, review r2): the current champion by name, and who is next. */
     fun setHeader(champ: String, champSubline: String, chall: String, challSubline: String) {
-        champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline; repaint()
+        champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline
+        i = -1; winnerSide = 0; repaint()   // between fights: full bars, no winner mark (review r3: the new name sat over the old fight's bars)
     }
+    /** Result screen: 1 champion side won, 2 challenger side won; the bars stay frozen at the final hp. */
+    var winnerSide = 0
+        set(v) { field = v; repaint() }
 
     /** QR of the visitor's bot, drawn on the result screen (fan loop: take your bot home). Null hides it. */
     var qr: java.awt.image.BufferedImage? = null
         set(v) { field = v; repaint() }
     var qrCaption = ""
 
-    fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "") {
-        banner = text; sub = subline; bannerColor = color; bannerLine = line; bannerAge = 0; repaint()
+    private var bannerKeys = false
+    fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "", keys: Boolean = false) {
+        banner = text; sub = subline; bannerColor = color; bannerLine = line; bannerAge = 0; bannerKeys = keys; repaint()
     }
 
     fun play(fight: FightResult, champ: String, champSubline: String, chall: String, challSubline: String,
              ticksPerSecond: Int = 10, onTick: (Tick) -> Unit = {}, onDone: () -> Unit) {
         timer?.stop(); stopAttract()
         ticks = fight.ticks; i = 0; banner = ""; sub = ""; bannerLine = ""; pop = null; sparks.clear(); trailA = 150.0; trailB = 150.0
+        winnerSide = 0
         champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline
         ticks.firstOrNull()?.let(onTick)
         timer = Timer(1000 / ticksPerSecond) {
@@ -234,7 +240,7 @@ class ArenaPanel : JPanel() {
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.GOLD
         g.drawString("♛ $champLabel", pad, px(64))
         g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
-        g.drawString(champSub, pad, px(96))
+        if (winnerSide == 1) { g.color = Booth.GOLD; g.drawString("WINNER · $champSub", pad, px(96)) } else g.drawString(champSub, pad, px(96))
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.CORAL
         g.drawString(challLabel, width - pad - g.fontMetrics.stringWidth(challLabel), px(64))
         g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
@@ -242,13 +248,14 @@ class ArenaPanel : JPanel() {
         // cut the sentence itself, then add the ellipsis (07.12: cutting the already-ellipsised string looped forever and froze the IDE)
         var body = challSub.trim('"'); var q = challSub
         while (body.length > 4 && g.fontMetrics.stringWidth(q) > maxW) { body = body.dropLast(1).trimEnd(' ', '.', ','); q = "\"$body…\"" }
+        if (winnerSide == 2) { q = "WINNER"; g.color = Booth.CORAL }
         g.drawString(q, width - pad - g.fontMetrics.stringWidth(q), px(96))
         val late = t != null && i >= 150 && banner.isEmpty() && attractText == null
         val pulse = if (late) 1.0 + 0.06 * Math.sin(frame / 3.0) else 1.0
         val boxW = px(200); val boxX = width / 2 - boxW / 2
         g.color = if (late) Color(0x3E2226) else Booth.ISLAND
         g.fill(RoundRectangle2D.Double(boxX.toDouble(), px(8).toDouble(), boxW.toDouble(), px(120).toDouble(), px(20).toDouble(), px(20).toDouble()))
-        val secs = if (t == null) "20.0" else String.format("%.1f", (i + 1) / 10.0)
+        val secs = if (t == null) "20.0" else String.format("%.1f", maxOf(0.0, 20.0 - (i + 1) / 10.0))   // counts down (review r3)
         g.font = Booth.mono(Font.BOLD, (px(72) * pulse).toFloat()); g.color = if (late) Booth.CORAL else Booth.TEXT
         center(secs, px(86))
         g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM
@@ -279,8 +286,17 @@ class ArenaPanel : JPanel() {
             g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, ease.toFloat().coerceIn(0f, 1f))
             g.font = Booth.mono(Font.BOLD, (px(96) * (1.25 - 0.25 * ease)).toFloat()); g.color = bannerColor
             center(banner, ay + ah / 2 - (if (bannerLine.isEmpty()) 0 else px(40)))
-            g.font = Booth.mono(Font.BOLD, px(28).toFloat()); g.color = Booth.MUTED
-            center(sub, ay + ah / 2 + px(if (bannerLine.isEmpty()) 56 else 6))
+            if (bannerKeys) {   // the two keys, big, either side of the title: the one instruction a passer-by needs (review r3, 2-m test)
+                val bw = g.fontMetrics.stringWidth(banner); val key = px(110); val ky = ay + ah / 2 - g.fontMetrics.ascent / 2 - key / 2 - px(6)
+                for ((k, kx) in listOf("A" to width / 2 - bw / 2 - key - px(48), "B" to width / 2 + bw / 2 + px(48))) {
+                    g.color = if (k == "A") Booth.A_KEY else Booth.B_KEY; g.fillRoundRect(kx - px(6), ky - px(6), key + px(12), key + px(12), px(18), px(18))
+                    g.color = Booth.TEXT; g.fillRoundRect(kx, ky, key, key, px(14), px(14))
+                    val f0 = g.font; g.font = Booth.mono(Font.BOLD, px(84).toFloat()); g.color = Booth.STAGE
+                    g.drawString(k, kx + key / 2 - g.fontMetrics.stringWidth(k) / 2, ky + key - px(24)); g.font = f0
+                }
+            }
+            subFont(g, sub, aw - px(48), px(38), px(26)); g.color = Booth.MUTED
+            center(sub, ay + ah / 2 + px(if (bannerLine.isEmpty()) 64 else 10))
             if (bannerLine.isNotEmpty()) {   // the winning line of code lifts out of the editor into the banner
                 g.font = Booth.mono(Font.BOLD, px(40).toFloat())
                 val lw = g.fontMetrics.stringWidth(bannerLine) + px(48)
@@ -317,10 +333,10 @@ class ArenaPanel : JPanel() {
         }
         // event word: punches in big, settles, fades
         val p = pop
-        if (p != null && popFrames < 40 && attractText == null) {   // no event words under the idle title: they read as clutter
+        if (p != null && popFrames < 24 && attractText == null) {   // 0.4 s: an old HIT must not hang over the next ticks' SHIELD/SHIELD (review r3)   // no event words under the idle title: they read as clutter
             val k = min(1.0, popFrames / 8.0)
             val scale = 1.7 - 0.7 * (1 - (1 - k) * (1 - k))
-            val alpha = if (popFrames < 28) 1f else (1f - (popFrames - 28) / 12f).coerceIn(0f, 1f)
+            val alpha = if (popFrames < 16) 1f else (1f - (popFrames - 16) / 8f).coerceIn(0f, 1f)
             g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
             val wy = floorY - block - px(24)
             // never over the hp bars: in the real IDE frame (-Daor.frame=ide) the arena is lower and PARRY covered the hp numbers (08.12 run30)
@@ -347,11 +363,17 @@ class ArenaPanel : JPanel() {
             val beat = 1.0 + 0.04 * Math.sin(frame / 6.0)
             g.font = Booth.mono(Font.BOLD, (px(96) * beat).toFloat()); g.color = Booth.TEXT
             center(a, ay + ah / 2)
-            g.font = Booth.mono(Font.BOLD, px(28).toFloat()); g.color = Booth.MUTED
-            center(b, ay + ah / 2 + px(56))
+            subFont(g, b, aw - px(48), px(38), px(26)); g.color = Booth.MUTED
+            center(b, ay + ah / 2 + px(64))
         }
         drawFlash(g, ax, ay, aw, ah)
         g.dispose()
+    }
+
+    /** Sub-lines as big as fit: 38 px (≈ 27 px cap height, readable at 2 m) down to 26 px for long ones. */
+    private fun subFont(g: Graphics2D, text: String, maxW: Int, big: Int, small: Int) {
+        var size = big
+        do { g.font = Booth.mono(Font.BOLD, size.toFloat()); size -= 2 } while (size >= small && g.fontMetrics.stringWidth(text) > maxW)
     }
 
     private fun drawFlash(g: Graphics2D, x: Int, y: Int, w: Int, h: Int) {

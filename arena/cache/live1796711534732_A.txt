@@ -1,1 +1,0 @@
-Shield when enemy is ready to strike to block damage.
