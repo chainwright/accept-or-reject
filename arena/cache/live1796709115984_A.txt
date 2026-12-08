@@ -1,1 +1,0 @@
-Strike when the enemy drops their shield from holding it too long.

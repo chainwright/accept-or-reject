@@ -1,1 +1,0 @@
-Raise shield when leading in health to safely run out time.

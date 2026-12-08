@@ -105,7 +105,8 @@ class Game(private val project: Project) : Disposable {
             add(nextButton, BorderLayout.EAST)
         }
         root.background = Booth.STAGE
-        root.add(JBSplitter(true, 0.46f).apply { firstComponent = arena; secondComponent = editors }, BorderLayout.CENTER)
+        // in the real IDE frame the toolbar, tab row and status bar take ~120 px: the arena gets a larger share so the pop words keep their size (08.12 run31)
+        root.add(JBSplitter(true, if (System.getProperty("aor.frame") == "ide") 0.54f else 0.46f).apply { firstComponent = arena; secondComponent = editors }, BorderLayout.CENTER)
         root.add(ticker, BorderLayout.SOUTH)
         // at the booth there is no button to find: A, B or Space starts the next round
         for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
@@ -373,16 +374,36 @@ class Game(private val project: Project) : Disposable {
         fitFont(ed, font)
     }
 
-    /** The champion's code grows by a line per title: shrink the font (22 → 13) until every visual row fits the editor. */
-    private fun fitFont(ed: Editor, size: Int = 22, waits: Int = 0) {
+    /** The champion's code grows by a line per title: shrink the font (base → 13) until every visual row fits the editor.
+     *  Refits on resize (the IDE frame goes full screen after the layout is built; 08.12 run32: last lines cut off).
+     *  One chain per editor: a newer call (new text, resize) stops the older one (08.12 run34: two chains fought, 30 → 23 → 29). */
+    private val fitBase = java.util.WeakHashMap<Editor, Int>()
+    private val fitGen = java.util.WeakHashMap<Editor, Int>()
+    private fun fitFont(ed: Editor, size: Int = 22) {
+        if (fitBase.put(ed, size) == null) ed.component.addComponentListener(object : java.awt.event.ComponentAdapter() {
+            private var lastH = -1
+            override fun componentResized(e: java.awt.event.ComponentEvent) {
+                val h = ed.component.height; if (h == lastH || ed.isDisposed) return; lastH = h
+                fitFont(ed, fitBase[ed] ?: 22)
+            }
+        })
+        // the real IDE frame scales fonts and adds line spacing (line height ≈ 1.65 × font size, run34): keep booth editors at 1.0
+        ed.colorsScheme.lineSpacing = 1.0f
+        val gen = (fitGen[ed] ?: 0) + 1; fitGen[ed] = gen
+        fitStep(ed, size, gen, 0)
+    }
+
+    private fun fitStep(ed: Editor, size: Int, gen: Int, waits: Int) {
+        if (fitGen[ed] != gen) return
         ed.colorsScheme.editorFontSize = size
         ApplicationManager.getApplication().invokeLater {
-            if (ed.isDisposed) return@invokeLater
+            if (ed.isDisposed || fitGen[ed] != gen) return@invokeLater
             val rows = ed.offsetToVisualPosition(ed.document.textLength).line + 1
             val room = ed.scrollingModel.visibleArea.height
             // a freshly created editor has no size yet: wait for layout (up to ~2 s) instead of giving up
-            if (room <= 0) { if (waits < 20) javax.swing.Timer(100) { fitFont(ed, size, waits + 1) }.apply { isRepeats = false; start() }; return@invokeLater }
-            if (rows * ed.lineHeight > room && size > 13) fitFont(ed, size - 1)
+            if (room <= 0) { if (waits < 20) javax.swing.Timer(100) { fitStep(ed, size, gen, waits + 1) }.apply { isRepeats = false; start() }; return@invokeLater }
+            if (rows * ed.lineHeight > room && size > 13) fitStep(ed, size - 1, gen, waits)
+            else if (System.getProperty("aor.autoplay") != null) thisLogger().warn("AOR fit: size=$size rows=$rows lh=${ed.lineHeight} room=$room fits=${rows * ed.lineHeight <= room}")
         }
     }
 

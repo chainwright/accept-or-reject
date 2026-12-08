@@ -1,0 +1,1 @@
+Dodge incoming enemy attacks when close to evade and counter.

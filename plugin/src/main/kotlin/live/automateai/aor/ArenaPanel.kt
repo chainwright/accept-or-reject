@@ -303,8 +303,12 @@ class ArenaPanel : JPanel() {
             val scale = 1.7 - 0.7 * (1 - (1 - k) * (1 - k))
             val alpha = if (popFrames < 28) 1f else (1f - (popFrames - 28) / 12f).coerceIn(0f, 1f)
             g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
+            val wy = floorY - block - px(24)
+            // never over the hp bars: in the real IDE frame (-Daor.frame=ide) the arena is lower and PARRY covered the hp numbers (08.12 run30)
+            val room = (wy - px(150)).coerceAtLeast(px(48))   // up to just under the hp bars (barY 112 + barH 30), never smaller than 48 px
             g.font = Booth.mono(Font.BOLD, (px(76) * scale).toFloat())
-            val wx = (xa + block + xb) / 2 - g.fontMetrics.stringWidth(p.first) / 2; val wy = floorY - block - px(24)
+            if (g.fontMetrics.ascent > room) g.font = g.font.deriveFont(g.font.size2D * room / g.fontMetrics.ascent)
+            val wx = (xa + block + xb) / 2 - g.fontMetrics.stringWidth(p.first) / 2
             val r0 = g.transform
             g.rotate(Math.toRadians(-3.0), wx.toDouble(), wy.toDouble())
             g.color = Color(0, 0, 0, 220); g.drawString(p.first, wx + px(6), wy + px(6))

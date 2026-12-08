@@ -1,1 +1,0 @@
-Strike first whenever within range and enemy is ready.
