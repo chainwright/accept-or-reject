@@ -1,0 +1,1 @@
+Dodge while ahead on health to avoid sudden hits.

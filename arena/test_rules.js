@@ -18,7 +18,7 @@ ok(first.a.hp === 134 && first.b.hp === 150, 'tired hp applies to the champion o
 
 // a fight where nobody lands a blow ends as a standoff at 10 s and the champion keeps the title, even when tired
 const st = fight(turtle, turtle, { seed: 3, champHp: tiredHp(6) });
-ok(st.reason === 'standoff' && st.winner === 'champion' && st.ticks <= 101, `mirror turtles: standoff at 10 s, title stays (${st.reason}, ${st.ticks} ticks)`);
+ok(st.reason === 'standoff' && st.winner === 'champion' && st.ticks <= 51, `mirror turtles: standoff at 5 s, title stays (${st.reason}, ${st.ticks} ticks)`);
 const dz = fight(turtle, dodger, { seed: 3, champHp: tiredHp(6) });
 ok(dz.winner === 'champion', `a bot that only dodges cannot win on bleed against a tired champion (${dz.reason})`);
 

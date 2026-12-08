@@ -71,7 +71,8 @@ function check(champ, A, B) {
   if (act(ca.line) && act(ca.line) === act(cb.line)) return { ok: false, why: `same action (${act(ca.line)})`, lines: { A: ca.line, B: cb.line }, wa: 0, wb: 0 };
   if (!legal(A) || !legal(B)) return { ok: false, why: 'illegal variant' };
   const wa = winrate(champ, A), wb = winrate(champ, B);
-  // a no-contact side is fine only as the losing side (it ends at 10 s as a standoff); two of them is no choice at all
+  // a passive side may be the losing one (it ends in a 5-s standoff); both passive is no fight at all. Requiring both sides
+  // to trade blows made Junie miss 3 of 3 (08.12): its tempting losing idea is nearly always a dodge or a shield.
   const dull = [A, B].every(f => fight(champ, f, { seed: SEEDS[0] }).reason === 'standoff');
   if (dull) return { ok: false, why: 'both sides end in a standoff', lines: { A: ca.line, B: cb.line }, wa, wb, dull: true };
   const matters = Math.abs(wa - wb) >= MATTERS;

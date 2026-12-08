@@ -1,0 +1,1 @@
+Attack immediately whenever weapon cooldown allows in close range.

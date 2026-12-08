@@ -1,0 +1,1 @@
+Dodge whenever an enemy strike is ready.

@@ -60,7 +60,7 @@ function decide(script, self, other) {
 // defenses). Without it an evolved champion beat 49–50 of 50 one-line changes (07.12 probe), and visitors lost 150/0.
 const TIRED_STEP = +(process.env.AOR_TIRED_STEP || 8), TIRED_MAX = 6;
 const tiredHp = (defenses, hp = 150) => hp - TIRED_STEP * Math.min(Math.max(0, defenses | 0), TIRED_MAX);
-const DEFAULT_RULES = { shrinkFrom: 120, shrinkRate: 0.04, parry: 2, counter: 15, tiebreak: true, hitChance: 0.8, seed: 1, hp: 150, shieldHit: SHIELDED_HIT, dodgeCd: DODGE_CD, shieldMax: 6, stallFrom: 100, stallWindow: 20, stallCost: 2 };
+const DEFAULT_RULES = { shrinkFrom: 120, shrinkRate: 0.04, parry: 2, counter: 15, tiebreak: true, hitChance: 0.8, seed: 1, hp: 150, shieldHit: SHIELDED_HIT, dodgeCd: DODGE_CD, shieldMax: 6, stallFrom: 100, stallWindow: 20, stallCost: 2, standoffAt: 50 };
 
 // small seeded PRNG: the same seed replays the same fight exactly
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -125,9 +125,9 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
       if (d[i].err) { ev.push(`${i}:err ${d[i].err}`); if (/timed out/.test(d[i].err)) timeouts[i]++; }
     }
     ticks.push({ t, a: { x: b[0].x, hp: b[0].hp, act: d[0].act, line: d[0].line }, b: { x: b[1].x, hp: b[1].hp, act: d[1].act, line: d[1].line }, ev });
-    // nobody has landed a blow by the time stalling starts to cost hp: a standoff, the title stays (and the booth moves on).
-    // Without this a tired champion lost no-contact fights on bleed alone (07.12 run 13).
-    if (R.stallFrom != null && t >= R.stallFrom && landed[0] + landed[1] === 0) { reason = 'standoff'; winner = 'champion'; break; }
+    // nobody has landed a blow after 5 s: a standoff, the title stays and the booth moves on. In 184 cached fights the first
+    // blow came at tick 10 (p50/p90) and never after tick 34. Without this rule a tired champion lost no-contact fights on bleed (run 13).
+    if (R.standoffAt != null && t >= R.standoffAt && landed[0] + landed[1] === 0) { reason = 'standoff'; winner = 'champion'; break; }
     if (timeouts[0] || timeouts[1]) { // a bot that blows its time budget forfeits at once
       reason = 'forfeit'; winner = timeouts[1] ? 'champion' : 'challenger'; break;
     }
