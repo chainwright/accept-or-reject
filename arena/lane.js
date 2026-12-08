@@ -12,7 +12,8 @@ const fs = require('fs'), path = require('path'), os = require('os'), { execFile
 
 const SEEDS = [11, 12, 13, 14, 15];
 const MATTERS = 0.4;
-const JUNIE_TIMEOUT_MS = 60000;
+const JUNIE_TIMEOUT_MS = 35000;   // one try; the visitor should never wait much longer than a fight
+const RETRY_IF_UNDER_S = 25;       // a second try only if the first one came back quickly
 
 const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting report on the champion: ${scout} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code>. Offer two DIFFERENT tactics that return DIFFERENT actions in their changed line (e.g. one shield, the other retreat); at least one must directly counter what the scouting report says the champion does most, and at least one must answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
 
@@ -81,6 +82,7 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
   let total = 0;
   let usable = null; // a clean pair whose choice did not change the result: better than a pair from another champion
   for (let k = 0; k < tries; k++) {
+    if (k > 0 && total > RETRY_IF_UNDER_S) break;
     const { work, secs } = askJunie(champ, last); total += secs;
     const A = path.join(work, 'bot_A.js'), B = path.join(work, 'bot_B.js');
     const c = check(champ, A, B);
@@ -91,6 +93,7 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
     }
     if (c.ok) {
       fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
+      toCache(out, cacheDir);
       return write(out, { source: 'LIVE', secs: total, tries: k + 1, winrate: { A: c.wa, B: c.wb }, matters: true, lines: c.lines, attempts });
     }
   }
@@ -99,7 +102,7 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
     return write(out, { source: 'LIVE', secs: total, tries, winrate: { A: usable.c.wa, B: usable.c.wb }, matters: false, lines: usable.c.lines, attempts });
   }
   // fallback: a cached pair whose changes still matter against this champion
-  const cached = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(f => f.endsWith('_A.js')) : [];
+  const cached = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(f => /^live\d+_A\.js$/.test(f)).sort().reverse() : [];
   for (const a of cached) {
     const A = path.join(cacheDir, a), B = A.replace(/_A\.js$/, '_B.js');
     if (!fs.existsSync(B)) continue;
@@ -115,6 +118,22 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
 }
 
 // plain-English line per change; cached pairs keep theirs next to the .js files
+// every good live pair also goes into the reserve, so a slow Junie falls back to a pair in today's format with its sentences
+function toCache(out, cacheDir, keep = 40) {
+  try {
+    fs.mkdirSync(cacheDir, { recursive: true });
+    const id = `live${Date.now()}`;
+    for (const k of ['A', 'B']) {
+      fs.copyFileSync(path.join(out, `${k}.js`), path.join(cacheDir, `${id}_${k}.js`));
+      const w = path.join(out, `why_${k}.txt`); if (fs.existsSync(w)) fs.copyFileSync(w, path.join(cacheDir, `${id}_${k}.txt`));
+    }
+    const live = fs.readdirSync(cacheDir).filter(f => /^live\d+_A\.js$/.test(f)).sort();
+    for (const old of live.slice(0, Math.max(0, live.length - keep))) for (const ext of ['_A.js', '_B.js', '_A.txt', '_B.txt']) {
+      const f = path.join(cacheDir, old.replace('_A.js', ext)); if (fs.existsSync(f)) fs.unlinkSync(f);
+    }
+  } catch { /* the reserve is best effort */ }
+}
+
 function whyFromLines(lines, out) {
   for (const k of ['A', 'B']) {
     const l = (lines && lines[k]) || '';

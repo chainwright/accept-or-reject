@@ -41,12 +41,14 @@ class Game(private val project: Project) : Disposable {
     private val champion = File(dir, "bot.js")
     private val work = File(dir, ".aor").apply { mkdirs() }
     private val history = File(work, "history.log")
-    private var round = history.takeIf { it.exists() }?.readLines()?.count { it.isNotBlank() } ?: 0
+    private var round = history.takeIf { it.exists() }?.readLines()?.count { it.contains("winner=") } ?: 0
     private var reign = 0
     private var next: CompletableFuture<Offer?>? = null
     private var lastFight = "No fight yet: the bot walks forward and attacks when near."
     private var fighting = false
     private var lastResult: FightResult? = null
+    private val nameFile = File(work, "champion_name")
+    private var champName = nameFile.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null } ?: "CHAMPION"
     private val idle = javax.swing.Timer(30_000) { if (!fighting) arena.startAttract(lastResult, "YOUR TURN", "NO CODING · PRESS A OR B · BEAT THE CHAMPION") }.apply { isRepeats = false }
     val listeners = mutableListOf<() -> Unit>()
 
@@ -109,10 +111,12 @@ class Game(private val project: Project) : Disposable {
     }
 
     private fun showChampion(newLine: Int?) {
-        title.text = "♛ CHAMPION · bot.js · ${if (reign == 0) "new title" else "defended ×$reign"}"
-        val lines = history.takeIf { it.exists() }?.readLines()?.takeLast(5)?.reversed().orEmpty().map {
+        title.text = "♛ $champName · bot.js · ${if (reign == 0) "new title" else "defended ×$reign"}"
+        val names = history.takeIf { it.exists() }?.readLines().orEmpty().filter { it.contains(" crowned") }
+            .associate { Regex("visitor=(\\d+)").find(it)?.groupValues?.get(1) to Regex("name=(\\S+)").find(it)?.groupValues?.get(1) }
+        val lines = history.takeIf { it.exists() }?.readLines()?.filter { it.contains("winner=") }?.takeLast(5)?.reversed().orEmpty().map {
             val v = Regex("visitor=(\\d+)").find(it)?.groupValues?.get(1); val w = Regex("winner=(\\w+)").find(it)?.groupValues?.get(1)
-            "#$v ${if (w == "challenger") "TOOK THE TITLE" else "lost"}"
+            "#$v ${names[v]?.let { "$it " } ?: ""}${if (w == "challenger") "TOOK THE TITLE" else "lost"}"
         }
         recent.text = if (lines.isEmpty()) "NO CODING · PRESS A OR B · BEAT THE CHAMPION" else lines.joinToString("   ·   ")
         val ed = editor ?: return
@@ -139,7 +143,7 @@ class Game(private val project: Project) : Disposable {
             ui {
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
-                       junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"; if (!fighting) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                       junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -177,21 +181,53 @@ class Game(private val project: Project) : Disposable {
                 challEditor?.let { foldHeader(it) }
                 challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
                 champTrace?.reset(); challTrace?.reset()
-                arena.play(r, "CHAMPION", if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign", "VISITOR $round", "\"$why\"",
+                arena.play(r, champName, if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign", "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
                     lastResult = r
                     idle.restart()
                     if (r.challengerWon) { writeChampion(newChampion); reign = 0 } else reign++
+                    if (r.challengerWon) ApplicationManager.getApplication().invokeLater { crown(round, why, changed) }
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
                     if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round · \"$why\" · challenge their bot", Booth.CORAL, winLine)
                     else arena.setBanner("DEFENDED ×$reign", "the champion holds · YOUR TURN · PRESS A OR B", Booth.GOLD)
                     showChampion(if (r.challengerWon) changed else null)
-                    if (next?.isDone == true && next?.getNow(null) != null) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
+                    if (!r.challengerWon && next?.isDone == true && next?.getNow(null) != null) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
                     else if (next == null) nextButton.isEnabled = true
                     listeners.forEach { it() }
                 }
             }
+        }
+    }
+
+    /** The winner types initials; the name goes on the title, into the ticker, and next to the winning line in the code. */
+    private fun crown(visitor: Int, why: String, line: Int?) {
+        crowning = true; nextButton.isEnabled = false
+        val dlg = InitialsDialog(root, visitor, why)
+        if (System.getProperty("aor.autoplay") != null) javax.swing.Timer(1500) { dlg.typeForTest(listOf("MAY", "ZED", "KAI", "ROX", "JUN").random()) }.apply { isRepeats = false }.start()
+        dlg.show()
+        champName = dlg.initials
+        nameFile.writeText(champName)
+        history.appendText("${Instant.now()} visitor=$visitor name=$champName crowned\n")
+        val ed = editor
+        if (ed != null && line != null && line < ed.document.lineCount) {
+            ed.inlayModel.getAfterLineEndElementsInRange(0, ed.document.textLength).forEach { Disposer.dispose(it) }
+            val stamp = java.time.LocalTime.now().withNano(0).withSecond(0)
+            ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, NameTag("← $champName · $stamp"))
+        }
+        showChampion(line)
+        crowning = false
+        if (next?.isDone == true && next?.getNow(null) != null) nextButton.isEnabled = true
+    }
+    private var crowning = false
+
+    private class NameTag(val text: String) : com.intellij.openapi.editor.EditorCustomElementRenderer {
+        override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =
+            inlay.editor.contentComponent.getFontMetrics(Booth.mono(Font.BOLD, 18f)).stringWidth(text) + 24
+        override fun paint(inlay: com.intellij.openapi.editor.Inlay<*>, g: java.awt.Graphics, r: java.awt.Rectangle, attrs: TextAttributes) {
+            g.color = Booth.CORAL; g.fillRoundRect(r.x + 8, r.y + 2, r.width - 8, r.height - 4, 8, 8)
+            g.color = Booth.STAGE; g.font = Booth.mono(Font.BOLD, 18f)
+            g.drawString(text, r.x + 16, r.y + r.height - 6)
         }
     }
 

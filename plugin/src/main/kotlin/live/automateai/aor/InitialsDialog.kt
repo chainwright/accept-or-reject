@@ -1,0 +1,84 @@
+package live.automateai.aor
+
+import com.intellij.openapi.ui.DialogWrapper
+import java.awt.Dimension
+import java.awt.Font
+import java.awt.Graphics
+import java.awt.Graphics2D
+import java.awt.KeyboardFocusManager
+import java.awt.KeyEventDispatcher
+import java.awt.RenderingHints
+import java.awt.event.KeyEvent
+import javax.swing.Action
+import javax.swing.JComponent
+import javax.swing.Timer
+
+/**
+ * Arcade-style initials for the new champion: three letters, typed on the booth keyboard, 12 s.
+ * Enter or the third letter confirms; time out keeps "V<n>" (visitor number). The name goes on the title and in the code.
+ */
+class InitialsDialog(parent: java.awt.Component, private val visitor: Int, private val why: String) : DialogWrapper(parent, false) {
+    var initials = ""; private set
+    private var left = 120
+    private val pane = Pane()
+    private val tick = Timer(100) { left--; pane.repaint(); if (left <= 0) finish() }
+    private val keys = KeyEventDispatcher { e ->
+        if (e.id != KeyEvent.KEY_PRESSED) return@KeyEventDispatcher false
+        when {
+            e.keyCode == KeyEvent.VK_ENTER && initials.isNotEmpty() -> finish()
+            e.keyCode == KeyEvent.VK_BACK_SPACE -> initials = initials.dropLast(1)
+            e.keyCode in KeyEvent.VK_A..KeyEvent.VK_Z && initials.length < 3 -> { initials += e.keyCode.toChar(); if (initials.length == 3) Timer(600) { finish() }.apply { isRepeats = false }.start() }
+        }
+        pane.repaint(); true
+    }
+
+    init {
+        isModal = true
+        setUndecorated(true)
+        init()
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keys)
+        tick.start()
+    }
+
+    /** For dev autoplay and tests: type the letters as a visitor would. */
+    fun typeForTest(text: String) {
+        text.uppercase().filter { it in 'A'..'Z' }.take(3).forEach { initials += it }; pane.repaint()
+        Timer(900) { finish() }.apply { isRepeats = false }.start()
+    }
+
+    private fun finish() { if (!isDisposed) { if (initials.isEmpty()) initials = "V$visitor"; close(OK_EXIT_CODE) } }
+
+    private inner class Pane : JComponent() {
+        init { preferredSize = Dimension(1100, 520) }
+        override fun paintComponent(g0: Graphics) {
+            val g = g0 as Graphics2D
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g.color = Booth.STAGE; g.fillRect(0, 0, width, height)
+            fun center(t: String, y: Int) = g.drawString(t, width / 2 - g.fontMetrics.stringWidth(t) / 2, y)
+            g.font = Booth.mono(Font.BOLD, 72f); g.color = Booth.CORAL; center("YOU TOOK THE TITLE", 110)
+            g.font = Booth.mono(Font.BOLD, 26f); g.color = Booth.MUTED; center("\"$why\"", 160)
+            g.font = Booth.mono(Font.BOLD, 30f); g.color = Booth.TEXT; center("TYPE YOUR INITIALS · your name goes into the champion's code", 230)
+            val box = 140; val gap = 30; val x0 = width / 2 - (3 * box + 2 * gap) / 2
+            for (k in 0 until 3) {
+                val x = x0 + k * (box + gap)
+                g.color = Booth.ISLAND; g.fillRoundRect(x, 270, box, 170, 18, 18)
+                g.color = if (k == initials.length && (left / 4) % 2 == 0) Booth.CORAL else Booth.ISLAND2
+                g.fillRect(x + 20, 420, box - 40, 8)
+                initials.getOrNull(k)?.let { c ->
+                    g.font = Booth.mono(Font.BOLD, 120f); g.color = Booth.GOLD
+                    g.drawString("$c", x + box / 2 - g.fontMetrics.stringWidth("$c") / 2, 400)
+                }
+            }
+            g.font = Booth.mono(Font.BOLD, 24f); g.color = Booth.DIM; center("${(left + 9) / 10} s · ENTER to confirm", 495)
+        }
+    }
+
+    override fun createCenterPanel(): JComponent = pane
+    override fun createActions(): Array<Action> = emptyArray()
+    override fun dispose() {
+        tick.stop()
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keys)
+        super.dispose()
+    }
+}
