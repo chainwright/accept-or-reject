@@ -24,7 +24,7 @@ class TickerWidgetFactory : StatusBarWidgetFactory {
 
 private class TickerWidget(private val project: Project) : CustomStatusBarWidget {
     private val label = JBLabel().apply { foreground = Booth.GOLD }
-    private val poll = Timer(500) { label.text = Game.of(project).statusLine().take(140) }.apply { start() }
+    private val poll = Timer(150)   /* same state as the ticker within a frame or two (review r4 saw them disagree) */ { label.text = Game.of(project).statusLine().take(140) }.apply { start() }
     override fun ID() = "aor.ticker"
     override fun getComponent(): JComponent = label
     override fun install(statusBar: StatusBar) {}

@@ -1,1 +1,0 @@
-Shield up close when the enemy attack is ready.

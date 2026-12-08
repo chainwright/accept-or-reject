@@ -57,6 +57,7 @@ class ArenaPanel : JPanel() {
     private var bannerColor = Booth.TEXT
     private var pop: Pair<String, Color>? = null
     private var popFrames = 99
+    private var popTick = -10   // the tick the word belongs to: shown on that tick and the next only (review r4: PARRY over shield/shield)
 
     // effects state, advanced by a 60 fps timer
     private var shake = 0.0
@@ -104,8 +105,8 @@ class ArenaPanel : JPanel() {
         g.drawString(n, width - pad - g.fontMetrics.stringWidth(n), px(160))
         g.font = Booth.mono(Font.BOLD, px(84).toFloat()); g.color = Booth.TEXT
         g.drawString("BEAT ${if (c.name == "CHAMPION") "THE CHAMPION" else c.name}. PICK ONE.", pad, px(118))
-        g.font = Booth.mono(Font.BOLD, px(24).toFloat()); g.color = Booth.MUTED
-        g.drawString(c.sub, pad + px(4), px(160))
+        subFont(g, c.sub, width - 2 * pad - numW, px(36), px(24)); g.color = Booth.MUTED   // review r4: 24 px was too small for 2 m
+        g.drawString(c.sub, pad + px(4), px(164))
         // two cards: keycap + the plain-English sentence; the picked one lights up, the other fades
         val top = px(192); val ch = height - top - px(16); val cw = (width - 2 * pad - px(24)) / 2
         for (k in 0..1) {
@@ -148,6 +149,8 @@ class ArenaPanel : JPanel() {
     /** Result screen: 1 champion side won, 2 challenger side won; the bars stay frozen at the final hp. */
     var winnerSide = 0
         set(v) { field = v; repaint() }
+    /** WINNER, or HOLDS for a standoff (review r4: a standoff showed WINNER under the champion). */
+    var winnerWord = "WINNER"
 
     /** QR of the visitor's bot, drawn on the result screen (fan loop: take your bot home). Null hides it. */
     var qr: java.awt.image.BufferedImage? = null
@@ -185,11 +188,12 @@ class ArenaPanel : JPanel() {
     /** Turns a tick's events into effects: event word, hit-stop, shake, sparks. */
     private fun react(t: Tick) {
         val w = eventWord(t) ?: return
-        pop = w; popFrames = 0
-        val big = w.first.startsWith("COUNTER") || w.first == "HIT"
+        pop = w; popFrames = 0; popTick = i
+        val big = w.first.startsWith("COUNTER") || w.first.startsWith("HIT")
         if (big) { hold = 1; shake = if (w.first.startsWith("COUNTER")) 14.0 else 8.0 }
         // sparks fly from the one who got hit, in the attacker's colour
-        val hitRight = w.second == Booth.GOLD
+        // BLOCKED is coloured by the blocker, who took the (cut) blow: the sparks fly from them
+        val hitRight = if (w.first.startsWith("BLOCKED")) w.second != Booth.GOLD else w.second == Booth.GOLD
         val x = if (hitRight) lastXb + lastBlock * 0.2 else lastXa + lastBlock * 0.8
         val y = lastFloor - lastBlock * 0.5
         repeat(if (big) 26 else 12) {
@@ -208,19 +212,22 @@ class ArenaPanel : JPanel() {
         if (shake > 0.3 || flash > 0.02 || sparks.isNotEmpty() || popFrames < 20 || bannerAge < 60 || (t != null && i >= 150)) repaint()
     }
 
-    private fun eventWord(t: Tick): Pair<String, Color>? = when {
-        t.events.any { it == "0:counter" } -> "COUNTER!" to Booth.GOLD
-        t.events.any { it == "1:counter" } -> "COUNTER!" to Booth.CORAL
-        t.events.any { it.startsWith("0:parry") } -> "PARRY" to Booth.GOLD
-        t.events.any { it.startsWith("1:parry") } -> "PARRY" to Booth.CORAL
-        t.events.any { it.startsWith("0:dodged") } -> "DODGED" to Booth.GOLD
-        t.events.any { it.startsWith("1:dodged") } -> "DODGED" to Booth.CORAL
-        t.events.any { it == "1:guardbreak" } -> "GUARD BREAK" to Booth.GOLD
-        t.events.any { it == "0:guardbreak" } -> "GUARD BREAK" to Booth.CORAL
-        t.events.any { it.startsWith("0:hit") } -> "HIT" to Booth.GOLD
-        t.events.any { it.startsWith("1:hit") } -> "HIT" to Booth.CORAL
-        t.events.any { it.endsWith(":stalling") } -> "STALLING" to Booth.MUTED
-        else -> null
+    /** The word for what really happened this tick, with the damage (review r4: BLOCK / WHIFF / PARRY / HIT −10, no generic HIT). */
+    private fun eventWord(t: Tick): Pair<String, Color>? {
+        fun col(side: Char) = if (side == '0') Booth.GOLD else Booth.CORAL
+        fun dmg(side: Char) = t.events.firstOrNull { it.startsWith("$side:hit") }?.removePrefix("$side:hit")?.toIntOrNull()
+        for (side in "01") if ("$side:counter" in t.events) return "COUNTER −${dmg(side) ?: ""}".trimEnd('−', ' ') to col(side)
+        for (side in "01") if (t.events.any { it.startsWith("$side:parry") }) {   // side blocked; the other side's blow was cut
+            val att = if (side == '0') '1' else '0'
+            return "BLOCKED${dmg(att)?.let { " −$it" } ?: ""}" to col(side)
+        }
+        for (side in "01") if ("$side:dodged" in t.events) return "DODGED" to col(side)
+        for (side in "01") if ("$side:guardbreak" in t.events) return "GUARD BREAK" to col(if (side == '0') '1' else '0')
+        for (side in "01") dmg(side)?.let { return "HIT −$it" to col(side) }
+        for (side in "01") if ("$side:whiff" in t.events) return "WHIFF" to Booth.MUTED
+        for (side in "01") if ("$side:miss" in t.events) return "MISS" to Booth.MUTED
+        if (t.events.any { it.endsWith(":stalling") }) return "STALLING" to Booth.MUTED
+        return null
     }
 
     override fun paintComponent(g0: Graphics) {
@@ -240,7 +247,7 @@ class ArenaPanel : JPanel() {
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.GOLD
         g.drawString("♛ $champLabel", pad, px(64))
         g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
-        if (winnerSide == 1) { g.color = Booth.GOLD; g.drawString("WINNER · $champSub", pad, px(96)) } else g.drawString(champSub, pad, px(96))
+        if (winnerSide == 1) { g.color = Booth.GOLD; g.drawString("$winnerWord · $champSub", pad, px(96)) } else g.drawString(champSub, pad, px(96))
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.CORAL
         g.drawString(challLabel, width - pad - g.fontMetrics.stringWidth(challLabel), px(64))
         g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
@@ -248,7 +255,7 @@ class ArenaPanel : JPanel() {
         // cut the sentence itself, then add the ellipsis (07.12: cutting the already-ellipsised string looped forever and froze the IDE)
         var body = challSub.trim('"'); var q = challSub
         while (body.length > 4 && g.fontMetrics.stringWidth(q) > maxW) { body = body.dropLast(1).trimEnd(' ', '.', ','); q = "\"$body…\"" }
-        if (winnerSide == 2) { q = "WINNER"; g.color = Booth.CORAL }
+        if (winnerSide == 2) { q = winnerWord; g.color = Booth.CORAL }
         g.drawString(q, width - pad - g.fontMetrics.stringWidth(q), px(96))
         val late = t != null && i >= 150 && banner.isEmpty() && attractText == null
         val pulse = if (late) 1.0 + 0.06 * Math.sin(frame / 3.0) else 1.0
@@ -318,6 +325,13 @@ class ArenaPanel : JPanel() {
         lastXa = xa; lastXb = xb; lastFloor = floorY; lastBlock = block
         fighter(g, xa, floorY - block, block, Booth.GOLD, t.aact, left = true, s = s)
         fighter(g, xb, floorY - block, block, Booth.CORAL, t.bact, left = false, s = s)
+        // hp lost with no blow landed = the stall rule bleeding a bot that has not swung: say so under that bot (review r4)
+        ticks.getOrNull(i - 1)?.let { prev ->
+            g.font = Booth.mono(Font.BOLD, px(26).toFloat()); g.color = Booth.MUTED
+            val la = prev.ahp - t.ahp; val lb = prev.bhp - t.bhp
+            if (la > 0 && t.events.none { it.startsWith("1:hit") }) g.drawString("STALL −$la", xa, floorY - block - px(14))
+            if (lb > 0 && t.events.none { it.startsWith("0:hit") }) g.drawString("STALL −$lb", xb, floorY - block - px(14))
+        }
 
         // sparks
         for (sp in sparks) {
@@ -327,7 +341,7 @@ class ArenaPanel : JPanel() {
         }
         // event word: punches in big, settles, fades
         val p = pop
-        if (p != null && popFrames < 24 && attractText == null) {   // 0.4 s: an old HIT must not hang over the next ticks' SHIELD/SHIELD (review r3)   // no event words under the idle title: they read as clutter
+        if (p != null && popFrames < 24 && i - popTick in 0..1 && attractText == null) {   // 0.4 s: an old HIT must not hang over the next ticks' SHIELD/SHIELD (review r3)   // no event words under the idle title: they read as clutter
             val k = min(1.0, popFrames / 8.0)
             val scale = 1.7 - 0.7 * (1 - (1 - k) * (1 - k))
             val alpha = if (popFrames < 16) 1f else (1f - (popFrames - 16) / 8f).coerceIn(0f, 1f)

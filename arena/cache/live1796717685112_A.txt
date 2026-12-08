@@ -1,0 +1,1 @@
+Strike immediately when close instead of shielding first.

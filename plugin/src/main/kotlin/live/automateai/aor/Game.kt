@@ -53,11 +53,11 @@ class Game(private val project: Project) : Disposable {
     private val idle = javax.swing.Timer(30_000) { if (!fighting) { headerBetweenFights(); arena.startAttract(lastResult, beatLine(), "NO CODING · PICK ONE · PRESS A OR B") } }.apply { isRepeats = false }
     /** Fan loop (review r2): the ready screen names the champion to beat; a fresh title is "BEAT KAI", not "YOUR TURN". */
     private fun beatLine() = "BEAT $champName"
-    private fun reignLine() = if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
+    private fun reignLine() = if (reign == 0 && journal.none { it.contains("crowned") }) "STARTER BOT · 0 DEFENDED" else if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
     /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
     private var resultUntil = 0L
     val readyForNext get() = nextButton.isEnabled && System.currentTimeMillis() >= resultUntil
-    private fun headerBetweenFights() = arena.setHeader(champName, reignLine(), "NEXT: YOU", "Press A or B. Beat $champName.")
+    private fun headerBetweenFights() = arena.setHeader(champName, reignLine(), "NEXT: YOU", "")   // the big A/B keys under it say it (review r4: 20-px line too small for 2 m)
     val listeners = mutableListOf<() -> Unit>()
 
     val arena = ArenaPanel()
@@ -145,7 +145,7 @@ class Game(private val project: Project) : Disposable {
     fun statusLine(): String = "${liveChip.text.trim()} · ${junieNote.text.replace("Junie is ", "").trim()}   ${recent.text}"
 
     private fun showChampion(newLine: Int?) {
-        title.text = "♛ $champName · champion · ${if (reign == 0) "new title" else "defended ×$reign"}"   // the file name is in the tab now
+        title.text = "♛ $champName · champion · ${reignLine().lowercase()}"   // the file name is in the tab now
         val lines = Journal.ticker(journal)
         recent.text = if (lines.isEmpty()) "NO CODING · PRESS A OR B · BEAT $champName" else lines.joinToString("   ·   ")
         val ed = editor ?: return
@@ -177,7 +177,7 @@ class Game(private val project: Project) : Disposable {
                 writing?.stop()
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
-                       junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"
+                       junieNote.text = "Next pair ready (Junie took ${"%.0f".format(offer.secs)} s)"
                        if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true); headerBetweenFights() }; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
@@ -332,7 +332,7 @@ class Game(private val project: Project) : Disposable {
                 challTab?.setText("visitor-$round.js")?.setTabColor(Color(0x3E2226))
                 challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
                 champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
-                arena.play(r, champName, if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP", "VISITOR $round", "\"$why\"",
+                arena.play(r, champName, reignLine(), "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
                     lastResult = r
@@ -343,8 +343,9 @@ class Game(private val project: Project) : Disposable {
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "no blow in 5 s · $champName keeps the title", Booth.MUTED)
                     else arena.setBanner("$champName DEFENDS ×$reign", "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
-                    arena.qrCaption = "SCAN: YOUR BOT"; arena.qr = Qr.of(Qr.change(round, letter, why, Engine.changedLine(oldChampion, challenger)))
+                    arena.qrCaption = "VISITOR $round · SCAN YOUR PICK"; arena.qr = Qr.of(Qr.change(round, letter, why, Engine.changedLine(oldChampion, challenger)))
                     // result screen: bars frozen at the final hp, the winner marked; the between-fights header only after the 6-s hold
+                    arena.winnerWord = if (r.reason == "standoff") "HOLDS" else "WINNER"
                     arena.winnerSide = if (r.challengerWon) 2 else 1
                     javax.swing.Timer(6000) { if (!fighting && !crowning && arena.choice == null) { headerBetweenFights(); arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true) } }.apply { isRepeats = false; start() }
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
@@ -381,11 +382,13 @@ class Game(private val project: Project) : Disposable {
 
     private class NameTag(val text: String) : com.intellij.openapi.editor.EditorCustomElementRenderer {
         override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =
-            inlay.editor.contentComponent.getFontMetrics(Booth.mono(Font.BOLD, 18f)).stringWidth(text) + 24
+            inlay.editor.contentComponent.getFontMetrics(font(inlay)).stringWidth(text) + 24
+        // as big as the editor's own text, so the pill fits its line (review r4: the name poked above the pill at 13-px code)
+        private fun font(inlay: com.intellij.openapi.editor.Inlay<*>) = Booth.mono(Font.BOLD, inlay.editor.colorsScheme.editorFontSize.toFloat())
         override fun paint(inlay: com.intellij.openapi.editor.Inlay<*>, g: java.awt.Graphics, r: java.awt.Rectangle, attrs: TextAttributes) {
             g.color = Booth.CORAL; g.fillRoundRect(r.x + 8, r.y + 2, r.width - 8, r.height - 4, 8, 8)
-            g.color = Booth.STAGE; g.font = Booth.mono(Font.BOLD, 18f)
-            g.drawString(text, r.x + 16, r.y + r.height - 6)
+            g.color = Booth.STAGE; g.font = font(inlay)
+            g.drawString(text, r.x + 16, r.y + (r.height + g.fontMetrics.ascent - g.fontMetrics.descent) / 2)
         }
     }
 
