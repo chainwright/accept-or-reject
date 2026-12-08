@@ -191,6 +191,7 @@ class Game(private val project: Project) : Disposable {
                     if (r.challengerWon) reign = 0 else reign++
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
                     if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round · \"$why\" · challenge their bot", Booth.CORAL, winLine)
+                    else if (r.reason == "standoff") arena.setBanner("STANDOFF", "nobody landed a blow in 10 s · the title stays · YOUR TURN", Booth.MUTED)
                     else arena.setBanner("DEFENDED ×$reign", "the champion holds · YOUR TURN · PRESS A OR B", Booth.GOLD)
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)
