@@ -194,8 +194,16 @@ function synth(champ, out, cands = candidates(champ)) {
 function transplant(champ, out, cacheDir = path.join(__dirname, 'cache')) {
   const cached = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(f => /^live\d+_A\.js$/.test(f)).sort().reverse() : [];
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-t-'));
+  // the crowd must not see the same pair twice in a row (review r5: visitor 2 got visitor 1's pair with A/B swapped):
+  // skip the reserve pairs shown in the last 5 offers, and a pair whose two lines were the last offer's lines
+  const seenFile = path.join(cacheDir, '.shown.json');
+  let seen = { ids: [], lines: [] };
+  try { seen = JSON.parse(fs.readFileSync(seenFile, 'utf8')); } catch (e) {}
+  const lastOut = (() => { try { return JSON.parse(fs.readFileSync(path.join(out, 'pair.json'), 'utf8')).lines; } catch (e) { return null; } })();
+  const key = l => l ? [l.A, l.B].map(x => String(x || '').trim()).sort().join('|') : '';
   for (const a of cached) {
     const id = a.replace(/_A\.js$/, '');
+    if (seen.ids.includes(id)) continue;
     const la = reserveLine(path.join(cacheDir, `${id}_A.js`), path.join(cacheDir, `${id}_A.txt`));
     const lb = reserveLine(path.join(cacheDir, `${id}_B.js`), path.join(cacheDir, `${id}_B.txt`));
     if (!la || !lb) continue;
@@ -205,6 +213,8 @@ function transplant(champ, out, cacheDir = path.join(__dirname, 'cache')) {
     fs.writeFileSync(A, ta); fs.writeFileSync(B, tb);
     const c = check(champ, A, B);
     if (!c.ok) continue;
+    if (lastOut && key(c.lines) === key(lastOut)) continue;
+    try { fs.writeFileSync(seenFile, JSON.stringify({ ids: [id, ...seen.ids].slice(0, 5) })); } catch (e) {}
     fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
     return { winrate: { A: c.wa, B: c.wb }, lines: c.lines };
   }
