@@ -203,6 +203,21 @@ class ArenaPanel : JPanel() {
         }
     }
 
+    /** QR bottom-right of the arena island, white quiet zone, caption above it and kept inside the island (review r6: "SCAN YOUR PI" was cut). */
+    private fun drawQr(g: Graphics2D, ax: Int, ay: Int, aw: Int, ah: Int, px: (Int) -> Int) {
+        val img = qr ?: return
+        val q = (ah - px(64)).coerceAtLeast(px(120))   // as big as the island allows: a phone has to read it from a step away
+        val qx = ax + aw - q - px(24); val qy = ay + ah - q - px(20)
+        g.color = Color.WHITE; g.fillRoundRect(qx - px(8), qy - px(8), q + px(16), q + px(16), px(10), px(10))
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR)
+        g.drawImage(img, qx, qy, q, q, null)
+        g.font = Booth.mono(Font.BOLD, px(22).toFloat()); g.color = Booth.TEXT
+        val right = ax + aw - px(16)
+        while (g.font.size > px(14) && g.fontMetrics.stringWidth(qrCaption) > right - ax - px(16)) g.font = g.font.deriveFont(g.font.size2D - 1f)
+        val cx = minOf(qx + q / 2 - g.fontMetrics.stringWidth(qrCaption) / 2, right - g.fontMetrics.stringWidth(qrCaption))
+        g.drawString(qrCaption, cx, qy - px(16))
+    }
+
     private fun stepFx() {
         frame++
         shake *= 0.82; flash *= 0.88; popFrames++; bannerAge++
@@ -241,10 +256,11 @@ class ArenaPanel : JPanel() {
         fun center(text: String, y: Int) = g.drawString(text, width / 2 - g.fontMetrics.stringWidth(text) / 2, y)
         choice?.let { paintChoice(g, it, ::px); g.dispose(); return }
         val t = ticks.getOrNull(i)
+        val ht = if (attractText != null) null else t   // the idle replay must not lend its hp and clock to the header (review r6: DOT over the old fight's 42/120 at 16.0)
         val pad = px(24)
 
         // header: names, sub-lines, boxed timer, mirrored hp bars with a white damage trail
-        val hpA = t?.ahp ?: restHpA; val hpB = t?.bhp ?: 150   // between fights a tired champion's bar already shows what it starts on (review r5: TIRED −8 HP over a full bar)
+        val hpA = ht?.ahp ?: restHpA; val hpB = ht?.bhp ?: 150   // between fights a tired champion's bar already shows what it starts on (review r5: TIRED −8 HP over a full bar)
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.GOLD
         g.drawString("♛ $champLabel", pad, px(64))
         g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
@@ -263,7 +279,7 @@ class ArenaPanel : JPanel() {
         val boxW = px(200); val boxX = width / 2 - boxW / 2
         g.color = if (late) Color(0x3E2226) else Booth.ISLAND
         g.fill(RoundRectangle2D.Double(boxX.toDouble(), px(8).toDouble(), boxW.toDouble(), px(120).toDouble(), px(20).toDouble(), px(20).toDouble()))
-        val secs = if (t == null) "20.0" else String.format("%.1f", maxOf(0.0, 20.0 - (i + 1) / 10.0))   // counts down (review r3)
+        val secs = if (ht == null) "20.0" else String.format("%.1f", maxOf(0.0, 20.0 - (i + 1) / 10.0))   // counts down (review r3)
         g.font = Booth.mono(Font.BOLD, (px(72) * pulse).toFloat()); g.color = if (late) Booth.CORAL else Booth.TEXT
         center(secs, px(86))
         g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM
@@ -271,7 +287,7 @@ class ArenaPanel : JPanel() {
         val barY = px(112); val barH = px(30); val barW = boxX - pad - px(80)
         val rightBarX = boxX + boxW + px(80)
         g.color = Booth.ISLAND2; g.fillRect(pad, barY, barW, barH); g.fillRect(rightBarX, barY, barW, barH)
-        val ta = (barW * min(trailA, 150.0) / 150).toInt(); val tb = (barW * min(trailB, 150.0) / 150).toInt()
+        val ta = (barW * min(if (ht == null) hpA.toDouble() else trailA, 150.0) / 150).toInt(); val tb = (barW * min(if (ht == null) hpB.toDouble() else trailB, 150.0) / 150).toInt()
         g.color = Color(255, 255, 255, 200); g.fillRect(pad + barW - ta, barY, ta, barH); g.fillRect(rightBarX, barY, tb, barH)
         g.color = Booth.GOLD; val wa = barW * hpA / 150; g.fillRect(pad + barW - wa, barY, wa, barH)   // drains toward the outside
         g.color = Booth.CORAL; val wb = barW * hpB / 150; g.fillRect(rightBarX, barY, wb, barH)
@@ -308,15 +324,7 @@ class ArenaPanel : JPanel() {
                 g.color = Booth.TEXT; center(bannerLine, ly)
             }
             g.composite = AlphaComposite.SrcOver
-            qr?.let { img ->   // bottom-right of the arena island, white quiet zone, caption above
-                val q = (ah - px(64)).coerceAtLeast(px(120))   // as big as the island allows: a phone has to read it from a step away
-                val qx = ax + aw - q - px(24); val qy = ay + ah - q - px(20)
-                g.color = Color.WHITE; g.fillRoundRect(qx - px(8), qy - px(8), q + px(16), q + px(16), px(10), px(10))
-                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR)
-                g.drawImage(img, qx, qy, q, q, null)
-                g.font = Booth.mono(Font.BOLD, px(22).toFloat()); g.color = Booth.TEXT
-                g.drawString(qrCaption, qx + q / 2 - g.fontMetrics.stringWidth(qrCaption) / 2, qy - px(16))
-            }
+            drawQr(g, ax, ay, aw, ah, ::px)
             drawFlash(g, ax, ay, aw, ah)
             g.dispose(); return
         }
@@ -366,8 +374,8 @@ class ArenaPanel : JPanel() {
         }
         // what fired, under the track, in each fighter's colour
         g.font = Booth.mono(Font.BOLD, px(24).toFloat())
-        g.color = Booth.GOLD; g.drawString("fired: line ${t.aLine?.substringBefore(':') ?: "–"} · ${t.aact}", ax + px(40), floorY + px(44))
-        val fb = "fired: line ${t.bLine?.substringBefore(':') ?: "–"} · ${t.bact}"
+        g.color = Booth.GOLD; g.drawString("fired: line ${acts.aLine?.substringBefore(':') ?: "–"} · ${acts.aact}", ax + px(40), floorY + px(44))
+        val fb = "fired: line ${acts.bLine?.substringBefore(':') ?: "–"} · ${acts.bact}"
         g.color = Booth.CORAL; g.drawString(fb, ax + aw - px(40) - g.fontMetrics.stringWidth(fb), floorY + px(44))
 
         attractText?.let { (a, b) ->
@@ -377,8 +385,9 @@ class ArenaPanel : JPanel() {
             g.font = Booth.mono(Font.BOLD, (px(96) * beat).toFloat()); g.color = Booth.TEXT
             center(a, ay + ah / 2)
             drawKeys(g, a, ay + ah / 2, ::px)   // the idle screen says the same as the ready screen: two keys either side
-            subFont(g, b, aw - px(48), px(38), px(26)); g.color = Booth.MUTED
+            subFont(g, b, aw - px(48) - (if (qr != null) 2 * ((ah - px(64)).coerceAtLeast(px(120)) + px(56)) else 0), px(38), px(26)); g.color = Booth.MUTED
             center(b, ay + ah / 2 + px(64))
+            drawQr(g, ax, ay, aw, ah, ::px)   // the last pick stays scannable on the idle screen too (review r6: 06_ready had no QR)
         }
         drawFlash(g, ax, ay, aw, ah)
         g.dispose()

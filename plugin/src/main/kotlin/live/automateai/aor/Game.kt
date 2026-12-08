@@ -381,7 +381,7 @@ class Game(private val project: Project) : Disposable {
         dlg.show()
         champName = unique(dlg.initials, taken)
         // the QR carries the winner's tag too, so caption, payload and ticker name the same player (review r5: "VISITOR 2" vs ZED)
-        lastQrText?.let { arena.qrCaption = "$champName · VISITOR $visitor · SCAN YOUR PICK"; arena.qr = Qr.of(it.replaceFirst("visitor $visitor,", "visitor $visitor ($champName),")) }
+        lastQrText?.let { arena.qrCaption = "$champName · SCAN YOUR PICK"   /* review r6: the longer caption ran past the island */; arena.qr = Qr.of(it.replaceFirst("visitor $visitor,", "visitor $visitor ($champName),")) }
         nameFile.writeText(champName)
         history.appendText("${Instant.now()} visitor=$visitor name=$champName crowned\n")
         val ed = editor

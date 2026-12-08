@@ -84,6 +84,14 @@ function check(champ, A, B) {
 // Two Junie runs at once (same 35 s budget, twice the chance of a pair that matters), then a second round only if quick.
 // Order of preference: a live pair that matters → a reserve change moved onto THIS champion that matters → a live pair
 // that does not matter → nothing. A pair where both sides lose for sure is the worst thing a visitor can get.
+// a pair compared by its code only: Junie's sentences change while the code repeats (review r6: pair 2 was pair 1 swapped, pair 5 repeated pair 4)
+const codeOf = l => String(l || '').split('//')[0].replace(/\s+/g, ' ').trim();
+const pairKey = l => l ? [codeOf(l.A), codeOf(l.B)].sort().join('|') : '';
+const lastOffer = out => { try { return JSON.parse(fs.readFileSync(path.join(out, 'pair.json'), 'utf8')).lines || null; } catch (e) { return null; } };
+// not rejected: an option whose code already stands lower in the champion's file. Junie moves it up, which changes
+// priority and the result (08.12 run54: rejecting those cut LIVE pairs from 6/7 to 2/6)
+const fresh = (champ, l, prev) => !(prev && pairKey(l) === pairKey(prev));
+
 async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'cache'), parallel = +(process.env.AOR_PARALLEL || 2), defenses = 0) {
   RULES = { champHp: tiredHp(defenses) };
   fs.mkdirSync(out, { recursive: true });
@@ -92,6 +100,7 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
   const report = scout(champ) + testHint(cands);
   let total = 0;
   let usable = null; // a clean pair whose choice did not change the result
+  const prev = lastOffer(out);
   for (let k = 0; k < tries; k++) {
     if (k > 0 && total > RETRY_IF_UNDER_S) break;
     const t0 = Date.now();
@@ -100,13 +109,14 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
     for (const { work, secs } of runs) {
       const A = path.join(work, 'bot_A.js'), B = path.join(work, 'bot_B.js');
       const c = check(champ, A, B);
+      if (c.ok && !fresh(champ, c.lines, prev)) { c.ok = false; c.why = 'repeats the last pair'; }
       attempts.push({ secs, ...c });
       if (c.ok) {
         fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
         toCache(out, cacheDir);
         return write(out, { source: 'LIVE', secs: total, tries: k + 1, winrate: { A: c.wa, B: c.wb }, matters: true, lines: c.lines, attempts });
       }
-      if (c.lines && !c.dull && !usable) {
+      if (c.lines && !c.dull && !usable && fresh(champ, c.lines, prev)) {
         usable = { A: path.join(out, '_A.js'), B: path.join(out, '_B.js'), c };
         fs.copyFileSync(A, usable.A); fs.copyFileSync(B, usable.B);
       }
@@ -200,7 +210,6 @@ function transplant(champ, out, cacheDir = path.join(__dirname, 'cache')) {
   let seen = { ids: [], lines: [] };
   try { seen = JSON.parse(fs.readFileSync(seenFile, 'utf8')); } catch (e) {}
   const lastOut = (() => { try { return JSON.parse(fs.readFileSync(path.join(out, 'pair.json'), 'utf8')).lines; } catch (e) { return null; } })();
-  const key = l => l ? [l.A, l.B].map(x => String(x || '').trim()).sort().join('|') : '';
   for (const a of cached) {
     const id = a.replace(/_A\.js$/, '');
     if (seen.ids.includes(id)) continue;
@@ -213,7 +222,7 @@ function transplant(champ, out, cacheDir = path.join(__dirname, 'cache')) {
     fs.writeFileSync(A, ta); fs.writeFileSync(B, tb);
     const c = check(champ, A, B);
     if (!c.ok) continue;
-    if (lastOut && key(c.lines) === key(lastOut)) continue;
+    if (!fresh(champ, c.lines, lastOut)) continue;
     try { fs.writeFileSync(seenFile, JSON.stringify({ ids: [id, ...seen.ids].slice(0, 5) })); } catch (e) {}
     fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
     return { winrate: { A: c.wa, B: c.wb }, lines: c.lines };
@@ -273,7 +282,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, check, transplant, synth, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, check, transplant, synth, pairKey, fresh, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);
