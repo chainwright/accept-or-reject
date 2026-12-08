@@ -17,7 +17,7 @@ const MATTERS = 0.4;
 const JUNIE_TIMEOUT_MS = +(process.env.JUNIE_TIMEOUT_MS || 45000);   // 07.12 bench 13–21 s; 08.12 the same task took 20–36 s (3/3 ok) and 25 s cut most runs → every pair CACHED. The pair is prepared during the fight + 6-s result, so 45 s rarely shows; the cache still covers a miss
 const RETRY_IF_UNDER_S = 25;       // a second try only if the first one came back quickly
 
-const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting report on the champion: ${scout} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code>. Offer two DIFFERENT tactics that return DIFFERENT actions in their changed line (e.g. one shield, the other dodge); both bots must keep trading blows, never a plan that only runs away or only blocks; at least one must directly counter what the scouting report says the champion does most, and at least one must answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, guardBroken (true when that bot has held its shield too long and it no longer blocks), distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
+const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting report on the champion: ${scout} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code: only the action and its condition, never a purpose or result such as 'to counterattack harder' or 'to overwhelm'>. Offer two DIFFERENT tactics that return DIFFERENT actions in their changed line (e.g. one shield, the other dodge); both bots must keep trading blows, never a plan that only runs away or only blocks; at least one must directly counter what the scouting report says the champion does most, and at least one must answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, guardBroken (true when that bot has held its shield too long and it no longer blocks), distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
 
 const winrate = (champ, f) => SEEDS.filter(seed => fight(champ, f, { seed }).winner === 'challenger').length / SEEDS.length;
 
@@ -247,18 +247,46 @@ function toCache(out, cacheDir, keep = 40) {
   } catch { /* the reserve is best effort */ }
 }
 
+// Review r6 ADV-03-6: the sentence must say only what the condition and action do. Junie adds purposes
+// ("to counterattack harder", "to overwhelm the champion") that the code does not do. Keep "ready to strike" (a condition),
+// drop any other "to <verb> ..." up to the next condition word, or to the end. Tested on the 76 cached sentences (35 cut).
+function plainWhy(s) {
+  s = (s || '').trim();
+  const re = /\s+(?:in order to|so as to|so that|to)\s+(\w+)[^.]*/gi; let m, cut = -1;
+  while ((m = re.exec(s))) {
+    const before = s.slice(0, m.index).split(/\s+/).pop().toLowerCase();
+    if (/^(ready|able|likely|about|prepares|prepared|trying)$/.test(before) && /^(strike|attack|hit|dodge|shield|block|swing)$/i.test(m[1])) continue;
+    cut = m.index; break;
+  }
+  if (cut < 0) return s;
+  const rest = s.slice(cut), c = rest.search(/\s(?:when|whenever|while|if|unless|as soon as|once)\s/i);
+  if (c > 0) return plainWhy(s.slice(0, cut) + rest.slice(c));
+  const t = s.slice(0, cut).replace(/[\s,;]+$/, '');
+  return t.endsWith('.') ? t : t + '.';
+}
+
+// Writes why_A/why_B.txt and puts the same plain sentence into the changed line's comment in A.js/B.js
+// (the editor shows that comment, and reserveLine() finds a cached line by it). Mutates lines so pair.json matches.
 function whyFromLines(lines, out) {
   for (const k of ['A', 'B']) {
     const l = (lines && lines[k]) || '';
     const m = l.match(/\/\/\s*(.+)$/);
-    fs.writeFileSync(path.join(out, `why_${k}.txt`), m ? m[1].trim().slice(0, 90) : '');
+    const said = m ? m[1].trim() : '', plain = plainWhy(said);
+    if (m && plain !== said) {
+      const f = path.join(out, `${k}.js`), nl = l.replace(/\/\/\s*(.+)$/, `// ${plain}`);
+      if (fs.existsSync(f)) {
+        const src = fs.readFileSync(f, 'utf8').split('\n'); const i = src.findIndex(x => x.trim() === l.trim());
+        if (i >= 0) { src[i] = src[i].replace(/\/\/\s*(.+)$/, `// ${plain}`); fs.writeFileSync(f, src.join('\n')); lines[k] = nl; }
+      }
+    }
+    fs.writeFileSync(path.join(out, `why_${k}.txt`), plain.slice(0, 90));
   }
 }
 
 function copyWhy(from, out, a = 'why_A.txt', b = 'why_B.txt') {
   for (const [src, dst] of [[a, 'why_A.txt'], [b, 'why_B.txt']]) {
     const f = path.join(from, src);
-    const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n')[0].slice(0, 90) : '';
+    const text = fs.existsSync(f) ? plainWhy(fs.readFileSync(f, 'utf8').trim().split('\n')[0]).slice(0, 90) : '';
     fs.writeFileSync(path.join(out, dst), text);
   }
 }
@@ -282,7 +310,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, check, transplant, synth, pairKey, fresh, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);
