@@ -65,6 +65,7 @@ private class IdeBooth(private val project: Project) {
     private val file = ArenaFile(project)
     private var hidden = emptyList<String>()
     private var openBefore = emptyList<com.intellij.openapi.vfs.VirtualFile>()
+    private var balloonsBefore: Boolean? = null
     private val doubleKeys = listOf("SearchEverywhere", "RunAnything", "GotoAction")
 
     fun open() {
@@ -81,6 +82,8 @@ private class IdeBooth(private val project: Project) {
         if (System.getProperty("aor.nolock") != "true")   // nolock: dev control run for the lock test only
             com.intellij.ide.IdeEventQueue.getInstance().addDispatcher(com.intellij.ide.IdeEventQueue.EventDispatcher { e -> filter(e, game) }, lock)
         // double Shift / double Ctrl are caught by the IDE's own handler before any plugin dispatcher (08.12 lock test): switch them off for the booth
+        // no balloons over the booth (update offers, indexing, plugin tips): the IDE's own "do not disturb"; restored on exit
+        if (System.getProperty("aor.nolock") != "true") com.intellij.notification.impl.NotificationsConfigurationImpl.getInstanceImpl().let { balloonsBefore = it.SHOW_BALLOONS; it.SHOW_BALLOONS = false }
         if (System.getProperty("aor.nolock") != "true") doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().suppressAction(it) }
     }
 
@@ -97,6 +100,7 @@ private class IdeBooth(private val project: Project) {
 
     fun close() {
         com.intellij.openapi.util.Disposer.dispose(lock)
+        balloonsBefore?.let { com.intellij.notification.impl.NotificationsConfigurationImpl.getInstanceImpl().SHOW_BALLOONS = it }
         doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().unsuppressAction(it) }
         (com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx)?.toggleFullScreen(false)
         val fem = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)

@@ -67,6 +67,8 @@ class DevAutoplay : ProjectActivity {
                 }
                 q.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_PRESSED, t, java.awt.event.InputEvent.META_DOWN_MASK, java.awt.event.KeyEvent.VK_COMMA, ','))
             }
+            // a real balloon, as an IDE update offer or a plugin tip would raise
+            com.intellij.notification.Notification("System Messages", "Update available", "IntelliJ IDEA 2026.3 is ready to install", com.intellij.notification.NotificationType.INFORMATION).notify(project)
             Thread.sleep(3000)
             val open = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFiles.map { it.name }
             fun texts(c: java.awt.Container): List<String> = c.components.flatMap { ch -> listOfNotNull((ch as? javax.swing.JLabel)?.text, (ch as? AbstractButton)?.text) + (if (ch is java.awt.Container) texts(ch) else emptyList()) }
