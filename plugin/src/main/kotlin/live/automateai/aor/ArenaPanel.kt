@@ -76,7 +76,7 @@ class ArenaPanel : JPanel() {
     private var attractText: Pair<String, String>? = null
     fun startAttract(fight: FightResult?, text: String, subline: String) {
         stopAttract()
-        if (fight == null || fight.ticks.isEmpty()) { setBanner(text, subline); return }
+        if (fight == null || fight.ticks.isEmpty()) { setBanner(text, subline, keys = true); return }
         var k = 0
         attractText = text to subline
         attract = Timer(100) {
@@ -286,15 +286,7 @@ class ArenaPanel : JPanel() {
             g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, ease.toFloat().coerceIn(0f, 1f))
             g.font = Booth.mono(Font.BOLD, (px(96) * (1.25 - 0.25 * ease)).toFloat()); g.color = bannerColor
             center(banner, ay + ah / 2 - (if (bannerLine.isEmpty()) 0 else px(40)))
-            if (bannerKeys) {   // the two keys, big, either side of the title: the one instruction a passer-by needs (review r3, 2-m test)
-                val bw = g.fontMetrics.stringWidth(banner); val key = px(110); val ky = ay + ah / 2 - g.fontMetrics.ascent / 2 - key / 2 - px(6)
-                for ((k, kx) in listOf("A" to width / 2 - bw / 2 - key - px(48), "B" to width / 2 + bw / 2 + px(48))) {
-                    g.color = if (k == "A") Booth.A_KEY else Booth.B_KEY; g.fillRoundRect(kx - px(6), ky - px(6), key + px(12), key + px(12), px(18), px(18))
-                    g.color = Booth.TEXT; g.fillRoundRect(kx, ky, key, key, px(14), px(14))
-                    val f0 = g.font; g.font = Booth.mono(Font.BOLD, px(84).toFloat()); g.color = Booth.STAGE
-                    g.drawString(k, kx + key / 2 - g.fontMetrics.stringWidth(k) / 2, ky + key - px(24)); g.font = f0
-                }
-            }
+            if (bannerKeys) drawKeys(g, banner, ay + ah / 2, ::px)
             subFont(g, sub, aw - px(48), px(38), px(26)); g.color = Booth.MUTED
             center(sub, ay + ah / 2 + px(if (bannerLine.isEmpty()) 64 else 10))
             if (bannerLine.isNotEmpty()) {   // the winning line of code lifts out of the editor into the banner
@@ -363,11 +355,23 @@ class ArenaPanel : JPanel() {
             val beat = 1.0 + 0.04 * Math.sin(frame / 6.0)
             g.font = Booth.mono(Font.BOLD, (px(96) * beat).toFloat()); g.color = Booth.TEXT
             center(a, ay + ah / 2)
+            drawKeys(g, a, ay + ah / 2, ::px)   // the idle screen says the same as the ready screen: two keys either side
             subFont(g, b, aw - px(48), px(38), px(26)); g.color = Booth.MUTED
             center(b, ay + ah / 2 + px(64))
         }
         drawFlash(g, ax, ay, aw, ah)
         g.dispose()
+    }
+
+    /** The two keys, big, either side of the title: the one instruction a passer-by needs (review r3, 2-m test). */
+    private fun drawKeys(g: Graphics2D, title: String, baseline: Int, px: (Int) -> Int) {
+        val bw = g.fontMetrics.stringWidth(title); val key = px(110); val ky = baseline - g.fontMetrics.ascent / 2 - key / 2 - px(6)
+        for ((k, kx) in listOf("A" to width / 2 - bw / 2 - key - px(48), "B" to width / 2 + bw / 2 + px(48))) {
+            g.color = if (k == "A") Booth.A_KEY else Booth.B_KEY; g.fillRoundRect(kx - px(6), ky - px(6), key + px(12), key + px(12), px(18), px(18))
+            g.color = Booth.TEXT; g.fillRoundRect(kx, ky, key, key, px(14), px(14))
+            val f0 = g.font; g.font = Booth.mono(Font.BOLD, px(84).toFloat()); g.color = Booth.STAGE
+            g.drawString(k, kx + key / 2 - g.fontMetrics.stringWidth(k) / 2, ky + key - px(24)); g.font = f0
+        }
     }
 
     /** Sub-lines as big as fit: 38 px (≈ 27 px cap height, readable at 2 m) down to 26 px for long ones. */

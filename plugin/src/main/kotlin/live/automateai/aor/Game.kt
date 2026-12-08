@@ -50,7 +50,7 @@ class Game(private val project: Project) : Disposable {
     private var lastResult: FightResult? = null
     private val nameFile = File(work, "champion_name")
     private var champName = nameFile.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null } ?: "KAI"   // a name from the first visitor on (review r3: "Beat CHAMPION." read as a placeholder)
-    private val idle = javax.swing.Timer(30_000) { if (!fighting) arena.startAttract(lastResult, beatLine(), "NO CODING · PICK ONE · PRESS A OR B") }.apply { isRepeats = false }
+    private val idle = javax.swing.Timer(30_000) { if (!fighting) { headerBetweenFights(); arena.startAttract(lastResult, beatLine(), "NO CODING · PICK ONE · PRESS A OR B") } }.apply { isRepeats = false }
     /** Fan loop (review r2): the ready screen names the champion to beat; a fresh title is "BEAT KAI", not "YOUR TURN". */
     private fun beatLine() = "BEAT $champName"
     private fun reignLine() = if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
@@ -103,11 +103,21 @@ class Game(private val project: Project) : Disposable {
         champTrace = LineTrace(ed, Booth.GOLD)
         challTrace = LineTrace(ced, Booth.CORAL)
         // layout (the art direction notes): fight band on top, the two real editors under it, a ticker at the bottom
-        fun pane(head: JBLabel, comp: java.awt.Component) = JPanel(BorderLayout()).apply {
+        // each code pane: a real IDE editor-tab row (JBEditorTabs, file-type icon, tinted by role; review r3: "no file tabs on the code panes"),
+        // then the name plate as a banner, then the real editor
+        fun pane(head: JBLabel, comp: java.awt.Component, file: String, tint: Color, tab: (com.intellij.ui.tabs.TabInfo) -> Unit) = JPanel(BorderLayout()).apply {
             background = Booth.ISLAND; border = javax.swing.BorderFactory.createMatteBorder(8, 8, 8, 8, Booth.STAGE)
-            add(head.apply { border = javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12) }, BorderLayout.NORTH); add(comp, BorderLayout.CENTER)
+            val body = JPanel(BorderLayout()).apply { background = Booth.ISLAND
+                add(head.apply { border = javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12) }, BorderLayout.NORTH); add(comp, BorderLayout.CENTER) }
+            val tabs = com.intellij.ui.tabs.impl.JBEditorTabs(project, this@Game)
+            val info = com.intellij.ui.tabs.TabInfo(body).setText(file).setTabColor(tint)
+                .setIcon(com.intellij.openapi.fileTypes.FileTypeManager.getInstance().getFileTypeByFileName(file).icon)
+            tabs.addTab(info); tab(info)
+            add(tabs.component, BorderLayout.CENTER)
         }
-        val editors = JBSplitter(false, 0.5f).apply { firstComponent = pane(title, ed.component).also { champPane = it }; secondComponent = pane(challTitle, challHost.apply { isOpaque = false; add(ced.component, BorderLayout.CENTER) }) }
+        val editors = JBSplitter(false, 0.5f).apply {
+            firstComponent = pane(title, ed.component, "bot.js", Color(0x3A3220)) { champTab = it }.also { champPane = it }
+            secondComponent = pane(challTitle, challHost.apply { isOpaque = false; add(ced.component, BorderLayout.CENTER) }, "your-bot.js", Color(0x3E2226)) { challTab = it } }
         ticker.apply {
             background = Color(0xFFD23D); border = javax.swing.BorderFactory.createEmptyBorder(10, 24, 10, 24)
             add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 12, 0)).apply { isOpaque = false; add(liveChip); add(junieNote.apply { foreground = Booth.STAGE; font = Booth.mono(Font.BOLD, 20f) }) }, BorderLayout.WEST)
@@ -128,15 +138,16 @@ class Game(private val project: Project) : Disposable {
         showChampion(null)
         prepareNext()
         arena.setBanner("GET READY", "Junie is writing the first pair…", Booth.MUTED)
+        headerBetweenFights()
     }
 
     /** One line for the IDE status bar: Junie's state and the last results. */
     fun statusLine(): String = "${liveChip.text.trim()} · ${junieNote.text.replace("Junie is ", "").trim()}   ${recent.text}"
 
     private fun showChampion(newLine: Int?) {
-        title.text = "♛ $champName · bot.js · ${if (reign == 0) "new title" else "defended ×$reign"}"
+        title.text = "♛ $champName · champion · ${if (reign == 0) "new title" else "defended ×$reign"}"   // the file name is in the tab now
         val lines = Journal.ticker(journal)
-        recent.text = if (lines.isEmpty()) "NO CODING · PRESS A OR B · BEAT THE CHAMPION" else lines.joinToString("   ·   ")
+        recent.text = if (lines.isEmpty()) "NO CODING · PRESS A OR B · BEAT $champName" else lines.joinToString("   ·   ")
         val ed = editor ?: return
         champTrace?.reset()
         ed.markupModel.removeAllHighlighters()
@@ -175,6 +186,8 @@ class Game(private val project: Project) : Disposable {
 
     private var choosing: ((Int) -> Unit)? = null
     private var champPane: JPanel? = null
+    private var champTab: com.intellij.ui.tabs.TabInfo? = null
+    private var challTab: com.intellij.ui.tabs.TabInfo? = null
     private var hunkRows: List<Int> = emptyList()
 
     /** The only booth keys: A or B picks during the choice; A, B or Space starts the next round otherwise. */
@@ -232,6 +245,7 @@ class Game(private val project: Project) : Disposable {
         hunkRows = rows.map { it.second }
         champPane?.isVisible = false
         host(ced)
+        challTab?.setText("bot.js")?.setTabColor(Color(0x22331F))
         challTitle.text = "  bot.js · $champName's code with ${if (offer.source == "AUTO") "the arena's" else "Junie's"} two changes · press A or B"
         challTitle.foreground = Booth.TEXT
         WriteCommandAction.runWriteCommandAction(project) { ced.document.setText(rows.joinToString("\n") { it.first }) }
@@ -315,7 +329,8 @@ class Game(private val project: Project) : Disposable {
                 prepareNext(newChampion, if (r.challengerWon) 0 else reign + 1) // Junie starts on the next pair while this fight plays
                 val chText = challenger.readText()
                 openVisitor(round, chText)
-                challTitle.text = "CHALLENGER · visitors/visitor-$round.js · change $letter · ${offer.source}"
+                challTab?.setText("visitor-$round.js")?.setTabColor(Color(0x3E2226))
+                challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
                 champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
                 arena.play(r, champName, if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP", "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
