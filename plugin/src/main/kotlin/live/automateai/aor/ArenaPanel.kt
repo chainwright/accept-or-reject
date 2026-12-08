@@ -20,6 +20,16 @@ object Booth {
     val TEXT = Color(0xF3F4F6); val MUTED = Color(0xA3A8B5); val DIM = Color(0x8A8F9E)
     val GOLD = Color(0xF5C451); val CORAL = Color(0xFF6A5C); val LIVE = Color(0x3DDC84)
     fun mono(style: Int, size: Float): Font = Font("JetBrains Mono", style, 12).deriveFont(style, size)
+
+    /** Comments carry the plain-English sentence for visitors: the IDE's default comment grey is 3.2:1 on our islands
+     *  (review r2, WCAG 1.4.3). Give each booth editor its own scheme copy with comments at #9EA3AD (≥ 4.5:1). */
+    fun readableComments(ed: com.intellij.openapi.editor.Editor) {
+        val ex = ed as? com.intellij.openapi.editor.ex.EditorEx ?: return
+        val scheme = com.intellij.openapi.editor.colors.EditorColorsManager.getInstance().globalScheme.clone() as com.intellij.openapi.editor.colors.EditorColorsScheme
+        val attrs = com.intellij.openapi.editor.markup.TextAttributes(Color(0x9EA3AD), null, null, null, Font.ITALIC)
+        for (k in listOf(com.intellij.openapi.editor.DefaultLanguageHighlighterColors.LINE_COMMENT, com.intellij.openapi.editor.DefaultLanguageHighlighterColors.BLOCK_COMMENT)) scheme.setAttributes(k, attrs)
+        ex.colorsScheme = scheme
+    }
 }
 
 /**

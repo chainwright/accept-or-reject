@@ -93,7 +93,7 @@ class RoundDialog(
             com.intellij.openapi.editor.highlighter.EditorHighlighterFactory.getInstance()
                 .createEditorHighlighter(project, FileTypeManager.getInstance().getFileTypeByExtension("js"))
         ed.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = wrap; isCaretRowShown = false }
-        ed.colorsScheme.editorFontSize = size
+        Booth.readableComments(ed); ed.colorsScheme.editorFontSize = size
         if (changed != null) {
             val idx = text.lines().indexOfFirst { it.trim() == changed.trim() }
             if (idx >= 0) ed.markupModel.addLineHighlighter(idx, HighlighterLayer.SELECTION - 1, TextAttributes().apply { backgroundColor = Color(0x22331F) })

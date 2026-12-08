@@ -75,14 +75,14 @@ class Game(private val project: Project) : Disposable {
         // the real IDE editor, read-only, so the champion's code looks exactly like code in the IDE
         val ed = EditorFactory.getInstance().createEditor(doc, project, vf, true)
         ed.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
-        ed.colorsScheme.editorFontSize = 22
+        Booth.readableComments(ed); ed.colorsScheme.editorFontSize = 22
         editor = ed
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ed) }
         // second real editor for the challenger's code, shown while it fights
         val challDoc = EditorFactory.getInstance().createDocument("")
         val ced = EditorFactory.getInstance().createEditor(challDoc, project, vf.fileType, true)
         ced.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
-        ced.colorsScheme.editorFontSize = 22
+        Booth.readableComments(ced); ced.colorsScheme.editorFontSize = 22
         challEditor = ced
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ced) }
         foldHeader(ed)
