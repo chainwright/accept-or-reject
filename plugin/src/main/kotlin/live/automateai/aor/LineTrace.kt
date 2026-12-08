@@ -72,3 +72,22 @@ class LineTrace(private val editor: Editor, private val color: Color) {
         }
     }
 }
+
+/** A keycap ("A" / "B") in the gutter of a Junie hunk during the choice. */
+class KeyCapIcon(private val letter: String, private val color: Color) : GutterIconRenderer(), Icon {
+    override fun getIcon(): Icon = this
+    override fun getTooltipText() = "press $letter"
+    override fun equals(other: Any?) = other is KeyCapIcon && other.letter == letter
+    override fun hashCode() = letter.hashCode()
+    override fun getIconWidth() = 30
+    override fun getIconHeight() = 26
+    override fun paintIcon(c: Component?, g0: Graphics, x: Int, y: Int) {
+        val g = g0.create() as Graphics2D
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        g.color = color; g.fillRoundRect(x, y, 28, 26, 6, 6)
+        g.font = Font(Font.MONOSPACED, Font.BOLD, 20); g.color = Color(0x0E0F13)
+        g.drawString(letter, x + 14 - g.fontMetrics.stringWidth(letter) / 2, y + 20)
+        g.dispose()
+    }
+}

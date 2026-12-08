@@ -48,9 +48,9 @@ class DevAutoplay : ProjectActivity {
                 Thread {
                     Thread.sleep(3000)
                     shot("offer")
-                    SwingUtilities.invokeLater { findButton(pick)?.doClick() }
+                    ApplicationManager.getApplication().invokeLater { game.pick(if (pick == "Accept A") 1 else 2) }
                 }.start()
-                SwingUtilities.invokeLater { game.nextButton.doClick() }
+                ApplicationManager.getApplication().invokeLater { game.playRound() }   // IDE queue: write-safe, like a key press
                 Thread.sleep(8000); shot("fight")
                 played++
                 thisLogger().warn("AOR autoplay: round $played clicked $pick")

@@ -59,6 +59,18 @@ object Engine {
         return b.filterIndexed { i, l -> l != a.getOrNull(i) }.firstOrNull()?.trim() ?: "(no change)"
     }
 
+    /** Where a one-line change sits: [at] is its line in the variant; [replaces] is the champion line it replaces, or null for an insert. */
+    data class Change(val at: Int, val line: String, val replaces: Int?)
+
+    fun change(champion: List<String>, variant: List<String>): Change? {
+        val i = variant.indices.firstOrNull { variant[it] != champion.getOrNull(it) } ?: return null
+        return when (variant.size) {
+            champion.size + 1 -> Change(i, variant[i], null)
+            champion.size -> Change(i, variant[i], i)
+            else -> null
+        }
+    }
+
     /** hp a champion loses per defense (mirrors TIRED_STEP/TIRED_MAX in arena.js) */
     fun tired(defenses: Int) = 8 * defenses.coerceIn(0, 6)
 

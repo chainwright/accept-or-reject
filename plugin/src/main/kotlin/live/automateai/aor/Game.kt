@@ -93,7 +93,7 @@ class Game(private val project: Project) : Disposable {
             background = Booth.ISLAND; border = javax.swing.BorderFactory.createMatteBorder(8, 8, 8, 8, Booth.STAGE)
             add(head.apply { border = javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12) }, BorderLayout.NORTH); add(comp, BorderLayout.CENTER)
         }
-        val editors = JBSplitter(false, 0.5f).apply { firstComponent = pane(title, ed.component); secondComponent = pane(challTitle, ced.component) }
+        val editors = JBSplitter(false, 0.5f).apply { firstComponent = pane(title, ed.component).also { champPane = it }; secondComponent = pane(challTitle, ced.component) }
         val ticker = JPanel(BorderLayout(16, 0)).apply {
             background = Color(0xFFD23D); border = javax.swing.BorderFactory.createEmptyBorder(10, 24, 10, 24)
             add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 12, 0)).apply { isOpaque = false; add(liveChip); add(junieNote.apply { foreground = Booth.STAGE; font = Booth.mono(Font.BOLD, 20f) }) }, BorderLayout.WEST)
@@ -104,8 +104,9 @@ class Game(private val project: Project) : Disposable {
         root.add(JBSplitter(true, 0.46f).apply { firstComponent = arena; secondComponent = editors }, BorderLayout.CENTER)
         root.add(ticker, BorderLayout.SOUTH)
         // at the booth there is no button to find: A, B or Space starts the next round
-        for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
-            root.registerKeyboardAction({ if (nextButton.isEnabled) playRound() }, javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+        for ((k, letter) in listOf(java.awt.event.KeyEvent.VK_A to 1, java.awt.event.KeyEvent.VK_B to 2, java.awt.event.KeyEvent.VK_SPACE to 0))
+            root.registerKeyboardAction({ if (choosing != null) { if (letter > 0) pick(letter) } else if (nextButton.isEnabled) playRound() },
+                javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
         idle.start()
         showChampion(null)
         prepareNext()
@@ -152,30 +153,106 @@ class Game(private val project: Project) : Disposable {
         }
     }
 
+    private var choosing: ((Int) -> Unit)? = null
+    private var champPane: JPanel? = null
+    private var hunkRows: List<Int> = emptyList()
+
+    /** A or B from the booth keyboard (or dev autoplay) while the choice is on screen. */
+    fun pick(k: Int) { choosing?.invoke(k) }
+
+    /** The 10-s choice, in the main layout (review r2 §10): the arena band shows the stake and the two sentences,
+     *  the code below is the champion's bot.js with Junie's two changes as inline hunks A and B. */
     fun playRound() {
+        if (choosing != null) return
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
         idle.stop(); arena.stopAttract()
-        val dlg = RoundDialog(project, root, offer, Engine.changedLine(champion, offer.a), Engine.changedLine(champion, offer.b), champion.readText())
+        showHunks(offer)
+        val sub = when (offer.source) {
+            "LIVE" -> "NO CODING · Junie just wrote two changes to $champName's code · yours fights for 20 s"
+            "CACHED" -> "NO CODING · two changes Junie wrote earlier · yours fights $champName for 20 s"
+            else -> "NO CODING · two changes the arena tested · yours fights $champName for 20 s"
+        }
+        val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100)
+        arena.choice = c
         val shown = System.currentTimeMillis()
-        dlg.show()
-        val decideMs = System.currentTimeMillis() - shown
-        val picked = if (dlg.choice == 2) offer.b else offer.a
-        val letter = if (dlg.choice == 2) "B" else "A"
-        val why = if (dlg.choice == 2) offer.whyB else offer.whyA
+        lateinit var tick: javax.swing.Timer
+        fun decide(k: Int, timedOut: Boolean) {
+            if (choosing == null) return
+            choosing = null; tick.stop(); c.picked = k; arena.repaint()
+            val ms = System.currentTimeMillis() - shown
+            markPicked(k)
+            javax.swing.Timer(700) { arena.choice = null; fight(offer, k, timedOut, ms) }.apply { isRepeats = false; start() }
+        }
+        tick = javax.swing.Timer(100) { c.left--; arena.repaint(); if (c.left <= 0) decide(if (Math.random() < 0.5) 1 else 2, true) }
+        choosing = { k -> decide(k, false) }
+        tick.start()
+    }
+
+    private fun showHunks(offer: Offer) {
+        val ced = challEditor ?: return
+        val base = champion.readLines()
+        val ca = Engine.change(base, offer.a.readLines()); val cb = Engine.change(base, offer.b.readLines())
+        val both = listOf(ca to 1, cb to 2)
+        val rows = mutableListOf<Pair<String, Int>>()   // kind: 0 base, 1/2 hunk A/B, -1/-2 the champion line A/B would replace
+        for ((i, l) in base.withIndex()) {
+            for ((ch, k) in both) if (ch != null && ch.replaces == null && ch.at == i) rows += ch.line to k
+            val rep = both.filter { it.first?.replaces == i }
+            rows += l to (if (rep.isNotEmpty()) -rep.first().second else 0)
+            for ((ch, k) in rep) rows += ch!!.line to k
+        }
+        for ((ch, k) in both) if (ch != null && ch.replaces == null && ch.at >= base.size) rows += ch.line to k
+        hunkRows = rows.map { it.second }
+        champPane?.isVisible = false
+        challTitle.text = "  bot.js · $champName's code with ${if (offer.source == "AUTO") "the arena's" else "Junie's"} two changes · press A or B"
+        challTitle.foreground = Booth.TEXT
+        WriteCommandAction.runWriteCommandAction(project) { ced.document.setText(rows.joinToString("\n") { it.first }) }
+        challTrace?.reset()
+        paintHunks(0)
+        foldHeader(ced, 30)
+        rows.indexOfFirst { it.second > 0 }.takeIf { it >= 0 }?.let { ced.scrollingModel.scrollTo(com.intellij.openapi.editor.LogicalPosition(it, 0), com.intellij.openapi.editor.ScrollType.CENTER) }
+    }
+
+    /** picked = 0: both hunks open; otherwise the picked hunk stays, the other is struck through (Accept / Reject on screen). */
+    private fun paintHunks(picked: Int) {
+        val ced = challEditor ?: return
+        ced.markupModel.removeAllHighlighters()
+        hunkRows.forEachIndexed { i, k ->
+            if (i >= ced.document.lineCount) return@forEachIndexed
+            val mine = k == picked || picked == 0
+            when {
+                k > 0 && mine -> ced.markupModel.addLineHighlighter(i, HighlighterLayer.SELECTION - 1,
+                    TextAttributes().apply { backgroundColor = if (k == 1) Booth.A_HUNK else Booth.B_HUNK }).apply {
+                    gutterIconRenderer = KeyCapIcon(if (k == 1) "A" else "B", if (k == 1) Booth.A_KEY else Booth.B_KEY) }
+                k > 0 -> ced.markupModel.addLineHighlighter(i, HighlighterLayer.SELECTION + 3, TextAttributes().apply {
+                    foregroundColor = Booth.DIM; effectType = com.intellij.openapi.editor.markup.EffectType.STRIKEOUT; effectColor = Booth.CORAL })
+                k < 0 && (picked == 0 || -k == picked) -> ced.markupModel.addLineHighlighter(i, HighlighterLayer.SELECTION + 3, TextAttributes().apply {
+                    foregroundColor = Booth.DIM; effectType = com.intellij.openapi.editor.markup.EffectType.STRIKEOUT; effectColor = if (-k == 1) Booth.A_KEY else Booth.B_KEY })
+            }
+        }
+    }
+
+    private fun markPicked(k: Int) = paintHunks(k)
+
+    private fun fight(offer: Offer, choice: Int, timedOut: Boolean, decideMs: Long) {
+        champPane?.isVisible = true
+        challTitle.foreground = Booth.CORAL
+        val picked = if (choice == 2) offer.b else offer.a
+        val letter = if (choice == 2) "B" else "A"
+        val why = if (choice == 2) offer.whyB else offer.whyA
         round++
         // keep the challenger: the offer folder is overwritten by the next preparation
         val challenger = File(work, "challenger.js").also { picked.copyTo(it, overwrite = true) }
         val oldChampion = File(work, "champion_in_fight.js").also { champion.copyTo(it, overwrite = true) }
         val changed = oldChampion.readLines().let { old -> challenger.readLines().indices.firstOrNull { challenger.readLines()[it] != old.getOrNull(it) } }
         fighting = true
-        status.text = "  Visitor $round: \"$why\"${if (dlg.timedOut) " (time ran out, picked at random)" else ""}"
+        status.text = "  Visitor $round: \"$why\"${if (timedOut) " (time ran out, picked at random)" else ""}"
         CompletableFuture.supplyAsync { Engine.fight(home, oldChampion, challenger, round, reign) }.whenComplete { r, err ->
             ui {
                 if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
                 lastFight = Engine.describe(r)
-                history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=${dlg.timedOut} decide_ms=$decideMs source=${offer.source} matters=${offer.matters} wa=${offer.winA ?: "-"} wb=${offer.winB ?: "-"} " +
+                history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=$timedOut decide_ms=$decideMs source=${offer.source} matters=${offer.matters} wa=${offer.winA ?: "-"} wb=${offer.winB ?: "-"} " +
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
                 val newChampion = if (r.challengerWon) challenger.readText() else oldChampion.readText()
                 prepareNext(newChampion, if (r.challengerWon) 0 else reign + 1) // Junie starts on the next pair while this fight plays
@@ -183,6 +260,7 @@ class Game(private val project: Project) : Disposable {
                 WriteCommandAction.runWriteCommandAction(project) { challEditor?.document?.setText(chText) }
                 challEditor?.let { foldHeader(it) }
                 challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
+                challEditor?.markupModel?.removeAllHighlighters()   // the choice's hunk bands and strike-throughs must not survive into the fight
                 champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
                 arena.play(r, champName, if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP", "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
@@ -237,7 +315,7 @@ class Game(private val project: Project) : Disposable {
     }
 
     /** Collapses the leading comment block into one "// …" line so the visitor sees the branches. */
-    private fun foldHeader(ed: Editor) {
+    private fun foldHeader(ed: Editor, font: Int = 22) {
         val doc = ed.document
         var last = -1
         for (l in 0 until doc.lineCount) {
@@ -249,7 +327,7 @@ class Game(private val project: Project) : Disposable {
             ed.foldingModel.allFoldRegions.forEach { ed.foldingModel.removeFoldRegion(it) }
             ed.foldingModel.addFoldRegion(0, doc.getLineEndOffset(last), "// bot header")?.isExpanded = false
         }
-        fitFont(ed)
+        fitFont(ed, font)
     }
 
     /** The champion's code grows by a line per title: shrink the font (22 → 13) until every visual row fits the editor. */

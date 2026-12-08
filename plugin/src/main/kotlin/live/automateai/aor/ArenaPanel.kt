@@ -19,6 +19,8 @@ object Booth {
     val STAGE = Color(0x0E0F13); val ISLAND = Color(0x1A1C22); val ISLAND2 = Color(0x24272F)
     val TEXT = Color(0xF3F4F6); val MUTED = Color(0xA3A8B5); val DIM = Color(0x8A8F9E)
     val GOLD = Color(0xF5C451); val CORAL = Color(0xFF6A5C); val LIVE = Color(0x3DDC84)
+    // the two Junie hunks during the choice: diff green for A, blue-violet for B (kept off gold and coral, review r2 §10)
+    val A_KEY = Color(0x4CC38A); val B_KEY = Color(0x8B7CF6); val A_HUNK = Color(0x22331F); val B_HUNK = Color(0x2A2747)
     fun mono(style: Int, size: Float): Font = Font("JetBrains Mono", style, 12).deriveFont(style, size)
 
     /** Comments carry the plain-English sentence for visitors: the IDE's default comment grey is 3.2:1 on our islands
@@ -85,6 +87,57 @@ class ArenaPanel : JPanel() {
         }.also { it.start() }
     }
     val bannerText get() = banner
+
+    /** The 10-s choice drawn in the arena band (review r2: no separate dialog; the code below shows Junie's two hunks). */
+    class Choice(val name: String, val whyA: String, val whyB: String, val sub: String, var left: Int, var picked: Int = 0)
+    var choice: Choice? = null
+        set(v) { field = v; if (v != null) { timer?.stop(); stopAttract(); banner = "" }; repaint() }
+
+    private fun paintChoice(g: Graphics2D, c: Choice, px: (Int) -> Int) {
+        val pad = px(24)
+        // 10 countdown bars and the big number
+        val numW = px(220); val gap = px(10); val bw = (width - 2 * pad - numW - 9 * gap) / 10
+        val lit = (c.left + 9) / 10
+        for (k in 0 until 10) { g.color = if (k < lit) Booth.TEXT else Booth.ISLAND2; g.fillRect(pad + k * (bw + gap), px(14), bw, px(14)) }
+        val n = "$lit"
+        g.font = Booth.mono(Font.BOLD, px(170).toFloat()); g.color = if (c.left <= 30) Booth.CORAL else Booth.TEXT
+        g.drawString(n, width - pad - g.fontMetrics.stringWidth(n), px(160))
+        g.font = Booth.mono(Font.BOLD, px(84).toFloat()); g.color = Booth.TEXT
+        g.drawString("BEAT ${if (c.name == "CHAMPION") "THE CHAMPION" else c.name}. PICK ONE.", pad, px(118))
+        g.font = Booth.mono(Font.BOLD, px(24).toFloat()); g.color = Booth.MUTED
+        g.drawString(c.sub, pad + px(4), px(160))
+        // two cards: keycap + the plain-English sentence; the picked one lights up, the other fades
+        val top = px(192); val ch = height - top - px(16); val cw = (width - 2 * pad - px(24)) / 2
+        for (k in 0..1) {
+            val x = pad + k * (cw + px(24))
+            val col = if (k == 0) Booth.A_KEY else Booth.B_KEY
+            val faded = c.picked != 0 && c.picked != k + 1
+            g.composite = java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, if (faded) 0.25f else 1f)
+            g.color = if (c.picked == k + 1) col.brighter() else Booth.ISLAND; g.fillRoundRect(x, top, cw, ch, px(18), px(18))
+            g.color = col; g.fillRect(x, top, px(10), ch)
+            val key = px(120)
+            g.color = Booth.TEXT; g.fillRoundRect(x + px(30), top + (ch - key) / 2, key, key, px(14), px(14))
+            g.font = Booth.mono(Font.BOLD, px(96).toFloat()); g.color = Booth.STAGE
+            val letter = if (k == 0) "A" else "B"
+            g.drawString(letter, x + px(30) + key / 2 - g.fontMetrics.stringWidth(letter) / 2, top + (ch - key) / 2 + key - px(24))
+            g.font = Booth.mono(Font.BOLD, px(38).toFloat()); g.color = Booth.TEXT
+            val tx = x + px(30) + key + px(28); val tw = x + cw - tx - px(24)
+            val lines = wrap(g, if (k == 0) c.whyA else c.whyB, tw).take(3)
+            val y0 = top + ch / 2 - lines.size * px(50) / 2 + px(36)          // block of lines centred on the keycap
+            lines.forEachIndexed { i, line -> g.drawString(line, tx, y0 + i * px(50)) }
+            g.composite = java.awt.AlphaComposite.SrcOver
+        }
+    }
+
+    private fun wrap(g: Graphics2D, text: String, w: Int): List<String> {
+        val out = mutableListOf<String>(); var line = ""
+        for (word in text.ifBlank { "(no summary)" }.split(" ")) {
+            val tryLine = if (line.isEmpty()) word else "$line $word"
+            if (g.fontMetrics.stringWidth(tryLine) > w && line.isNotEmpty()) { out += line; line = word } else line = tryLine
+        }
+        if (line.isNotEmpty()) out += line
+        return out
+    }
     fun stopAttract() { attract?.stop(); attract = null; attractText = null }
 
     fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "") {
@@ -162,6 +215,7 @@ class ArenaPanel : JPanel() {
         val s = (width / 1920.0).coerceIn(0.5, 2.0)        // laid out for a 1920 px wide screen
         fun px(v: Int) = (v * s).toInt()
         fun center(text: String, y: Int) = g.drawString(text, width / 2 - g.fontMetrics.stringWidth(text) / 2, y)
+        choice?.let { paintChoice(g, it, ::px); g.dispose(); return }
         val t = ticks.getOrNull(i)
         val pad = px(24)
 
