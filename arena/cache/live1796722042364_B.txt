@@ -1,0 +1,1 @@
+Dodge champion attacks when close to evade and power up next hit.

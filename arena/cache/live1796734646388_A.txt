@@ -1,0 +1,1 @@
+Dodge incoming champion strikes when in range to counterattack harder.

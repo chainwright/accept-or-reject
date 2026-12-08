@@ -1,1 +1,0 @@
-Strike whenever weapon is ready before the enemy attacks.

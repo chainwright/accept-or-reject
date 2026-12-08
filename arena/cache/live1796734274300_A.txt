@@ -1,0 +1,1 @@
+Strike immediately whenever our attack is off cooldown.

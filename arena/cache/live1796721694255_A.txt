@@ -1,0 +1,1 @@
+Raise shield when the champion attacks to block damage and stall.

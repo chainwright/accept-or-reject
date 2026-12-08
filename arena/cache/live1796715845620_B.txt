@@ -1,1 +1,0 @@
-Dodge when enemy is ready to attack to evade and counter.

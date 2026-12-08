@@ -402,6 +402,10 @@ class Game(private val project: Project) : Disposable {
         champName = unique(dlg.initials, taken)
         // the QR carries the winner's tag too, so caption, payload and ticker name the same player (review r5: "VISITOR 2" vs ZED)
         arena.card?.let { it.tag = champName; arena.repaint() }
+        // one name on every surface: header, the challenger editor's title, the banner (08.12 shots: "VISITOR 2 · WINNER" over the "LEO" card)
+        arena.renameChallenger(champName)
+        challTitle.text = challTitle.text.replace("visitor $visitor", champName)
+        arena.renameInBanner("visitor $visitor", champName)
         lastCard?.let { arena.qrCaption = "$champName · TAKE YOUR CARD"   /* review r6: the longer caption ran past the island */; arena.qr = Qr.of(it(champName)) }
         nameFile.writeText(champName)
         history.appendText("${Instant.now()} visitor=$visitor name=$champName crowned\n")

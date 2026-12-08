@@ -1,0 +1,1 @@
+Raise shield to block incoming strikes when the enemy attacks.

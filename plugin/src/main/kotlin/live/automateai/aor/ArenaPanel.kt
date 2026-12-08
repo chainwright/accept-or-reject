@@ -147,6 +147,8 @@ class ArenaPanel : JPanel() {
         champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline; restHpA = champHp
         i = -1; winnerSide = 0; trailA = champHp.toDouble(); repaint()   // between fights: full bars, no winner mark (review r3: the new name sat over the old fight's bars)
     }
+    /** The winner's initials replace "VISITOR n" on the result screen header (08.12: header said VISITOR 2 while the card said LEO). */
+    fun renameChallenger(name: String) { challLabel = name; repaint() }
     /** Result screen: 1 champion side won, 2 challenger side won; the bars stay frozen at the final hp. */
     var winnerSide = 0
         set(v) { field = v; repaint() }
@@ -183,6 +185,8 @@ class ArenaPanel : JPanel() {
     fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "", keys: Boolean = false) {
         banner = text; sub = subline; bannerColor = color; bannerLine = line; bannerAge = 0; bannerKeys = keys; repaint()
     }
+    /** Swap a name inside the current banner without restarting its animation. */
+    fun renameInBanner(from: String, to: String) { sub = sub.replace(from, to); banner = banner.replace(from, to); repaint() }
 
     fun play(fight: FightResult, champ: String, champSubline: String, chall: String, challSubline: String,
              ticksPerSecond: Int = 10, onTick: (Tick) -> Unit = {}, onDone: () -> Unit) {

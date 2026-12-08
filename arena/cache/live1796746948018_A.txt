@@ -1,0 +1,1 @@
+Dodge attacks when the enemy strikes close up.

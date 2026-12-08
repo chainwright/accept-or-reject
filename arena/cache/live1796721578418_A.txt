@@ -1,0 +1,1 @@
+Raise shield against champion strikes when close to block damage safely.

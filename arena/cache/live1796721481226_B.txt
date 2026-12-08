@@ -1,0 +1,1 @@
+Raise shield when the champion attacks 36% of the time.
