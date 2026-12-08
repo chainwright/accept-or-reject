@@ -340,7 +340,7 @@ class Game(private val project: Project) : Disposable {
                     if (r.challengerWon) reign = 0 else reign++
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
                     if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round took the title with change $letter", Booth.CORAL, winLine)
-                    else if (r.reason == "standoff") arena.setBanner("STANDOFF", "nobody landed a blow in 5 s · $champName keeps the title · who beats $champName?", Booth.MUTED)
+                    else if (r.reason == "standoff") arena.setBanner("STANDOFF", "no blow in 5 s · $champName keeps the title", Booth.MUTED)
                     else arena.setBanner("$champName DEFENDS ×$reign", "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
                     arena.qrCaption = "SCAN: YOUR BOT"; arena.qr = Qr.of(Qr.change(round, letter, why, Engine.changedLine(oldChampion, challenger)))

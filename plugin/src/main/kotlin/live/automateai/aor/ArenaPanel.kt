@@ -287,7 +287,9 @@ class ArenaPanel : JPanel() {
             g.font = Booth.mono(Font.BOLD, (px(96) * (1.25 - 0.25 * ease)).toFloat()); g.color = bannerColor
             center(banner, ay + ah / 2 - (if (bannerLine.isEmpty()) 0 else px(40)))
             if (bannerKeys) drawKeys(g, banner, ay + ah / 2, ::px)
-            subFont(g, sub, aw - px(48), px(38), px(26)); g.color = Booth.MUTED
+            // with the QR on the right, the centred sub-line keeps clear of it on both sides (r4 prep: STANDOFF text ran under the QR)
+            val qrRoom = if (qr != null) 2 * ((ah - px(64)).coerceAtLeast(px(120)) + px(56)) else 0
+            subFont(g, sub, aw - px(48) - qrRoom, px(38), px(22)); g.color = Booth.MUTED
             center(sub, ay + ah / 2 + px(if (bannerLine.isEmpty()) 64 else 10))
             if (bannerLine.isNotEmpty()) {   // the winning line of code lifts out of the editor into the banner
                 g.font = Booth.mono(Font.BOLD, px(40).toFloat())
