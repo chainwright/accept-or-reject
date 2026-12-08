@@ -68,6 +68,9 @@ function check(champ, A, B) {
   if (act(ca.line) && act(ca.line) === act(cb.line)) return { ok: false, why: `same action (${act(ca.line)})`, lines: { A: ca.line, B: cb.line }, wa: 0, wb: 0 };
   if (!legal(A) || !legal(B)) return { ok: false, why: 'illegal variant' };
   const wa = winrate(champ, A), wb = winrate(champ, B);
+  // a fight in which nobody lands a blow is dull at a booth: reject the pair
+  const dull = [A, B].some(f => { const r = fight(champ, f, { seed: SEEDS[0] }); return r.landed[0] + r.landed[1] === 0; });
+  if (dull) return { ok: false, why: 'no damage in a fight', lines: { A: ca.line, B: cb.line }, wa, wb, dull: true };
   const matters = Math.abs(wa - wb) >= MATTERS;
   return { ok: matters, why: matters ? '' : `choice does not matter (${wa} vs ${wb})`, wa, wb, lines: { A: ca.line, B: cb.line } };
 }
@@ -82,7 +85,7 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
     const A = path.join(work, 'bot_A.js'), B = path.join(work, 'bot_B.js');
     const c = check(champ, A, B);
     attempts.push({ secs, ...c });
-    if (!c.ok && c.lines && !usable) {
+    if (!c.ok && c.lines && !c.dull && !usable) {
       usable = { A: path.join(out, '_A.js'), B: path.join(out, '_B.js'), c, work };
       fs.copyFileSync(A, usable.A); fs.copyFileSync(B, usable.B);
     }

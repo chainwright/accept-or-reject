@@ -135,8 +135,11 @@ class ArenaPanel : JPanel() {
         t.events.any { it.startsWith("1:parry") } -> "PARRY" to Booth.CORAL
         t.events.any { it.startsWith("0:dodged") } -> "DODGED" to Booth.GOLD
         t.events.any { it.startsWith("1:dodged") } -> "DODGED" to Booth.CORAL
+        t.events.any { it == "1:guardbreak" } -> "GUARD BREAK" to Booth.GOLD
+        t.events.any { it == "0:guardbreak" } -> "GUARD BREAK" to Booth.CORAL
         t.events.any { it.startsWith("0:hit") } -> "HIT" to Booth.GOLD
         t.events.any { it.startsWith("1:hit") } -> "HIT" to Booth.CORAL
+        t.events.any { it.endsWith(":stalling") } -> "STALLING" to Booth.MUTED
         else -> null
     }
 

@@ -54,7 +54,7 @@ function decide(script, self, other) {
   }
 }
 
-const DEFAULT_RULES = { shrinkFrom: 120, shrinkRate: 0.04, parry: 2, counter: 15, tiebreak: true, hitChance: 0.8, seed: 1, hp: 150, shieldHit: SHIELDED_HIT, dodgeCd: DODGE_CD };
+const DEFAULT_RULES = { shrinkFrom: 120, shrinkRate: 0.04, parry: 2, counter: 15, tiebreak: true, hitChance: 0.8, seed: 1, hp: 150, shieldHit: SHIELDED_HIT, dodgeCd: DODGE_CD, shieldMax: 6, stallFrom: 100, stallWindow: 20, stallCost: 2 };
 
 // small seeded PRNG: the same seed replays the same fight exactly
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -65,7 +65,7 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
   const landed = [0, 0];
   const roll = rng(R.seed);
   let lo = 0, hi = TRACK;
-  const b = [{ hp: R.hp, x: 0, cd: 0, dcd: 0, riposte: 0, dir: 1 }, { hp: R.hp, x: TRACK, cd: 0, dcd: 0, riposte: 0, dir: -1 }];
+  const b = [{ hp: R.hp, x: 0, cd: 0, dcd: 0, riposte: 0, dir: 1, shieldRun: 0, lastSwing: 0 }, { hp: R.hp, x: TRACK, cd: 0, dcd: 0, riposte: 0, dir: -1, shieldRun: 0, lastSwing: 0 }];
   const ticks = [];
   const timeouts = [0, 0];
   let winner = null, reason = 'time';
@@ -84,6 +84,14 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
     // bots cannot pass through each other
     if ((b[1].x - b[0].x) < 0.5) { const mid = (b[0].x + b[1].x) / 2; b[0].x = mid - 0.25; b[1].x = mid + 0.25; }
     const dodging = [0, 1].map(i => d[i].act === 'dodge' && b[i].dcd === 0);
+    // a shield held too long breaks: it stops blocking until the bot lowers it
+    const shielding = [0, 1].map(i => {
+      if (d[i].act !== 'shield') { b[i].shieldRun = 0; return false; }
+      b[i].shieldRun++;
+      if (R.shieldMax && b[i].shieldRun > R.shieldMax) { if (b[i].shieldRun === R.shieldMax + 1) ev.push(`${i}:guardbreak`); return false; }
+      return true;
+    });
+    for (let i = 0; i < 2; i++) if (d[i].act === 'attack') b[i].lastSwing = t;
     // 2) attacks resolve simultaneously
     const dmg = [0, 0];
     for (let i = 0; i < 2; i++) {
@@ -94,10 +102,14 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
       if (Math.abs(b[i].x - b[j].x) > REACH) { ev.push(`${i}:whiff`); continue; }
       if (dodging[j]) { ev.push(`${j}:dodged`); b[j].riposte = 3; continue; }
       if (roll() > R.hitChance) { ev.push(`${i}:miss`); continue; }
-      let h = d[j].act === 'shield' ? R.shieldHit : HIT;
-      if (b[i].riposte > 0 && R.counter) { h = d[j].act === 'shield' ? R.shieldHit : R.counter; ev.push(`${i}:counter`); b[i].riposte = 0; }
-      if (d[j].act === 'shield' && R.parry) { b[i].cd += R.parry; ev.push(`${j}:parry`); }
+      let h = shielding[j] ? R.shieldHit : HIT;
+      if (b[i].riposte > 0 && R.counter) { h = shielding[j] ? R.shieldHit : R.counter; ev.push(`${i}:counter`); b[i].riposte = 0; }
+      if (shielding[j] && R.parry) { b[i].cd += R.parry; ev.push(`${j}:parry`); }
       dmg[j] += h; landed[i] += h; ev.push(`${i}:hit${h}`);
+    }
+    // late in the fight, a bot that has not swung for a while bleeds: stalling never wins the clock
+    if (R.stallFrom != null && t >= R.stallFrom) for (let i = 0; i < 2; i++) {
+      if (t - b[i].lastSwing >= R.stallWindow) { dmg[i] += R.stallCost; if ((t - b[i].lastSwing) % 10 === 0) ev.push(`${i}:stalling`); }
     }
     for (let i = 0; i < 2; i++) {
       b[i].hp = Math.max(0, b[i].hp - dmg[i]);
