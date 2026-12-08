@@ -17,6 +17,12 @@ dependencies {
     }
 }
 
+// break-it bench (bench/bench.js): the Kotlin half writes its cases to -PaorBenchOut and reads the long run from -PaorBenchIn
+tasks.named<Test>("test") {
+    providers.gradleProperty("aorBenchOut").orNull?.let { systemProperty("aor.bench.out", it) }
+    providers.gradleProperty("aorBenchIn").orNull?.let { systemProperty("aor.bench.in", it) }
+}
+
 // Spike 3 (07.12): headless check of the Accept path — open a project, auto-open the round, Robot-click a button.
 tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
     jvmArgumentProviders += CommandLineArgumentProvider {

@@ -26,18 +26,24 @@ object Qr {
      *  No server and no personal data: the fragment never reaches the host. Short keys keep the QR large. */
     const val CARD_URL = "https://automate-ai.live/aor/"
     const val MAX_URL = 190
-    fun card(visitor: Int, tag: String, letter: String, why: String, line: String, outcome: String, champHp: Int, challHp: Int, rival: String): String {
-        val code = line.substringBefore("//").trim().replace(Regex("\\s+"), " ").take(80)
-        // encode only what would break the fragment; ' ( ) ? : , stay literal, so the QR stays ~200 bytes (full URL-encoding made it 250)
-        fun enc(s: String) = buildString { for (ch in s) append(when {
-            ch == ' ' -> "+"; ch in "%&=#+<>\"`" || ch.code > 126 || ch.code < 32 -> java.net.URLEncoder.encode(ch.toString(), Charsets.UTF_8); else -> ch.toString() }) }
-        val head = CARD_URL + "#" + listOf("v" to "$visitor", "n" to tag, "k" to letter, "o" to outcome, "s" to "$challHp-$champHp", "r" to rival, "c" to code)
-            .joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+    /** [source] AUTO: the arena wrote the pair, not Junie; the card must not say "Junie wrote it" (08.12 bench, offline booth). */
+    fun card(visitor: Int, tag: String, letter: String, why: String, line: String, outcome: String, champHp: Int, challHp: Int, rival: String, source: String = "LIVE"): String {
+        // encode only what would break the fragment; ' ( ) ? : , stay literal, so the QR stays ~200 bytes (full URL-encoding made it 250).
+        // By code point: one UTF-16 half of an emoji encoded alone became "?" on the phone (08.12 bench).
+        fun enc(s: String) = buildString { s.codePoints().forEach { cp -> val ch = String(Character.toChars(cp)); append(when {
+            ch == " " -> "+"; cp < 32 || cp > 126 || ch in listOf("%", "&", "=", "#", "+", "<", ">", "\"", "`") -> java.net.URLEncoder.encode(ch, Charsets.UTF_8); else -> ch }) } }
+        fun headOf(code: String) = CARD_URL + "#" + (listOf("v" to "$visitor", "n" to tag, "k" to letter, "o" to outcome, "s" to "$challHp-$champHp", "r" to rival) +
+            (if (source == "AUTO") listOf("j" to "0") else emptyList()) + listOf("c" to code)).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+        // dense code (every & and < is 3 bytes) is shortened by whole characters, never cut inside a %-escape (08.12 bench: head.take(190)
+        // left "%2" at the end and the phone showed it raw)
+        var code = line.substringBefore("//").trim().replace(Regex("\\s+"), " ").take(80)
+        while (code.isNotEmpty() && headOf(code).toByteArray().size > MAX_URL) code = code.dropLast(1).trimEnd()
+        val head = headOf(code)
         // ≤ 190 bytes keeps the QR at version 8 (49 modules); a 269-byte link was version 10 and a camera sim lost it at 300 px.
         // Junie's sentence gets what is left, cut at a word; if nothing is left, the card still shows the pick.
         var w = why.trim()
         while (w.isNotEmpty() && (head + "&w=" + enc(w)).toByteArray().size > MAX_URL) w = w.substringBeforeLast(' ', "").trimEnd(',', ';', ' ')
-        return if (w.isEmpty()) head.take(MAX_URL) else head + "&w=" + enc(w)
+        return if (w.isEmpty()) head else head + "&w=" + enc(w)
     }
 
     fun of(text: String): BufferedImage? = runCatching {

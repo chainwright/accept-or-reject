@@ -12,6 +12,8 @@ class Outcome(
     val visitor: Int, var tag: String, val letter: String, val why: String, pickLine: String, val kind: String,
     val champHp: Int, val challHp: Int, val rival: String, val reign: Int, val tired: Int, val secs: String,
     holderLine: String = "", holderWhy: String = "",
+    /** where the pair came from (LIVE / CACHED / AUTO): an AUTO card must not say Junie wrote it */
+    val source: String = "LIVE",
 ) {
     /** The visitor's own line of code, comment dropped. */
     val pick = pickLine.substringBefore("//").trim()
@@ -36,7 +38,7 @@ class Outcome(
     fun caption() = "$tag · TAKE YOUR CARD"
 
     /** The QR payload: the visitor's card (tag, their pick, the outcome for them). */
-    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival)
+    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source)
 
     /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */
     fun headerSubs(): Pair<String, String> = when (kind) {

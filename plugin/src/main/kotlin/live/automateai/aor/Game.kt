@@ -357,7 +357,7 @@ class Game(private val project: Project) : Disposable {
                     val kind = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
                     val champLine = if (r.challengerWon) null else championLine(r, oldChampion)
                     val o = Outcome(round, "VISITOR $round", letter, why, Engine.changedLine(oldChampion, challenger), kind, r.champHp, r.challHp, champName,
-                        reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty())
+                        reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty(), offer.source)
                     outcome = o
                     showOutcome(o)
                     tallArena(true)   // room for the visitor's QR at 6 px per module (review r7 change 2)
@@ -385,10 +385,6 @@ class Game(private val project: Project) : Disposable {
     /** Every name that has held the title here, the starter included. */
     private fun takenNames(): Set<String> =
         (Journal.names(if (history.exists()) history.readLines() else emptyList()).values + "KAI").toSet()
-
-    /** Two visitors who type the same initials get ZED and ZED2, so the ticker and the QR never mix them up (review r5). */
-    private fun unique(initials: String, taken: Set<String>): String =
-        if (initials !in taken) initials else (2..99).map { "$initials$it" }.first { it !in taken }
 
     /** Puts [o] on screen: the champion card, the visitor's card, their QR and caption, the header sub-lines, all from [o]. */
     private fun showOutcome(o: Outcome) {
@@ -422,7 +418,7 @@ class Game(private val project: Project) : Disposable {
         // test tags: plain first names, none of them a game character (review r5: "ZED" three times, and Zed is a League champion)
         if (System.getProperty("aor.autoplay") != null) javax.swing.Timer(1500) { dlg.typeForTest((TEST_TAGS.filter { it !in taken }.ifEmpty { listOf("AMY") }).random()) }.apply { isRepeats = false }.start()
         dlg.show()
-        val tag = unique(Tags.clean(dlg.initials, o.visitor), taken)
+        val tag = Tags.unique(Tags.clean(dlg.initials, o.visitor), taken)
         o.tag = tag
         // one name on every surface: header, both cards, the QR and its caption, the challenger editor's title, the banner
         showOutcome(o)

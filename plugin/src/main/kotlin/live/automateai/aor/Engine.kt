@@ -23,9 +23,12 @@ object Engine {
 
     private fun run(dir: File, timeoutSec: Long, vararg args: String): List<String> {
         val p = ProcessBuilder(listOf(node()) + args).directory(dir).redirectErrorStream(true).start()
-        val out = p.inputStream.bufferedReader().readLines()
-        if (!p.waitFor(timeoutSec, TimeUnit.SECONDS)) { p.destroyForcibly(); error("timed out: ${args.firstOrNull()}") }
-        return out
+        // read on the side: readLines() before waitFor() waited for the pipe to close, so a child that printed its result and
+        // never exited (or left a helper holding the pipe) froze the booth with the timeout never checked (08.12 bench)
+        val out = java.util.concurrent.CompletableFuture.supplyAsync { p.inputStream.bufferedReader().readLines() }
+        fun kill() { p.descendants().forEach { it.destroyForcibly() }; p.destroyForcibly() }
+        if (!p.waitFor(timeoutSec, TimeUnit.SECONDS)) { kill(); error("timed out: ${args.firstOrNull()}") }
+        return runCatching { out.get(5, TimeUnit.SECONDS) }.getOrElse { kill(); error("output not closed: ${args.firstOrNull()}") }
     }
 
     fun fight(home: File, champion: File, challenger: File, seed: Int, defenses: Int = 0): FightResult {
@@ -41,6 +44,8 @@ object Engine {
     /** Asks Junie (through lane.js) for the next pair against [champion]. Blocks for ~20 s; call it in the background. */
     fun preparePair(home: File, champion: File, lastFight: String, out: File, defenses: Int = 0): Offer? {
         out.mkdirs()
+        // the last pair's pair.json goes first: a lane that dies must not hand the booth that pair again (08.12 bench)
+        File(out, "pair.json").delete()
         run(home, 180, "lane.js", "prepare", champion.absolutePath, lastFight, out.absolutePath, "--tries", "1", "--tired", defenses.toString())
         val meta = File(out, "pair.json").takeIf { it.exists() }?.readText() ?: return null
         val source = Regex("\"source\":\\s*\"(\\w+)\"").find(meta)?.groupValues?.get(1) ?: "NONE"

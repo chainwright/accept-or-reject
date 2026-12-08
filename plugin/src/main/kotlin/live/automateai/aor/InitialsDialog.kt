@@ -97,7 +97,13 @@ object Tags {
     private val BLOCKED = setOf("ASS", "CUM", "DIK", "DIC", "FAG", "FCK", "FUC", "FUK", "FKU", "JIZ", "KKK", "KYS", "NAZ", "NGR", "NIG",
         "PUS", "SEX", "SHT", "SUK", "TIT", "VAG", "WTF", "XXX", "HOE", "COK", "CUK", "POO", "FAP")
     fun clean(initials: String, visitor: Int): String {
-        val t = initials.uppercase().trim()
+        // the one gate before the TV, the card and history.log (name=\S+): only A-Z, at most three (08.12 bench: "A B" split
+        // the journal's name, Cyrillic and emoji went through as typed)
+        val t = initials.uppercase().filter { it in 'A'..'Z' }.take(3)
         return if (t.isEmpty() || t in BLOCKED) "V$visitor" else t
     }
+
+    /** Two visitors who type the same initials get ZED and ZED2, so the ticker and the QR never mix them up (review r5). */
+    fun unique(initials: String, taken: Set<String>): String =
+        if (initials !in taken) initials else generateSequence(2) { it + 1 }.map { "$initials$it" }.first { it !in taken }   // 08.12 bench: (2..99) threw on the 100th AMY and left the booth stuck in the tag screen
 }

@@ -66,6 +66,7 @@ function draw() {
   const tag = has ? get('n') : 'ACCEPT OR REJECT';
   const o = get('o'), rival = get('r') || 'the champion', [mine, theirs] = (get('s') || '').split('-').map(x => parseInt(x, 10));
   const won = o === 'won', stand = o === 'standoff';
+  const byArena = get('j') === '0';   // an AUTO pair: the arena wrote it, not Junie (offline booth)
   const accent = won ? C.gold : stand ? C.muted : C.coral;
 
   // header
@@ -116,7 +117,7 @@ function draw() {
     y += bandH + 30;
     if (get('w')) {
       ctx.font = '400 38px JBM, monospace'; ctx.fillStyle = C.ink;
-      const ws = wrap(ctx, 'Junie: ' + get('w'), W - 2 * P).slice(0, 3);
+      const ws = wrap(ctx, (byArena ? 'Arena: ' : 'Junie: ') + get('w'), W - 2 * P).slice(0, 3);
       ws.forEach((l, i) => ctx.fillText(i === 2 ? clip(ctx, l, W - 2 * P) : l, P, y + 44 + i * 54));
     }
   }
@@ -130,7 +131,7 @@ function draw() {
     ctx.fillText(k, kx + (s - ctx.measureText(k).width) / 2, ky + s / 2 + 46);
     ctx.fillStyle = C.ink; ctx.font = '800 44px JBM, monospace'; ctx.fillText('YOU PRESSED ' + k, kx + s + 48, ky + 82);
     ctx.fillStyle = C.muted; ctx.font = '400 32px JBM, monospace';
-    ctx.fillText('Junie wrote it. The IDE ran it.', kx + s + 48, ky + 138);
+    ctx.fillText(byArena ? 'The arena wrote it. The IDE ran it.' : 'Junie wrote it. The IDE ran it.', kx + s + 48, ky + 138);
   }
 
   // footer: date (this phone's day, the card is opened at the booth) and where it comes from
