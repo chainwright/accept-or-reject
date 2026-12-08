@@ -10,7 +10,11 @@
 const { fight: arenaFight, tiredHp } = require('./arena');
 let RULES = {}; // set by prepare(): the champion's hp after its defenses
 const fight = (a, b, r = {}) => arenaFight(a, b, { ...RULES, ...r });
-const fs = require('fs'), path = require('path'), os = require('os'), { execFile } = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
+// every temp dir a preparation makes is removed when it ends (08.12 bench: 5 dirs and ~35 files left in TMPDIR per visitor)
+const temps = [];
+const tempDir = prefix => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); temps.push(d); return d; };
+const cleanTemps = () => { for (const d of temps.splice(0)) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* best effort */ } };
 
 const SEEDS = [11, 12, 13, 14, 15];
 const MATTERS = 0.4;
@@ -54,18 +58,35 @@ function scout(champ) {
 function askJunie(champ, last, report) {
   // without a token Junie exits at once and every pair falls back to the cache, which looked like "missing file" (08.12 r5 runs)
   if (!process.env.JUNIE_TOKEN) console.error('AOR lane: JUNIE_TOKEN is not set; Junie cannot write live pairs');
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-'));
+  const work = tempDir('aor-');
   fs.copyFileSync(champ, path.join(work, 'bot.js'));
   const t0 = Date.now();
   // default: the fastest model that kept the pair valid in the 07.12 bench (our build notes); 'default' = Junie's own choice
   const model = process.env.JUNIE_MODEL || 'gemini-3.8-flash', effort = process.env.JUNIE_EFFORT || 'low';
   const pick = model === 'default' ? [] : [`--model=${model}`, `--effort=${effort}`];
-  return new Promise(done => execFile('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, report)],
-    { cwd: work, timeout: JUNIE_TIMEOUT_MS }, () => done({ work, secs: (Date.now() - t0) / 1000 })));   // timeout or non-zero: judged by the files
+  // judged by the files, never by the exit code or the output. 08.12 bench: execFile waited for stdout to CLOSE, so a helper
+  // process Junie left behind (or a Junie that ignores SIGTERM at the cut) held the lane past the cut forever, and more than
+  // 1 MB of output killed a run that had written a good pair. Now: no pipes, SIGKILL to Junie's whole group at the cut.
+  return new Promise(done => {
+    let p, end = false;
+    const finish = () => { if (end) return; end = true; clearTimeout(timer); try { process.kill(-p.pid, 'SIGKILL'); } catch (e) {} done({ work, secs: (Date.now() - t0) / 1000 }); };
+    const timer = setTimeout(finish, JUNIE_TIMEOUT_MS);
+    try {
+      p = spawn('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, report)],
+        { cwd: work, stdio: 'ignore', detached: true });
+      p.on('exit', finish); p.on('error', finish);   // error: not installed
+    } catch (e) { finish(); }
+  });
 }
 
+// a file the checks cannot even read (a directory, a 500-MB file) is a rejected attempt, not a crashed lane (08.12 bench)
 function check(champ, A, B) {
+  try { return checkPair(champ, A, B); } catch (e) { return { ok: false, why: `unreadable variant: ${String(e && e.message).slice(0, 60)}` }; }
+}
+
+function checkPair(champ, A, B) {
   if (!fs.existsSync(A) || !fs.existsSync(B)) return { ok: false, why: 'missing file' };
+  if (![A, B].every(f => fs.statSync(f).isFile() && fs.statSync(f).size < 1e6)) return { ok: false, why: 'not a bot file' };
   const ca = changedLine(champ, A), cb = changedLine(champ, B);
   if (ca.count !== 1 || cb.count !== 1) return { ok: false, why: `changed lines ${ca.count}/${cb.count}` };
   if (ca.line === cb.line) return { ok: false, why: 'same change' };
@@ -98,9 +119,15 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
   const attempts = [];
   const cands = candidates(champ);
   const report = scout(champ) + testHint(cands);
+  const prev = lastOffer(out);
+  // the last offer's pair.json goes now: if this preparation dies, the booth must not show that pair again as if it were new
+  try { fs.unlinkSync(path.join(out, 'pair.json')); } catch (e) {}
+  try { return await prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev); } finally { cleanTemps(); }
+}
+
+async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev) {
   let total = 0;
   let usable = null; // a clean pair whose choice did not change the result
-  const prev = lastOffer(out);
   for (let k = 0; k < tries; k++) {
     if (k > 0 && total > RETRY_IF_UNDER_S) break;
     const t0 = Date.now();
@@ -122,7 +149,7 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
       }
     }
   }
-  const moved = transplant(champ, out, cacheDir);
+  const moved = transplant(champ, out, cacheDir, prev);
   if (moved) return write(out, { source: 'CACHED', secs: total, tries, winrate: moved.winrate, matters: true, lines: moved.lines, attempts });
   const auto = synth(champ, out, cands);
   if (auto) return write(out, { source: 'AUTO', secs: total, tries, winrate: auto.winrate, matters: true, lines: auto.lines, attempts });
@@ -177,7 +204,7 @@ function testHint(cands) {
 }
 
 function candidates(champ) {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-s-'));
+  const tmp = tempDir('aor-s-');
   const cands = [];
   for (const [c, say] of Object.entries(COND)) for (const a of ['attack', 'dodge', 'shield', 'forward']) {
     const line = `${c} ? '${a}' : // ${ACT[a]} ${say}.`;
@@ -201,15 +228,14 @@ function synth(champ, out, cands = candidates(champ)) {
   return null;
 }
 
-function transplant(champ, out, cacheDir = path.join(__dirname, 'cache')) {
+function transplant(champ, out, cacheDir = path.join(__dirname, 'cache'), lastOut = lastOffer(out)) {
   const cached = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(f => /^live\d+_A\.js$/.test(f)).sort().reverse() : [];
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-t-'));
+  const tmp = tempDir('aor-t-');
   // the crowd must not see the same pair twice in a row (review r5: visitor 2 got visitor 1's pair with A/B swapped):
   // skip the reserve pairs shown in the last 5 offers, and a pair whose two lines were the last offer's lines
   const seenFile = path.join(cacheDir, '.shown.json');
   let seen = { ids: [], lines: [] };
   try { seen = JSON.parse(fs.readFileSync(seenFile, 'utf8')); } catch (e) {}
-  const lastOut = (() => { try { return JSON.parse(fs.readFileSync(path.join(out, 'pair.json'), 'utf8')).lines; } catch (e) { return null; } })();
   for (const a of cached) {
     const id = a.replace(/_A\.js$/, '');
     if (seen.ids.includes(id)) continue;
