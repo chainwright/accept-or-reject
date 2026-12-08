@@ -49,15 +49,16 @@ class Game(private val project: Project) : Disposable {
     val listeners = mutableListOf<() -> Unit>()
 
     val arena = ArenaPanel()
-    private val status = JBLabel().apply { font = font.deriveFont(Font.BOLD, 16f) }
-    private val title = JBLabel().apply { font = font.deriveFont(Font.BOLD, 18f) }
-    private val recent = JBLabel().apply { font = font.deriveFont(Font.PLAIN, 13f); foreground = JBColor.GRAY }
+    private val status = JBLabel().apply { font = Booth.mono(Font.BOLD, 20f); foreground = Booth.TEXT }
+    private val title = JBLabel().apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.GOLD }
+    private val recent = JBLabel().apply { font = Booth.mono(Font.BOLD, 20f); foreground = Booth.STAGE }
+    private val liveChip = JBLabel(" LIVE ").apply { isOpaque = true; background = Booth.LIVE; foreground = Booth.STAGE; font = Booth.mono(Font.BOLD, 20f) }
     val nextButton = JButton("Next visitor").apply { isEnabled = false; addActionListener { playRound() } }
     private var editor: Editor? = null
     private var challEditor: Editor? = null
     private var champTrace: LineTrace? = null
     private var challTrace: LineTrace? = null
-    private val challTitle = JBLabel("  Challenger").apply { font = font.deriveFont(Font.BOLD, 18f) }
+    private val challTitle = JBLabel("  CHALLENGER").apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.CORAL }
     val root = JPanel(BorderLayout())
 
     /** Called once on the UI thread when the game is first shown. */
@@ -69,43 +70,51 @@ class Game(private val project: Project) : Disposable {
         // the real IDE editor, read-only, so the champion's code looks exactly like code in the IDE
         val ed = EditorFactory.getInstance().createEditor(doc, project, vf, true)
         ed.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
-        ed.colorsScheme.editorFontSize = 17
+        ed.colorsScheme.editorFontSize = 22
         editor = ed
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ed) }
         // second real editor for the challenger's code, shown while it fights
         val challDoc = EditorFactory.getInstance().createDocument("")
         val ced = EditorFactory.getInstance().createEditor(challDoc, project, vf.fileType, true)
         ced.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
+        ced.colorsScheme.editorFontSize = 22
         challEditor = ced
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ced) }
-        champTrace = LineTrace(ed, Color(0xF5C451))
-        challTrace = LineTrace(ced, Color(0xF07A4F))
-        val champPane = JPanel(BorderLayout()).apply { add(title, BorderLayout.NORTH); add(ed.component, BorderLayout.CENTER) }
-        val challPane = JPanel(BorderLayout()).apply { add(challTitle, BorderLayout.NORTH); add(ced.component, BorderLayout.CENTER) }
-        val left = JBSplitter(true, 0.5f).apply { firstComponent = champPane; secondComponent = challPane }
-        val right = JPanel(BorderLayout()).apply {
-            add(JPanel(BorderLayout()).apply { add(status, BorderLayout.CENTER); add(JPanel(BorderLayout()).apply { add(junieNote, BorderLayout.CENTER); add(nextButton, BorderLayout.EAST) }, BorderLayout.EAST) }, BorderLayout.NORTH)
-            add(arena, BorderLayout.CENTER)
-            add(recent, BorderLayout.SOUTH)
+        foldHeader(ed)
+        champTrace = LineTrace(ed, Booth.GOLD)
+        challTrace = LineTrace(ced, Booth.CORAL)
+        // layout (the art direction notes): fight band on top, the two real editors under it, a ticker at the bottom
+        fun pane(head: JBLabel, comp: java.awt.Component) = JPanel(BorderLayout()).apply {
+            background = Booth.ISLAND; border = javax.swing.BorderFactory.createMatteBorder(8, 8, 8, 8, Booth.STAGE)
+            add(head.apply { border = javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12) }, BorderLayout.NORTH); add(comp, BorderLayout.CENTER)
         }
-        root.add(JBSplitter(false, 0.42f).apply { firstComponent = left; secondComponent = right }, BorderLayout.CENTER)
+        val editors = JBSplitter(false, 0.5f).apply { firstComponent = pane(title, ed.component); secondComponent = pane(challTitle, ced.component) }
+        val ticker = JPanel(BorderLayout(16, 0)).apply {
+            background = Color(0xFFD23D); border = javax.swing.BorderFactory.createEmptyBorder(10, 24, 10, 24)
+            add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 12, 0)).apply { isOpaque = false; add(liveChip); add(junieNote.apply { foreground = Booth.STAGE; font = Booth.mono(Font.BOLD, 20f) }) }, BorderLayout.WEST)
+            add(recent, BorderLayout.CENTER)
+            add(nextButton, BorderLayout.EAST)
+        }
+        root.background = Booth.STAGE
+        root.add(JBSplitter(true, 0.46f).apply { firstComponent = arena; secondComponent = editors }, BorderLayout.CENTER)
+        root.add(ticker, BorderLayout.SOUTH)
         showChampion(null)
         prepareNext()
     }
 
     private fun showChampion(newLine: Int?) {
-        title.text = "  Champion bot · $round visitors so far · held the title $reign fight${if (reign == 1) "" else "s"}"
+        title.text = "♛ CHAMPION · bot.js · ${if (reign == 0) "new title" else "defended ×$reign"}"
         val lines = history.takeIf { it.exists() }?.readLines()?.takeLast(5)?.reversed().orEmpty().map {
             val v = Regex("visitor=(\\d+)").find(it)?.groupValues?.get(1); val w = Regex("winner=(\\w+)").find(it)?.groupValues?.get(1)
-            "#$v ${if (w == "challenger") "took the title" else "lost"}"
+            "#$v ${if (w == "challenger") "TOOK THE TITLE" else "lost"}"
         }
-        recent.text = if (lines.isEmpty()) " " else "  Last visitors: " + lines.joinToString("  ·  ")
+        recent.text = if (lines.isEmpty()) "NO CODING · PRESS A OR B · BEAT THE CHAMPION" else lines.joinToString("   ·   ")
         val ed = editor ?: return
         champTrace?.reset()
         ed.markupModel.removeAllHighlighters()
         if (newLine != null && newLine < ed.document.lineCount) {
             ed.markupModel.addLineHighlighter(newLine, HighlighterLayer.SELECTION - 1,
-                TextAttributes().apply { backgroundColor = JBColor(Color(0xFFF3B0), Color(0x4A4420)) })
+                TextAttributes().apply { backgroundColor = Color(0x3E2226) })
         }
     }
 
@@ -115,7 +124,7 @@ class Game(private val project: Project) : Disposable {
 
     private fun prepareNext(championText: String = champion.readText()) {
         nextButton.isEnabled = false
-        junieNote.text = "Junie is writing two changes for the next visitor…  "
+        junieNote.text = "Junie is writing the next pair…"; liveChip.text = " JUNIE "
         val out = File(work, "next")
         val champCopy = File(work, "champion_for_next.js").also { it.writeText(championText) }
         next = CompletableFuture.supplyAsync {
@@ -123,7 +132,8 @@ class Game(private val project: Project) : Disposable {
         }.whenComplete { offer, _ ->
             ui {
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
-                else { junieNote.text = "Junie's next pair is ready (${offer.source}).  "; if (!fighting) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
+                       junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"; if (!fighting) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -133,7 +143,7 @@ class Game(private val project: Project) : Disposable {
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
-        val dlg = RoundDialog(project, root, offer, Engine.changedLine(champion, offer.a), Engine.changedLine(champion, offer.b))
+        val dlg = RoundDialog(project, root, offer, Engine.changedLine(champion, offer.a), Engine.changedLine(champion, offer.b), champion.readText())
         val shown = System.currentTimeMillis()
         dlg.show()
         val decideMs = System.currentTimeMillis() - shown
@@ -157,18 +167,36 @@ class Game(private val project: Project) : Disposable {
                 prepareNext(newChampion) // Junie starts on the next pair while this fight plays
                 val chText = challenger.readText()
                 WriteCommandAction.runWriteCommandAction(project) { challEditor?.document?.setText(chText) }
-                challTitle.text = "  Visitor $round · change $letter · \"$why\""
+                challEditor?.let { foldHeader(it) }
+                challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
                 champTrace?.reset(); challTrace?.reset()
-                arena.play(r, "CHAMPION", "VISITOR $round (change $letter)", onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
+                arena.play(r, "CHAMPION", if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign", "VISITOR $round", "\"$why\"",
+                    onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
                     if (r.challengerWon) { writeChampion(newChampion); reign = 0 } else reign++
-                    arena.setBanner(if (r.challengerWon) "NEW CHAMPION: visitor $round" else "TITLE DEFENDED")
+                    if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round · \"$why\" · challenge their bot", Booth.CORAL)
+                    else arena.setBanner("DEFENDED ×$reign", "the champion holds · YOUR TURN · PRESS A OR B", Booth.GOLD)
                     showChampion(if (r.challengerWon) changed else null)
                     if (next?.isDone == true && next?.getNow(null) != null) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
                     else if (next == null) nextButton.isEnabled = true
                     listeners.forEach { it() }
                 }
             }
+        }
+    }
+
+    /** Collapses the leading comment block into one "// …" line so the visitor sees the branches. */
+    private fun foldHeader(ed: Editor) {
+        val doc = ed.document
+        var last = -1
+        for (l in 0 until doc.lineCount) {
+            val t = doc.getText(com.intellij.openapi.util.TextRange(doc.getLineStartOffset(l), doc.getLineEndOffset(l))).trim()
+            if (t.startsWith("//")) last = l else break
+        }
+        if (last < 0) return
+        ed.foldingModel.runBatchFoldingOperation {
+            ed.foldingModel.allFoldRegions.forEach { ed.foldingModel.removeFoldRegion(it) }
+            ed.foldingModel.addFoldRegion(0, doc.getLineEndOffset(last), "// bot header")?.isExpanded = false
         }
     }
 
@@ -179,6 +207,7 @@ class Game(private val project: Project) : Disposable {
             doc.setText(text)
             FileDocumentManager.getInstance().saveDocument(doc)
         })
+        editor?.let { foldHeader(it) }
     }
 
     override fun dispose() {}

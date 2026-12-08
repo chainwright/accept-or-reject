@@ -38,7 +38,9 @@ function askJunie(champ, last) {
   fs.copyFileSync(champ, path.join(work, 'bot.js'));
   const t0 = Date.now();
   try {
-    const pick = [process.env.JUNIE_MODEL && `--model=${process.env.JUNIE_MODEL}`, process.env.JUNIE_EFFORT && `--effort=${process.env.JUNIE_EFFORT}`].filter(Boolean);
+    // default: the fastest model that kept the pair valid in the 07.12 bench (our build notes); 'default' = Junie's own choice
+    const model = process.env.JUNIE_MODEL || 'gemini-3.8-flash', effort = process.env.JUNIE_EFFORT || 'low';
+    const pick = model === 'default' ? [] : [`--model=${model}`, `--effort=${effort}`];
     execFileSync('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', ...pick, '--task', TASK(last)],
       { cwd: work, stdio: 'ignore', timeout: JUNIE_TIMEOUT_MS });
   } catch { /* timeout or non-zero: judged by the files below */ }
