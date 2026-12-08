@@ -131,17 +131,22 @@ class Game(private val project: Project) : Disposable {
 
     private fun ui(r: () -> Unit) = ApplicationManager.getApplication().invokeLater(r)
 
+    private var writing: javax.swing.Timer? = null   // live seconds while Junie works (review r1: status bar "… 11 s")
     private val junieNote = JBLabel().apply { font = font.deriveFont(Font.PLAIN, 13f); foreground = JBColor.GRAY }
 
     private fun prepareNext(championText: String = champion.readText(), defenses: Int = reign) {
         nextButton.isEnabled = false
         junieNote.text = "Junie is writing the next pair…"; liveChip.text = " JUNIE "
+        val began = System.currentTimeMillis()
+        writing?.stop()
+        writing = javax.swing.Timer(1000) { junieNote.text = "Junie is writing the next pair… ${(System.currentTimeMillis() - began) / 1000} s" }.apply { start() }
         val out = File(work, "next")
         val champCopy = File(work, "champion_for_next.js").also { it.writeText(championText) }
         next = CompletableFuture.supplyAsync {
             runCatching { Engine.preparePair(home, champCopy, lastFight, out, defenses) }.onFailure { thisLogger().warn("AOR lane failed", it) }.getOrNull()
         }.whenComplete { offer, _ ->
             ui {
+                writing?.stop()
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
                        junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"
