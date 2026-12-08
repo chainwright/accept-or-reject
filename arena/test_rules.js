@@ -60,6 +60,9 @@ const hard = raw('hard', "// Arena bot. Called every tick, no memory between cal
   lane.setTired(0); const dead = path.join(tmp, 'dead'), empty = path.join(tmp, 'emptycache'); fs.mkdirSync(empty);
   const m = await lane.prepare(hard, 'x', dead, 1, empty, 1, 0); process.env.PATH = pathWas;
   ok(m.source === 'AUTO' && fs.existsSync(path.join(dead, 'A.js')), `no Junie, no reserve, unbeatable fresh champion: still a pair (${m.source})`);
+  process.env.PATH = '/nonexistent';
+  const m2 = await lane.prepare(hard, 'x', dead, 1, empty, 1, 1); process.env.PATH = pathWas;
+  ok(m2.source !== 'NONE' && lane.pairKey(m2.lines) !== lane.pairKey(m.lines), 'the next visitor does not get the same arena pair again');
   console.log(fails ? `${fails} FAILED` : 'all rules hold');
   process.exit(fails ? 1 : 0);
 })();

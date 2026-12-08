@@ -151,7 +151,7 @@ async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, 
   }
   const moved = transplant(champ, out, cacheDir, prev);
   if (moved) return write(out, { source: 'CACHED', secs: total, tries, winrate: moved.winrate, matters: true, lines: moved.lines, attempts });
-  const auto = synth(champ, out, cands);
+  const auto = synth(champ, out, cands, prev);
   if (auto) return write(out, { source: 'AUTO', secs: total, tries, winrate: auto.winrate, matters: true, lines: auto.lines, attempts });
   if (usable) {
     fs.renameSync(usable.A, path.join(out, 'A.js')); fs.renameSync(usable.B, path.join(out, 'B.js')); whyFromLines(usable.c.lines, out);
@@ -160,7 +160,7 @@ async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, 
   // the dead end (08.12 bench, long run): a fresh champion that no reserve change and no one-branch change beats, and no Junie.
   // NONE gave no fight, so the champion never got tired and every later visitor got NONE too. Two different arena changes that
   // do not decide the fight still give the visitor a round (labelled AUTO, matters false); the defence makes the champion tired.
-  const weak = synthAny(champ, out, cands);
+  const weak = synthAny(champ, out, cands, prev);
   if (weak) return write(out, { source: 'AUTO', secs: total, tries, winrate: weak.winrate, matters: false, lines: weak.lines, attempts });
   copyWhy(out, out, '-', '-');
   return write(out, { source: 'NONE', secs: total, tries, matters: false, attempts });
@@ -221,10 +221,13 @@ function candidates(champ) {
   return cands;
 }
 
-function synth(champ, out, cands = candidates(champ)) {
+// [prev]: the last offer's lines; the arena's own pairs skip it too (08.12 bench, long run: the same AUTO pair twice in a row
+// while the champion kept defending)
+function synth(champ, out, cands = candidates(champ), prev = null) {
   const win = cands.filter(x => x.w >= 0.6).sort((x, y) => y.w - x.w);
   for (const w of win) {
-    const lose = cands.find(x => x.a !== w.a && w.w - x.w >= MATTERS) || cands.find(x => x.line !== w.line && w.w - x.w >= MATTERS);
+    const ok = x => w.w - x.w >= MATTERS && fresh(champ, { A: w.line, B: x.line }, prev);
+    const lose = cands.find(x => x.a !== w.a && ok(x)) || cands.find(x => x.line !== w.line && ok(x));
     if (!lose) continue;
     fs.copyFileSync(w.f, path.join(out, 'A.js')); fs.copyFileSync(lose.f, path.join(out, 'B.js'));
     const lines = { A: w.line, B: lose.line }; whyFromLines(lines, out);
@@ -233,9 +236,10 @@ function synth(champ, out, cands = candidates(champ)) {
   return null;
 }
 
-function synthAny(champ, out, cands) {
+function synthAny(champ, out, cands, prev = null) {
   const by = [...cands].sort((x, y) => y.w - x.w);
-  const a = by[0], b = a && by.find(x => x.a !== a.a);
+  let a, b;
+  for (const x of by) { const y = by.find(z => z.a !== x.a && fresh(champ, { A: x.line, B: z.line }, prev)); if (y) { a = x; b = y; break; } }
   if (!a || !b) return null;
   fs.copyFileSync(a.f, path.join(out, 'A.js')); fs.copyFileSync(b.f, path.join(out, 'B.js'));
   const lines = { A: a.line, B: b.line }; whyFromLines(lines, out);
