@@ -83,6 +83,18 @@ class DevAutoplay : ProjectActivity {
             val choiceShown = game.arena.choice != null
             key(java.awt.event.KeyEvent.VK_A); Thread.sleep(1500)
             thisLogger().warn("AOR locktest: keys ready=$ready space->choice=$choiceShown A->picked=${game.arena.choice == null || game.arena.choice?.picked == 1}")
+            // staff chord: the booth must close and give the IDE back (tabs, tool windows, full screen off)
+            if (System.getProperty("aor.exittest") == "true") {
+                SwingUtilities.invokeAndWait {
+                    val f = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project)!!
+                    java.awt.Toolkit.getDefaultToolkit().systemEventQueue.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(),
+                        java.awt.event.InputEvent.CTRL_DOWN_MASK or java.awt.event.InputEvent.ALT_DOWN_MASK or java.awt.event.InputEvent.SHIFT_DOWN_MASK, java.awt.event.KeyEvent.VK_Q, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+                }
+                Thread.sleep(3000)
+                val fr = com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx
+                val twm = com.intellij.openapi.wm.ToolWindowManager.getInstance(project)
+                thisLogger().warn("AOR exittest: open=${com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFiles.map { it.name }} fullscreen=${fr?.isInFullScreen} visibleToolWindows=${twm.toolWindowIds.filter { twm.getToolWindow(it)?.isVisible == true }}")
+            }
             thisLogger().warn("AOR locktest: windows before=$before after=${windows()} popups=${Window.getWindows().filter { it.isShowing && it != com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project) }.map { it.javaClass.simpleName + ":" + it.name }} open=$open")
         }.start()
         Thread {

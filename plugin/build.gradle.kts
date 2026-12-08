@@ -29,6 +29,7 @@ tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
             providers.gradleProperty("aorFrame").orNull?.let { "-Daor.frame=$it" },
             providers.gradleProperty("aorLocktest").orNull?.let { "-Daor.locktest=$it" },
             providers.gradleProperty("aorNolock").orNull?.let { "-Daor.nolock=$it" },
+            providers.gradleProperty("aorExittest").orNull?.let { "-Daor.exittest=$it" },
             providers.gradleProperty("aorEndwait").orNull?.let { "-Daor.endwait=$it" },
             providers.gradleProperty("aorRecord").orNull?.let { "-Daor.record=$it" },
         )
