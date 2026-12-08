@@ -26,6 +26,8 @@ tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
             providers.gradleProperty("aorShots").orNull?.let { "-Daor.shots=$it" },
             providers.gradleProperty("aorHome").orNull?.let { "-Daor.home=$it" },
             providers.gradleProperty("aorKiosk").orNull?.let { "-Daor.kiosk=$it" },
+            providers.gradleProperty("aorEndwait").orNull?.let { "-Daor.endwait=$it" },
+            providers.gradleProperty("aorRecord").orNull?.let { "-Daor.record=$it" },
         )
     }
     providers.gradleProperty("aorProject").orNull?.let { args(listOf(it)) }

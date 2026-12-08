@@ -1,5 +1,6 @@
 package live.automateai.aor
 
+import java.awt.AlphaComposite
 import java.awt.BasicStroke
 import java.awt.Color
 import java.awt.Dimension
@@ -10,6 +11,8 @@ import java.awt.RenderingHints
 import java.awt.geom.RoundRectangle2D
 import javax.swing.JPanel
 import javax.swing.Timer
+import kotlin.math.max
+import kotlin.math.min
 
 /** Booth palette ("Line vs Line", the art direction notes §5). Gold = title holder, coral = challenger. */
 object Booth {
@@ -21,8 +24,11 @@ object Booth {
 
 /**
  * The fight band: names, a boxed timer, mirrored hp bars, two fighters as flat colour blocks with their action word,
- * the event word (HIT / COUNTER / PARRY / DODGED) popping between them, and "fired: line N" under each fighter.
- * The editors below it are the other half of the arena (LineTrace lights the same line there).
+ * the event word popping between them, and "fired: line N" under each fighter.
+ * Effects (team brief, "wow everywhere"): hit-stop + shake on every hit, sparks in the attacker's colour, hp bars that
+ * drain with a white trail, event words that punch in, glow on the fighters, a pulsing coral timer in the last 5 s,
+ * a white flash on KO, and the winning line of code lifting into the NEW CHAMPION banner.
+ * The editors below are the other half of the arena (LineTrace lights the same line there).
  */
 class ArenaPanel : JPanel() {
     private var ticks: List<Tick> = emptyList()
@@ -30,34 +36,96 @@ class ArenaPanel : JPanel() {
     private var timer: Timer? = null
     private var banner: String = "YOUR TURN"
     private var sub: String = "NO CODING · PRESS A OR B · BEAT THE CHAMPION"
+    private var bannerLine: String = ""
+    private var bannerAge = 0
     private var champLabel = "CHAMPION"
     private var champSub = ""
     private var challLabel = "CHALLENGER"
     private var challSub = ""
     private var bannerColor = Booth.TEXT
     private var pop: Pair<String, Color>? = null
-    private var popAge = 0
+    private var popFrames = 99
+
+    // effects state, advanced by a 60 fps timer
+    private var shake = 0.0
+    private var flash = 0.0
+    private var hold = 0                           // hit-stop: ticks to freeze
+    private var trailA = 150.0; private var trailB = 150.0
+    private var frame = 0
+    private data class Spark(var x: Double, var y: Double, var vx: Double, var vy: Double, var life: Int, val c: Color)
+    private val sparks = ArrayList<Spark>()
+    private var lastXa = 0; private var lastXb = 0; private var lastFloor = 0; private var lastBlock = 0
+    private val fx = Timer(16) { stepFx() }.apply { start() }
 
     init { preferredSize = Dimension(1200, 430); isOpaque = true; background = Booth.STAGE }
 
-    fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT) { banner = text; sub = subline; bannerColor = color; repaint() }
+    /** Attract loop: replays [fight] under a dimmed "YOUR TURN" until [stopAttract] is called. */
+    private var attract: Timer? = null
+    private var attractText: Pair<String, String>? = null
+    fun startAttract(fight: FightResult?, text: String, subline: String) {
+        stopAttract()
+        if (fight == null || fight.ticks.isEmpty()) { setBanner(text, subline); return }
+        var k = 0
+        attractText = text to subline
+        attract = Timer(100) {
+            ticks = fight.ticks; i = k; banner = ""
+            ticks.getOrNull(k)?.let { react(it) }
+            k = (k + 1) % fight.ticks.size
+            repaint()
+        }.also { it.start() }
+    }
+    fun stopAttract() { attract?.stop(); attract = null; attractText = null }
+
+    fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "") {
+        banner = text; sub = subline; bannerColor = color; bannerLine = line; bannerAge = 0; repaint()
+    }
 
     fun play(fight: FightResult, champ: String, champSubline: String, chall: String, challSubline: String,
              ticksPerSecond: Int = 10, onTick: (Tick) -> Unit = {}, onDone: () -> Unit) {
-        timer?.stop()
-        ticks = fight.ticks; i = 0; banner = ""; sub = ""; pop = null
+        timer?.stop(); stopAttract()
+        ticks = fight.ticks; i = 0; banner = ""; sub = ""; bannerLine = ""; pop = null; sparks.clear(); trailA = 150.0; trailB = 150.0
         champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline
         ticks.firstOrNull()?.let(onTick)
         timer = Timer(1000 / ticksPerSecond) {
+            if (hold > 0) { hold--; return@Timer }
             if (i < ticks.size - 1) {
                 i++
                 val t = ticks[i]
-                val w = eventWord(t)
-                if (w != null) { pop = w; popAge = 0 } else popAge++
+                react(t)
                 onTick(t); repaint()
-            } else { timer?.stop(); onDone() }
+            } else {
+                timer?.stop()
+                if (fight.reason == "ko") { flash = 1.0; shake = 18.0 }
+                onDone()
+            }
         }.also { it.start() }
         repaint()
+    }
+
+    /** Turns a tick's events into effects: event word, hit-stop, shake, sparks. */
+    private fun react(t: Tick) {
+        val w = eventWord(t) ?: return
+        pop = w; popFrames = 0
+        val big = w.first.startsWith("COUNTER") || w.first == "HIT"
+        if (big) { hold = 1; shake = if (w.first.startsWith("COUNTER")) 14.0 else 8.0 }
+        // sparks fly from the one who got hit, in the attacker's colour
+        val hitRight = w.second == Booth.GOLD
+        val x = if (hitRight) lastXb + lastBlock * 0.2 else lastXa + lastBlock * 0.8
+        val y = lastFloor - lastBlock * 0.5
+        repeat(if (big) 26 else 12) {
+            val ang = Math.random() * Math.PI * 2; val sp = 3 + Math.random() * 9
+            sparks += Spark(x, y, Math.cos(ang) * sp, Math.sin(ang) * sp - 3, 22 + (Math.random() * 14).toInt(), w.second)
+        }
+    }
+
+    private fun stepFx() {
+        frame++
+        shake *= 0.82; flash *= 0.88; popFrames++; bannerAge++
+        val t = ticks.getOrNull(i)
+        if (t != null) { trailA = max(t.ahp.toDouble(), trailA - 1.6); trailB = max(t.bhp.toDouble(), trailB - 1.6) }
+        val it = sparks.iterator()
+        while (it.hasNext()) { val s = it.next(); s.x += s.vx; s.y += s.vy; s.vy += 0.6; s.vx *= 0.96; s.life--; if (s.life <= 0) it.remove() }
+        if (shake > 0.3 || flash > 0.02 || sparks.isNotEmpty() || popFrames < 20 || bannerAge < 60 || (t != null && i >= 150)) repaint()
     }
 
     private fun eventWord(t: Tick): Pair<String, Color>? = when {
@@ -73,16 +141,17 @@ class ArenaPanel : JPanel() {
     }
 
     override fun paintComponent(g0: Graphics) {
-        val g = g0 as Graphics2D
+        val g = g0.create() as Graphics2D
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
         g.color = Booth.STAGE; g.fillRect(0, 0, width, height)
         val s = (width / 1920.0).coerceIn(0.5, 2.0)        // laid out for a 1920 px wide screen
         fun px(v: Int) = (v * s).toInt()
+        fun center(text: String, y: Int) = g.drawString(text, width / 2 - g.fontMetrics.stringWidth(text) / 2, y)
         val t = ticks.getOrNull(i)
         val pad = px(24)
 
-        // header: names, sub-lines, boxed timer, mirrored hp bars
+        // header: names, sub-lines, boxed timer, mirrored hp bars with a white damage trail
         val hpA = t?.ahp ?: 150; val hpB = t?.bhp ?: 150
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.GOLD
         g.drawString("♛ $champLabel", pad, px(64))
@@ -92,24 +161,30 @@ class ArenaPanel : JPanel() {
         g.drawString(challLabel, width - pad - g.fontMetrics.stringWidth(challLabel), px(64))
         g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
         g.drawString(challSub, width - pad - g.fontMetrics.stringWidth(challSub), px(96))
+        val late = t != null && i >= 150 && banner.isEmpty() && attractText == null
+        val pulse = if (late) 1.0 + 0.06 * Math.sin(frame / 3.0) else 1.0
         val boxW = px(200); val boxX = width / 2 - boxW / 2
-        g.color = Booth.ISLAND
+        g.color = if (late) Color(0x3E2226) else Booth.ISLAND
         g.fill(RoundRectangle2D.Double(boxX.toDouble(), px(8).toDouble(), boxW.toDouble(), px(120).toDouble(), px(20).toDouble(), px(20).toDouble()))
         val secs = if (t == null) "20.0" else String.format("%.1f", (i + 1) / 10.0)
-        g.font = Booth.mono(Font.BOLD, px(72).toFloat()); g.color = if (t != null && i >= 150) Booth.CORAL else Booth.TEXT
-        g.drawString(secs, width / 2 - g.fontMetrics.stringWidth(secs) / 2, px(86))
+        g.font = Booth.mono(Font.BOLD, (px(72) * pulse).toFloat()); g.color = if (late) Booth.CORAL else Booth.TEXT
+        center(secs, px(86))
         g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM
-        g.drawString("OF 20 S", width / 2 - g.fontMetrics.stringWidth("OF 20 S") / 2, px(116))
+        center("OF 20 S", px(116))
         val barY = px(112); val barH = px(30); val barW = boxX - pad - px(80)
         val rightBarX = boxX + boxW + px(80)
         g.color = Booth.ISLAND2; g.fillRect(pad, barY, barW, barH); g.fillRect(rightBarX, barY, barW, barH)
+        val ta = (barW * min(trailA, 150.0) / 150).toInt(); val tb = (barW * min(trailB, 150.0) / 150).toInt()
+        g.color = Color(255, 255, 255, 200); g.fillRect(pad + barW - ta, barY, ta, barH); g.fillRect(rightBarX, barY, tb, barH)
         g.color = Booth.GOLD; val wa = barW * hpA / 150; g.fillRect(pad + barW - wa, barY, wa, barH)   // drains toward the outside
         g.color = Booth.CORAL; val wb = barW * hpB / 150; g.fillRect(rightBarX, barY, wb, barH)
         g.font = Booth.mono(Font.BOLD, px(30).toFloat())
         g.color = Booth.GOLD; g.drawString("$hpA", boxX - px(70), barY + px(26))
         g.color = Booth.CORAL; g.drawString("$hpB", boxX + boxW + px(14), barY + px(26))
 
-        // the arena island
+        // the arena island, shaken on hits (the editors below never shake)
+        val dx = ((Math.random() - 0.5) * 2 * shake * s).toInt(); val dy = ((Math.random() - 0.5) * 2 * shake * s).toInt()
+        g.translate(dx, dy)
         val ax = pad; val ay = px(160); val aw = width - 2 * pad; val ah = height - ay - pad
         g.color = Booth.ISLAND
         g.fill(RoundRectangle2D.Double(ax.toDouble(), ay.toDouble(), aw.toDouble(), ah.toDouble(), px(20).toDouble(), px(20).toDouble()))
@@ -117,36 +192,87 @@ class ArenaPanel : JPanel() {
         g.color = Booth.ISLAND2; g.stroke = BasicStroke(px(4).toFloat()); g.drawLine(ax + px(40), floorY, ax + aw - px(40), floorY)
 
         if (t == null || banner.isNotEmpty()) {   // attract / result state (the header above keeps the final hp)
-            g.font = Booth.mono(Font.BOLD, px(96).toFloat()); g.color = bannerColor
-            g.drawString(banner, width / 2 - g.fontMetrics.stringWidth(banner) / 2, ay + ah / 2)
+            val rise = min(1.0, bannerAge / 24.0)
+            val ease = 1 - (1 - rise) * (1 - rise) * (1 - rise)
+            g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, ease.toFloat().coerceIn(0f, 1f))
+            g.font = Booth.mono(Font.BOLD, (px(96) * (1.25 - 0.25 * ease)).toFloat()); g.color = bannerColor
+            center(banner, ay + ah / 2 - (if (bannerLine.isEmpty()) 0 else px(40)))
             g.font = Booth.mono(Font.BOLD, px(28).toFloat()); g.color = Booth.MUTED
-            g.drawString(sub, width / 2 - g.fontMetrics.stringWidth(sub) / 2, ay + ah / 2 + px(56))
-            return
+            center(sub, ay + ah / 2 + px(if (bannerLine.isEmpty()) 56 else 6))
+            if (bannerLine.isNotEmpty()) {   // the winning line of code lifts out of the editor into the banner
+                g.font = Booth.mono(Font.BOLD, px(40).toFloat())
+                val lw = g.fontMetrics.stringWidth(bannerLine) + px(48)
+                val ly = ay + ah - px(30) - (px(60) * ease).toInt()
+                g.color = Color(0x3E2226); g.fillRoundRect(width / 2 - lw / 2, ly - px(52), lw, px(70), px(14), px(14))
+                g.color = bannerColor; g.stroke = BasicStroke(px(3).toFloat()); g.drawRoundRect(width / 2 - lw / 2, ly - px(52), lw, px(70), px(14), px(14))
+                g.color = Booth.TEXT; center(bannerLine, ly)
+            }
+            g.composite = AlphaComposite.SrcOver
+            drawFlash(g, ax, ay, aw, ah)
+            g.dispose(); return
         }
         val block = px(120); val inner = aw - px(80) - block
         fun xOf(x: Double) = ax + px(40) + (x / 10.0 * inner).toInt()
         val xa = xOf(t.ax); val xb = xOf(t.bx).coerceAtLeast(xa + block + px(8))
+        lastXa = xa; lastXb = xb; lastFloor = floorY; lastBlock = block
         fighter(g, xa, floorY - block, block, Booth.GOLD, t.aact, left = true, s = s)
         fighter(g, xb, floorY - block, block, Booth.CORAL, t.bact, left = false, s = s)
 
-        // event word between the fighters, held for a few ticks
+        // sparks
+        for (sp in sparks) {
+            g.color = Color(sp.c.red, sp.c.green, sp.c.blue, (255 * min(1.0, sp.life / 20.0)).toInt())
+            val r = max(2, (6 * s * sp.life / 30.0).toInt())
+            g.fillOval(sp.x.toInt() - r, sp.y.toInt() - r, 2 * r, 2 * r)
+        }
+        // event word: punches in big, settles, fades
         val p = pop
-        if (p != null && popAge < 4) {
-            g.font = Booth.mono(Font.BOLD, px(76).toFloat())
+        if (p != null && popFrames < 40) {
+            val k = min(1.0, popFrames / 8.0)
+            val scale = 1.7 - 0.7 * (1 - (1 - k) * (1 - k))
+            val alpha = if (popFrames < 28) 1f else (1f - (popFrames - 28) / 12f).coerceIn(0f, 1f)
+            g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
+            g.font = Booth.mono(Font.BOLD, (px(76) * scale).toFloat())
             val wx = (xa + block + xb) / 2 - g.fontMetrics.stringWidth(p.first) / 2; val wy = floorY - block - px(24)
-            g.color = Color(0, 0, 0, 200); g.drawString(p.first, wx + px(5), wy + px(5))
+            val r0 = g.transform
+            g.rotate(Math.toRadians(-3.0), wx.toDouble(), wy.toDouble())
+            g.color = Color(0, 0, 0, 220); g.drawString(p.first, wx + px(6), wy + px(6))
             g.color = p.second; g.drawString(p.first, wx, wy)
+            g.transform = r0
+            g.composite = AlphaComposite.SrcOver
         }
         // what fired, under the track, in each fighter's colour
         g.font = Booth.mono(Font.BOLD, px(24).toFloat())
         g.color = Booth.GOLD; g.drawString("fired: line ${t.aLine?.substringBefore(':') ?: "–"} · ${t.aact}", ax + px(40), floorY + px(44))
         val fb = "fired: line ${t.bLine?.substringBefore(':') ?: "–"} · ${t.bact}"
         g.color = Booth.CORAL; g.drawString(fb, ax + aw - px(40) - g.fontMetrics.stringWidth(fb), floorY + px(44))
+
+        attractText?.let { (a, b) ->
+            g.color = Color(14, 15, 19, 170); g.fillRect(ax, ay, aw, ah)
+            val beat = 1.0 + 0.04 * Math.sin(frame / 6.0)
+            g.font = Booth.mono(Font.BOLD, (px(96) * beat).toFloat()); g.color = Booth.TEXT
+            center(a, ay + ah / 2)
+            g.font = Booth.mono(Font.BOLD, px(28).toFloat()); g.color = Booth.MUTED
+            center(b, ay + ah / 2 + px(56))
+        }
+        drawFlash(g, ax, ay, aw, ah)
+        g.dispose()
+    }
+
+    private fun drawFlash(g: Graphics2D, x: Int, y: Int, w: Int, h: Int) {
+        if (flash < 0.02) return
+        g.color = Color(255, 255, 255, (230 * flash).toInt().coerceIn(0, 255)); g.fillRect(x, y, w, h)
     }
 
     private fun fighter(g: Graphics2D, x: Int, y: Int, size: Int, c: Color, act: String, left: Boolean, s: Double) {
+        // soft glow: a few widening translucent rings
+        for (k in 3 downTo 1) {
+            val grow = (k * 9 * s).toInt()
+            g.color = Color(c.red, c.green, c.blue, 22)
+            g.fill(RoundRectangle2D.Double((x - grow).toDouble(), (y - grow).toDouble(), (size + 2 * grow).toDouble(), (size + 2 * grow).toDouble(), 24 * s, 24 * s))
+        }
         g.color = if (act == "dodge") Color(c.red, c.green, c.blue, 120) else c
-        g.fill(RoundRectangle2D.Double(x.toDouble(), y.toDouble(), size.toDouble(), size.toDouble(), 14 * s, 14 * s))
+        val lean = when (act) { "attack" -> if (left) 10 else -10; "retreat" -> if (left) -8 else 8; else -> 0 }
+        g.fill(RoundRectangle2D.Double((x + lean * s), y.toDouble(), size.toDouble(), size.toDouble(), 14 * s, 14 * s))
         if (act == "shield") {
             g.stroke = BasicStroke((6 * s).toFloat()); g.color = c
             g.drawRoundRect(x - (12 * s).toInt(), y - (12 * s).toInt(), size + (24 * s).toInt(), size + (24 * s).toInt(), (20 * s).toInt(), (20 * s).toInt())

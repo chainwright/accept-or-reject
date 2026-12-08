@@ -25,6 +25,18 @@ class DevAutoplay : ProjectActivity {
             if (System.getProperty("aor.kiosk") == "true") Kiosk.open(project)
             else ToolWindowManager.getInstance(project).getToolWindow("Accept or Reject")?.show()
         }
+        // -Daor.record=<dir>: the IDE paints its own top window into numbered JPEGs at 10 fps (ffmpeg makes the video)
+        System.getProperty("aor.record")?.let { dir ->
+            val out = File(dir).apply { mkdirs() }
+            Thread {
+                var n = 0
+                while (true) {
+                    val t0 = System.currentTimeMillis()
+                    runCatching { SwingUtilities.invokeAndWait { snap(File(out, "f%05d.jpg".format(n++)), "jpg") } }
+                    Thread.sleep(maxOf(1L, 100 - (System.currentTimeMillis() - t0)))
+                }
+            }.apply { isDaemon = true }.start()
+        }
         Thread {
             val game = waitForGame(project)
             var played = 0; var step = 0
@@ -43,7 +55,7 @@ class DevAutoplay : ProjectActivity {
                 played++
                 thisLogger().warn("AOR autoplay: round $played clicked $pick")
             }
-            Thread.sleep(25000); shot("end")
+            Thread.sleep((System.getProperty("aor.endwait") ?: "25").toLong() * 1000); shot("end")
             thisLogger().warn("AOR autoplay: done $played rounds")
         }.start()
     }
@@ -66,12 +78,12 @@ class DevAutoplay : ProjectActivity {
         return null
     }
 
-    private fun snap(f: File) {
+    private fun snap(f: File, format: String = "png") {
         // the top-most showing window: the round dialog when it is open, otherwise the IDE frame
         val shown = Window.getWindows().filter { it.isShowing && it.width > 300 }
         val w = shown.lastOrNull { it is java.awt.Dialog } ?: shown.lastOrNull { it is java.awt.Frame } ?: return
-        val img = BufferedImage(w.width, w.height, BufferedImage.TYPE_INT_ARGB)
+        val img = BufferedImage(w.width, w.height, if (format == "jpg") BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_INT_ARGB)
         val g = img.createGraphics(); w.paint(g); g.dispose()
-        ImageIO.write(img, "png", f)
+        ImageIO.write(img, format, f)
     }
 }

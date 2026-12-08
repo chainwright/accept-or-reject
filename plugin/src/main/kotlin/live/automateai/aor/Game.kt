@@ -46,6 +46,8 @@ class Game(private val project: Project) : Disposable {
     private var next: CompletableFuture<Offer?>? = null
     private var lastFight = "No fight yet: the bot walks forward and attacks when near."
     private var fighting = false
+    private var lastResult: FightResult? = null
+    private val idle = javax.swing.Timer(30_000) { if (!fighting) arena.startAttract(lastResult, "YOUR TURN", "NO CODING · PRESS A OR B · BEAT THE CHAMPION") }.apply { isRepeats = false }
     val listeners = mutableListOf<() -> Unit>()
 
     val arena = ArenaPanel()
@@ -98,6 +100,10 @@ class Game(private val project: Project) : Disposable {
         root.background = Booth.STAGE
         root.add(JBSplitter(true, 0.46f).apply { firstComponent = arena; secondComponent = editors }, BorderLayout.CENTER)
         root.add(ticker, BorderLayout.SOUTH)
+        // at the booth there is no button to find: A, B or Space starts the next round
+        for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
+            root.registerKeyboardAction({ if (nextButton.isEnabled) playRound() }, javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+        idle.start()
         showChampion(null)
         prepareNext()
     }
@@ -143,6 +149,7 @@ class Game(private val project: Project) : Disposable {
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
+        idle.stop(); arena.stopAttract()
         val dlg = RoundDialog(project, root, offer, Engine.changedLine(champion, offer.a), Engine.changedLine(champion, offer.b), champion.readText())
         val shown = System.currentTimeMillis()
         dlg.show()
@@ -173,8 +180,11 @@ class Game(private val project: Project) : Disposable {
                 arena.play(r, "CHAMPION", if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign", "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
+                    lastResult = r
+                    idle.restart()
                     if (r.challengerWon) { writeChampion(newChampion); reign = 0 } else reign++
-                    if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round · \"$why\" · challenge their bot", Booth.CORAL)
+                    val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
+                    if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round · \"$why\" · challenge their bot", Booth.CORAL, winLine)
                     else arena.setBanner("DEFENDED ×$reign", "the champion holds · YOUR TURN · PRESS A OR B", Booth.GOLD)
                     showChampion(if (r.challengerWon) changed else null)
                     if (next?.isDone == true && next?.getNow(null) != null) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
