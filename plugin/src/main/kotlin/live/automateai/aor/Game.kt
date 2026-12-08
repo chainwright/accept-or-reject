@@ -41,7 +41,7 @@ class Game(private val project: Project) : Disposable {
     private val champion = File(dir, "bot.js")
     private val work = File(dir, ".aor").apply { mkdirs() }
     private val history = File(work, "history.log")
-    private var lastQrText: String? = null
+    private var lastCard: ((String) -> String)? = null   // tag -> card URL; the tag is known only after the winner types initials
     private val journal get() = history.takeIf { it.exists() }?.readLines().orEmpty()
     private var round = Journal.rounds(journal)
     private var reign = Journal.reign(journal)   // survives an IDE restart: the champion stays as tired as it was
@@ -347,7 +347,11 @@ class Game(private val project: Project) : Disposable {
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "no blow in 5 s · $champName keeps the title", Booth.MUTED)
                     else arena.setBanner("$champName DEFENDS ×$reign", "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
-                    lastQrText = Qr.change(round, letter, why, Engine.changedLine(oldChampion, challenger)); arena.qrCaption = "VISITOR $round · SCAN YOUR PICK"; arena.qr = Qr.of(lastQrText!!)
+                    val pick = Engine.changedLine(oldChampion, challenger); val rival = champName
+                    val outcome = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
+                    // review r6 change 5: the QR opens a picture card (static page, data in the URL fragment), not plain text
+                    lastCard = { tag -> Qr.card(round, tag, letter, why, pick, outcome, r.champHp, r.challHp, rival) }
+                    arena.qrCaption = "VISITOR $round · TAKE YOUR CARD"; arena.qr = Qr.of(lastCard!!("VISITOR $round"))
                     // result screen: bars frozen at the final hp, the winner marked; the between-fights header only after the 6-s hold
                     arena.winnerWord = if (r.reason == "standoff") "HOLDS" else "WINNER"
                     arena.winnerSide = if (r.challengerWon) 2 else 1
@@ -381,7 +385,7 @@ class Game(private val project: Project) : Disposable {
         dlg.show()
         champName = unique(dlg.initials, taken)
         // the QR carries the winner's tag too, so caption, payload and ticker name the same player (review r5: "VISITOR 2" vs ZED)
-        lastQrText?.let { arena.qrCaption = "$champName · SCAN YOUR PICK"   /* review r6: the longer caption ran past the island */; arena.qr = Qr.of(it.replaceFirst("visitor $visitor,", "visitor $visitor ($champName),")) }
+        lastCard?.let { arena.qrCaption = "$champName · TAKE YOUR CARD"   /* review r6: the longer caption ran past the island */; arena.qr = Qr.of(it(champName)) }
         nameFile.writeText(champName)
         history.appendText("${Instant.now()} visitor=$visitor name=$champName crowned\n")
         val ed = editor

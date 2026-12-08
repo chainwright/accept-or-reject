@@ -22,6 +22,18 @@ object Qr {
         return "Accept or Reject, visitor $visitor, change $letter: $code\n$why".take(200)
     }
 
+    /** The take-home card (review r6, change 5): a static page that draws the visitor's card from the URL fragment.
+     *  No server and no personal data: the fragment never reaches the host. Short keys keep the QR large. */
+    const val CARD_URL = "https://automate-ai.live/aor/"
+    fun card(visitor: Int, tag: String, letter: String, why: String, line: String, outcome: String, champHp: Int, challHp: Int, rival: String): String {
+        val code = line.substringBefore("//").trim().replace(Regex("\\s+"), " ").take(90)
+        // encode only what would break the fragment; ' ( ) ? : , stay literal, so the QR stays ~200 bytes (full URL-encoding made it 250)
+        fun enc(s: String) = buildString { for (ch in s) append(when {
+            ch == ' ' -> "+"; ch in "%&=#+<>\"`" || ch.code > 126 || ch.code < 32 -> java.net.URLEncoder.encode(ch.toString(), Charsets.UTF_8); else -> ch.toString() }) }
+        val parts = listOf("v" to "$visitor", "n" to tag, "k" to letter, "o" to outcome, "s" to "$challHp-$champHp", "r" to rival, "c" to code, "w" to why.take(80))
+        return CARD_URL + "#" + parts.joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+    }
+
     fun of(text: String): BufferedImage? = runCatching {
         val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0,
             mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 0, EncodeHintType.CHARACTER_SET to "UTF-8"))

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Accept or Reject · your card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  /* booth palette (ArenaPanel / Booth.kt): same colours the visitor just saw on the big screen */
+  :root { --bg:#0E0F13; --card:#1A1C22; --gold:#F5C451; --coral:#FF6A5C; --ink:#F2F4F6; --muted:#A2A8B4; --live:#3EDE86; --band:#2A2410; }
+  * { box-sizing:border-box; margin:0; }
+  html,body { background:var(--bg); color:var(--ink); font-family:'JetBrains Mono',ui-monospace,Menlo,monospace; }
+  body { min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:24px 16px 32px; gap:20px; }
+  .card { width:100%; max-width:440px; background:var(--card); border-top:3px solid var(--gold); border-radius:14px; padding:24px 22px 22px; box-shadow:0 18px 50px rgba(0,0,0,.45); }
+  .top { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between; align-items:baseline; white-space:nowrap; font-size:12px; letter-spacing:.12em; color:var(--muted); text-transform:uppercase; }
+  .tag { font-size:clamp(56px,18vw,88px); font-weight:800; color:var(--gold); line-height:1; margin:18px 0 6px; letter-spacing:-.02em; word-break:break-all; }
+  .verdict { font-size:20px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+  .verdict.won { color:var(--ink); } .verdict.lost { color:var(--coral); } .verdict.standoff { color:var(--muted); }
+  .score { margin-top:6px; font-size:14px; color:var(--muted); }
+  .label { margin-top:22px; font-size:11px; letter-spacing:.14em; color:var(--muted); text-transform:uppercase; }
+  .code { margin-top:8px; background:var(--band); border-left:3px solid var(--gold); border-radius:6px; padding:12px 12px; font-size:14px; line-height:1.5; color:var(--gold); white-space:pre-wrap; word-break:break-word; }
+  .why { margin-top:10px; font-size:15px; line-height:1.5; color:var(--ink); }
+  .why::before { content:"Junie: "; color:var(--muted); }
+  .foot { margin-top:22px; padding-top:14px; border-top:1px solid #2A2D35; font-size:12px; line-height:1.6; color:var(--muted); }
+  .foot b { color:var(--ink); font-weight:700; }
+  .hint { max-width:440px; font-size:12px; color:var(--muted); text-align:center; line-height:1.6; }
+  .empty .tag { font-size:40px; }
+  a { color:var(--gold); }
+</style>
+</head>
+<body>
+<main class="card" id="card" aria-live="polite">
+  <div class="top"><span>Accept or Reject</span><span id="visitor"></span></div>
+  <div class="tag" id="tag">ACCEPT<br>OR REJECT</div>
+  <div class="verdict" id="verdict"></div>
+  <div class="score" id="score"></div>
+  <div id="pickwrap" hidden>
+    <div class="label" id="picklabel">The change you picked</div>
+    <div class="code" id="code"></div>
+    <div class="why" id="why"></div>
+  </div>
+  <div class="foot"><b>A fighting game played inside IntelliJ IDEA.</b> Junie writes two changes to the champion bot's code. You pick one with A or B, and the IDE runs the fight, marking the line that fired on every hit.</div>
+</main>
+<p class="hint" id="hint">Screenshot this card to keep it. Nothing about you is stored: the card is drawn from the link itself.</p>
+<script>
+  // data lives in the URL fragment (#v=..&n=..), which browsers never send to the server
+  const q = new URLSearchParams(location.hash.slice(1));
+  const $ = id => document.getElementById(id);
+  const get = k => (q.get(k) || '').slice(0, 120);
+  if (q.has('n')) {
+    const tag = get('n'), rival = get('r') || 'the champion', [mine, theirs] = (get('s') || '').split('-');
+    const o = get('o');
+    $('tag').textContent = tag;
+    if (tag.length > 5) $('tag').style.fontSize = 'clamp(40px,12vw,60px)';   // VISITOR 3: no initials yet
+    $('visitor').textContent = q.has('v') ? 'Visitor ' + get('v') + (q.has('k') ? ' · change ' + get('k') : '') : '';
+    const v = $('verdict');
+    if (o === 'won') { v.textContent = 'Took the title'; v.className = 'verdict won'; }
+    else if (o === 'standoff') { v.textContent = 'Standoff · ' + rival + ' holds'; v.className = 'verdict standoff'; }
+    else { v.textContent = 'Challenged ' + rival; v.className = 'verdict lost'; }
+    if (mine && theirs) $('score').textContent = (o === 'won' ? 'beat ' + rival : rival + ' held') + ' · ' + mine + ' – ' + theirs + ' HP';
+    if (get('c')) { $('pickwrap').hidden = false; $('code').textContent = get('c'); $('why').textContent = get('w'); if (o === 'won') $('picklabel').textContent = 'The line that won'; }
+    document.title = tag + ' · Accept or Reject';
+  } else {
+    document.body.classList.add('empty');
+    $('verdict').textContent = 'Scan the QR at the booth';
+    $('hint').textContent = 'This page shows the card from a booth QR code. Open it from the QR to see your pick.';
+  }
+</script>
+</body>
+</html>
