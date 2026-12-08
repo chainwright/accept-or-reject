@@ -175,7 +175,7 @@ class Game(private val project: Project) : Disposable {
             ui {
                 if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
                 lastFight = Engine.describe(r)
-                history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=${dlg.timedOut} decide_ms=$decideMs source=${offer.source} matters=${offer.matters} " +
+                history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=${dlg.timedOut} decide_ms=$decideMs source=${offer.source} matters=${offer.matters} wa=${offer.winA ?: "-"} wb=${offer.winB ?: "-"} " +
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
                 val newChampion = if (r.challengerWon) challenger.readText() else oldChampion.readText()
                 prepareNext(newChampion, if (r.challengerWon) 0 else reign + 1) // Junie starts on the next pair while this fight plays
