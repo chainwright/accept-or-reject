@@ -45,7 +45,10 @@ function scout(champ) {
   const top = Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, c]) => `${a} ${Math.round(100 * c / n)}%`).join(', ');
   const src = fs.readFileSync(champ, 'utf8').split('\n');
   const [l] = Object.entries(lines).sort((a, b) => b[1] - a[1])[0] || [];
-  return `it chooses ${top} of the time; its busiest line is line ${l}: ${(src[l - 1] || '').trim().replace(/\s*\/\/.*$/, '')}.`;
+  // branch lines that never fired in these fights: dead code, so Junie does not waste its one change below them
+  const dead = src.map((x, i) => i + 1).filter(n => /\?\s*'\w+'\s*:/.test(src[n - 1]) && !lines[n]);
+  const deadNote = dead.length ? ` Lines ${dead.join(', ')} never fire (dead code, earlier lines catch every case first): a change placed there does nothing, put yours above them.` : '';
+  return `it chooses ${top} of the time; its busiest line is line ${l}: ${(src[l - 1] || '').trim().replace(/\s*\/\/.*$/, '')}.${deadNote}`;
 }
 
 function askJunie(champ, last, report) {

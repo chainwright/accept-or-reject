@@ -248,6 +248,17 @@ class Game(private val project: Project) : Disposable {
             ed.foldingModel.allFoldRegions.forEach { ed.foldingModel.removeFoldRegion(it) }
             ed.foldingModel.addFoldRegion(0, doc.getLineEndOffset(last), "// bot header")?.isExpanded = false
         }
+        fitFont(ed)
+    }
+
+    /** The champion's code grows by a line per title: shrink the font (22 → 13) until every visual row fits the editor. */
+    private fun fitFont(ed: Editor, size: Int = 22) {
+        ed.colorsScheme.editorFontSize = size
+        ApplicationManager.getApplication().invokeLater {
+            val rows = ed.offsetToVisualPosition(ed.document.textLength).line + 1
+            val room = ed.scrollingModel.visibleArea.height
+            if (room > 0 && rows * ed.lineHeight > room && size > 13) fitFont(ed, size - 1)
+        }
     }
 
     private fun writeChampion(text: String, then: () -> Unit = {}) = ApplicationManager.getApplication().invokeLater {
