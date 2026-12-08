@@ -1,0 +1,61 @@
+package live.automateai.aor
+
+import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.markup.GutterIconRenderer
+import com.intellij.openapi.editor.markup.HighlighterLayer
+import com.intellij.openapi.editor.markup.RangeHighlighter
+import com.intellij.openapi.editor.markup.TextAttributes
+import java.awt.Color
+import java.awt.Component
+import java.awt.Font
+import java.awt.Graphics
+import java.awt.Graphics2D
+import java.awt.RenderingHints
+import javax.swing.Icon
+
+/**
+ * Lights up, in a real IDE editor, the line of the bot that drove the current move, and keeps a ×N count per line
+ * in the gutter. Fed with "line:col" from the arena (the exact branch that was evaluated).
+ */
+class LineTrace(private val editor: Editor, private val color: Color) {
+    private val counts = HashMap<Int, Int>()
+    private val gutter = HashMap<Int, RangeHighlighter>()
+    private var band: RangeHighlighter? = null
+    private val bandAttrs = TextAttributes().apply { backgroundColor = Color(color.red, color.green, color.blue, 70) }
+
+    fun reset() {
+        band?.let { editor.markupModel.removeHighlighter(it) }; band = null
+        gutter.values.forEach { editor.markupModel.removeHighlighter(it) }; gutter.clear(); counts.clear()
+    }
+
+    /** [lineCol] is 1-based "line:col" from the arena, or null when the move came from an error. */
+    fun fired(lineCol: String?) {
+        val line = lineCol?.substringBefore(':')?.toIntOrNull()?.minus(1) ?: return
+        if (line !in 0 until editor.document.lineCount) return
+        band?.let { editor.markupModel.removeHighlighter(it) }
+        band = editor.markupModel.addLineHighlighter(line, HighlighterLayer.SELECTION + 1, bandAttrs)
+        val n = (counts[line] ?: 0) + 1
+        counts[line] = n
+        gutter.remove(line)?.let { editor.markupModel.removeHighlighter(it) }
+        gutter[line] = editor.markupModel.addLineHighlighter(line, HighlighterLayer.SELECTION + 2, null).apply {
+            gutterIconRenderer = CountIcon("×$n", color)
+        }
+    }
+
+    private class CountIcon(private val text: String, private val color: Color) : GutterIconRenderer(), Icon {
+        private val font = Font(Font.MONOSPACED, Font.BOLD, 12)
+        override fun getIcon(): Icon = this
+        override fun getTooltipText() = "fired $text"
+        override fun equals(other: Any?) = other is CountIcon && other.text == text
+        override fun hashCode() = text.hashCode()
+        override fun getIconWidth() = 34
+        override fun getIconHeight() = 14
+        override fun paintIcon(c: Component?, g0: Graphics, x: Int, y: Int) {
+            val g = g0.create() as Graphics2D
+            g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g.font = font; g.color = color
+            g.drawString(text, x, y + 12)
+            g.dispose()
+        }
+    }
+}

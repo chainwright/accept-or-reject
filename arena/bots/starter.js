@@ -1,6 +1,9 @@
-// Arena bot. Called every tick. me/enemy: {hp, x, y, near, cooldown}
-// Return one of: 'forward' | 'retreat' | 'attack' | 'dodge' | 'shield'
+// Arena bot. Called every tick, no memory between calls.
+// me / enemy: { hp, x, near, cooldown, dodgeCooldown, distance }
 function move(me, enemy) {
-  return 'forward';
+  return (
+    me.near ? 'attack' :
+    'forward'
+  );
 }
 module.exports = { move };

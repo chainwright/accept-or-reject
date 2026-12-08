@@ -14,7 +14,7 @@ const SEEDS = [11, 12, 13, 14, 15];
 const MATTERS = 0.4;
 const JUNIE_TIMEOUT_MS = 60000;
 
-const TASK = last => `Arena bot duel. Last fight: ${last} Create two files, bot_A.js and bot_B.js. Each is a copy of bot.js with exactly ONE line inside move() changed, offering two DIFFERENT tactics, and at least one must directly answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Also create why_A.txt and why_B.txt: one plain-English sentence each, at most 12 words, saying what the change makes the bot do, for a visitor who does not code (example: "Blocks when the enemy can strike, then hits back."). Do not modify bot.js. Do not run anything. Be fast.`;
+const TASK = last => `Arena bot duel. Last fight: ${last} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code>. Offer two DIFFERENT tactics; at least one must directly answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
 
 const winrate = (champ, f) => SEEDS.filter(seed => fight(champ, f, { seed }).winner === 'challenger').length / SEEDS.length;
 
@@ -24,10 +24,13 @@ function legal(f) {
   return !r.trace.some(t => t.ev.some(e => e.includes('err')));
 }
 
+// lines added vs removed as multisets, so inserting one branch counts as one change, not a shift of every line below it
 function changedLine(champ, f) {
   const a = fs.readFileSync(champ, 'utf8').split('\n'), b = fs.readFileSync(f, 'utf8').split('\n');
-  const diff = b.filter((l, i) => l !== a[i]);
-  return { count: diff.length + Math.abs(a.length - b.length), line: (diff[0] || '').trim() };
+  const pool = new Map(); a.forEach(l => pool.set(l, (pool.get(l) || 0) + 1));
+  const added = b.filter(l => { const n = pool.get(l) || 0; if (n) { pool.set(l, n - 1); return false; } return true; });
+  const removed = [...pool.values()].reduce((x, y) => x + y, 0);
+  return { count: Math.max(added.length, removed), line: (added[0] || '').trim() };
 }
 
 function askJunie(champ, last) {
@@ -35,7 +38,8 @@ function askJunie(champ, last) {
   fs.copyFileSync(champ, path.join(work, 'bot.js'));
   const t0 = Date.now();
   try {
-    execFileSync('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', '--task', TASK(last)],
+    const pick = [process.env.JUNIE_MODEL && `--model=${process.env.JUNIE_MODEL}`, process.env.JUNIE_EFFORT && `--effort=${process.env.JUNIE_EFFORT}`].filter(Boolean);
+    execFileSync('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', ...pick, '--task', TASK(last)],
       { cwd: work, stdio: 'ignore', timeout: JUNIE_TIMEOUT_MS });
   } catch { /* timeout or non-zero: judged by the files below */ }
   return { work, secs: (Date.now() - t0) / 1000 };
@@ -67,12 +71,12 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
       fs.copyFileSync(A, usable.A); fs.copyFileSync(B, usable.B);
     }
     if (c.ok) {
-      fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); copyWhy(work, out);
+      fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
       return write(out, { source: 'LIVE', secs: total, tries: k + 1, winrate: { A: c.wa, B: c.wb }, matters: true, lines: c.lines, attempts });
     }
   }
   if (usable) {
-    fs.renameSync(usable.A, path.join(out, 'A.js')); fs.renameSync(usable.B, path.join(out, 'B.js')); copyWhy(usable.work, out);
+    fs.renameSync(usable.A, path.join(out, 'A.js')); fs.renameSync(usable.B, path.join(out, 'B.js')); whyFromLines(usable.c.lines, out);
     return write(out, { source: 'LIVE', secs: total, tries, winrate: { A: usable.c.wa, B: usable.c.wb }, matters: false, lines: usable.c.lines, attempts });
   }
   // fallback: a cached pair whose changes still matter against this champion
@@ -92,6 +96,14 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
 }
 
 // plain-English line per change; cached pairs keep theirs next to the .js files
+function whyFromLines(lines, out) {
+  for (const k of ['A', 'B']) {
+    const l = (lines && lines[k]) || '';
+    const m = l.match(/\/\/\s*(.+)$/);
+    fs.writeFileSync(path.join(out, `why_${k}.txt`), m ? m[1].trim().slice(0, 90) : '');
+  }
+}
+
 function copyWhy(from, out, a = 'why_A.txt', b = 'why_B.txt') {
   for (const [src, dst] of [[a, 'why_A.txt'], [b, 'why_B.txt']]) {
     const f = path.join(from, src);

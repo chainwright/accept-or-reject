@@ -27,11 +27,12 @@ class ArenaPanel : JPanel() {
     fun setBanner(text: String) { banner = text; repaint() }
 
     /** Plays [fight] at [ticksPerSecond]; calls [onDone] on the UI thread when the last tick is shown. */
-    fun play(fight: FightResult, champ: String, chall: String, ticksPerSecond: Int = 10, onDone: () -> Unit) {
+    fun play(fight: FightResult, champ: String, chall: String, ticksPerSecond: Int = 10, onTick: (Tick) -> Unit = {}, onDone: () -> Unit) {
         timer?.stop()
         ticks = fight.ticks; i = 0; champLabel = champ; challLabel = chall; banner = ""
+        ticks.firstOrNull()?.let(onTick)
         timer = Timer(1000 / ticksPerSecond) {
-            if (i < ticks.size - 1) { i++; repaint() } else { timer?.stop(); onDone() }
+            if (i < ticks.size - 1) { i++; onTick(ticks[i]); repaint() } else { timer?.stop(); onDone() }
         }.also { it.start() }
         repaint()
     }

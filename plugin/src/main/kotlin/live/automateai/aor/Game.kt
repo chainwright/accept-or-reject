@@ -44,7 +44,7 @@ class Game(private val project: Project) : Disposable {
     private var round = history.takeIf { it.exists() }?.readLines()?.count { it.isNotBlank() } ?: 0
     private var reign = 0
     private var next: CompletableFuture<Offer?>? = null
-    private var lastFight = "No fight yet: the bot only walks forward."
+    private var lastFight = "No fight yet: the bot walks forward and attacks when near."
     private var fighting = false
     val listeners = mutableListOf<() -> Unit>()
 
@@ -54,6 +54,10 @@ class Game(private val project: Project) : Disposable {
     private val recent = JBLabel().apply { font = font.deriveFont(Font.PLAIN, 13f); foreground = JBColor.GRAY }
     val nextButton = JButton("Next visitor").apply { isEnabled = false; addActionListener { playRound() } }
     private var editor: Editor? = null
+    private var challEditor: Editor? = null
+    private var champTrace: LineTrace? = null
+    private var challTrace: LineTrace? = null
+    private val challTitle = JBLabel("  Challenger").apply { font = font.deriveFont(Font.BOLD, 18f) }
     val root = JPanel(BorderLayout())
 
     /** Called once on the UI thread when the game is first shown. */
@@ -68,7 +72,17 @@ class Game(private val project: Project) : Disposable {
         ed.colorsScheme.editorFontSize = 17
         editor = ed
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ed) }
-        val left = JPanel(BorderLayout()).apply { add(title, BorderLayout.NORTH); add(ed.component, BorderLayout.CENTER) }
+        // second real editor for the challenger's code, shown while it fights
+        val challDoc = EditorFactory.getInstance().createDocument("")
+        val ced = EditorFactory.getInstance().createEditor(challDoc, project, vf.fileType, true)
+        ced.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
+        challEditor = ced
+        Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ced) }
+        champTrace = LineTrace(ed, Color(0xF5C451))
+        challTrace = LineTrace(ced, Color(0xF07A4F))
+        val champPane = JPanel(BorderLayout()).apply { add(title, BorderLayout.NORTH); add(ed.component, BorderLayout.CENTER) }
+        val challPane = JPanel(BorderLayout()).apply { add(challTitle, BorderLayout.NORTH); add(ced.component, BorderLayout.CENTER) }
+        val left = JBSplitter(true, 0.5f).apply { firstComponent = champPane; secondComponent = challPane }
         val right = JPanel(BorderLayout()).apply {
             add(JPanel(BorderLayout()).apply { add(status, BorderLayout.CENTER); add(JPanel(BorderLayout()).apply { add(junieNote, BorderLayout.CENTER); add(nextButton, BorderLayout.EAST) }, BorderLayout.EAST) }, BorderLayout.NORTH)
             add(arena, BorderLayout.CENTER)
@@ -87,6 +101,7 @@ class Game(private val project: Project) : Disposable {
         }
         recent.text = if (lines.isEmpty()) " " else "  Last visitors: " + lines.joinToString("  ·  ")
         val ed = editor ?: return
+        champTrace?.reset()
         ed.markupModel.removeAllHighlighters()
         if (newLine != null && newLine < ed.document.lineCount) {
             ed.markupModel.addLineHighlighter(newLine, HighlighterLayer.SELECTION - 1,
@@ -140,7 +155,11 @@ class Game(private val project: Project) : Disposable {
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
                 val newChampion = if (r.challengerWon) challenger.readText() else oldChampion.readText()
                 prepareNext(newChampion) // Junie starts on the next pair while this fight plays
-                arena.play(r, "CHAMPION", "VISITOR $round (change $letter)") {
+                val chText = challenger.readText()
+                WriteCommandAction.runWriteCommandAction(project) { challEditor?.document?.setText(chText) }
+                challTitle.text = "  Visitor $round · change $letter · \"$why\""
+                champTrace?.reset(); challTrace?.reset()
+                arena.play(r, "CHAMPION", "VISITOR $round (change $letter)", onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
                     if (r.challengerWon) { writeChampion(newChampion); reign = 0 } else reign++
                     arena.setBanner(if (r.challengerWon) "NEW CHAMPION: visitor $round" else "TITLE DEFENDED")
@@ -167,8 +186,7 @@ class Game(private val project: Project) : Disposable {
     companion object {
         const val STARTER = "// Arena bot. Called every tick, no memory between calls.\n" +
             "// me / enemy: { hp, x, near, cooldown, dodgeCooldown, distance }\n" +
-            "// Return one of: 'forward' | 'retreat' | 'attack' | 'dodge' | 'shield'\n" +
-            "function move(me, enemy) {\n  return 'forward';\n}\nmodule.exports = { move };\n"
+            "function move(me, enemy) {\n  return (\n    me.near ? 'attack' :\n    'forward'\n  );\n}\nmodule.exports = { move };\n"
         private val games = HashMap<Project, Game>()
         fun of(project: Project) = games.getOrPut(project) { Game(project).also { Disposer.register(project, it) } }
     }
