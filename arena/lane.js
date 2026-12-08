@@ -14,7 +14,7 @@ const SEEDS = [11, 12, 13, 14, 15];
 const MATTERS = 0.4;
 const JUNIE_TIMEOUT_MS = 60000;
 
-const TASK = last => `Arena bot duel. Last fight: ${last} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code>. Offer two DIFFERENT tactics; at least one must directly answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
+const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting report on the champion: ${scout} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code>. Offer two DIFFERENT tactics that return DIFFERENT actions in their changed line (e.g. one shield, the other retreat); at least one must directly counter what the scouting report says the champion does most, and at least one must answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
 
 const winrate = (champ, f) => SEEDS.filter(seed => fight(champ, f, { seed }).winner === 'challenger').length / SEEDS.length;
 
@@ -33,6 +33,18 @@ function changedLine(champ, f) {
   return { count: Math.max(added.length, removed), line: (added[0] || '').trim() };
 }
 
+// How the champion actually behaves: fight it against itself and a plain attacker, count actions and the lines that fired.
+function scout(champ) {
+  const acts = {}, lines = {}; let n = 0;
+  for (const opp of [champ, path.join(__dirname, 'bots/starter.js')]) for (const seed of [21, 22]) {
+    for (const t of fight(champ, opp, { seed }).trace) { n++; acts[t.a.act] = (acts[t.a.act] || 0) + 1; if (t.a.line) { const l = t.a.line.split(':')[0]; lines[l] = (lines[l] || 0) + 1; } }
+  }
+  const top = Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, c]) => `${a} ${Math.round(100 * c / n)}%`).join(', ');
+  const src = fs.readFileSync(champ, 'utf8').split('\n');
+  const [l] = Object.entries(lines).sort((a, b) => b[1] - a[1])[0] || [];
+  return `it chooses ${top} of the time; its busiest line is line ${l}: ${(src[l - 1] || '').trim().replace(/\s*\/\/.*$/, '')}.`;
+}
+
 function askJunie(champ, last) {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-'));
   fs.copyFileSync(champ, path.join(work, 'bot.js'));
@@ -41,7 +53,7 @@ function askJunie(champ, last) {
     // default: the fastest model that kept the pair valid in the 07.12 bench (our build notes); 'default' = Junie's own choice
     const model = process.env.JUNIE_MODEL || 'gemini-3.8-flash', effort = process.env.JUNIE_EFFORT || 'low';
     const pick = model === 'default' ? [] : [`--model=${model}`, `--effort=${effort}`];
-    execFileSync('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', ...pick, '--task', TASK(last)],
+    execFileSync('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, scout(champ))],
       { cwd: work, stdio: 'ignore', timeout: JUNIE_TIMEOUT_MS });
   } catch { /* timeout or non-zero: judged by the files below */ }
   return { work, secs: (Date.now() - t0) / 1000 };
@@ -52,6 +64,8 @@ function check(champ, A, B) {
   const ca = changedLine(champ, A), cb = changedLine(champ, B);
   if (ca.count !== 1 || cb.count !== 1) return { ok: false, why: `changed lines ${ca.count}/${cb.count}` };
   if (ca.line === cb.line) return { ok: false, why: 'same change' };
+  const act = l => (l.match(/(['"])(forward|retreat|attack|dodge|shield)\1/) || [])[2];
+  if (act(ca.line) && act(ca.line) === act(cb.line)) return { ok: false, why: `same action (${act(ca.line)})`, lines: { A: ca.line, B: cb.line }, wa: 0, wb: 0 };
   if (!legal(A) || !legal(B)) return { ok: false, why: 'illegal variant' };
   const wa = winrate(champ, A), wb = winrate(champ, B);
   const matters = Math.abs(wa - wb) >= MATTERS;
@@ -114,7 +128,19 @@ function copyWhy(from, out, a = 'why_A.txt', b = 'why_B.txt') {
   }
 }
 
-function write(out, meta) { fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1)); return meta; }
+// Junie tends to put its stronger idea first, so the winner would almost always be A. Shuffle the sides.
+function shuffle(out, meta) {
+  if (Math.random() < 0.5 || !fs.existsSync(path.join(out, 'A.js'))) return meta;
+  const sw = (x, y) => { const t = path.join(out, '_swap'); fs.renameSync(path.join(out, x), t); fs.renameSync(path.join(out, y), path.join(out, x)); fs.renameSync(t, path.join(out, y)); };
+  sw('A.js', 'B.js');
+  if (fs.existsSync(path.join(out, 'why_A.txt')) && fs.existsSync(path.join(out, 'why_B.txt'))) sw('why_A.txt', 'why_B.txt');
+  if (meta.winrate) meta.winrate = { A: meta.winrate.B, B: meta.winrate.A };
+  if (meta.lines) meta.lines = { A: meta.lines.B, B: meta.lines.A };
+  meta.swapped = true;
+  return meta;
+}
+
+function write(out, meta) { meta = shuffle(out, meta); fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1)); return meta; }
 
 module.exports = { prepare, check };
 
