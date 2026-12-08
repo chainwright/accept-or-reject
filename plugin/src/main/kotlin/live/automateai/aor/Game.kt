@@ -64,7 +64,7 @@ class Game(private val project: Project) : Disposable {
         val doc = FileDocumentManager.getInstance().getDocument(vf)!!
         // the real IDE editor, read-only, so the champion's code looks exactly like code in the IDE
         val ed = EditorFactory.getInstance().createEditor(doc, project, vf, true)
-        ed.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0 }
+        ed.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
         ed.colorsScheme.editorFontSize = 17
         editor = ed
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ed) }
@@ -136,7 +136,7 @@ class Game(private val project: Project) : Disposable {
             ui {
                 if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
                 lastFight = Engine.describe(r)
-                history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=${dlg.timedOut} decide_ms=$decideMs source=${offer.source} " +
+                history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=${dlg.timedOut} decide_ms=$decideMs source=${offer.source} matters=${offer.matters} " +
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
                 val newChampion = if (r.challengerWon) challenger.readText() else oldChampion.readText()
                 prepareNext(newChampion) // Junie starts on the next pair while this fight plays
