@@ -193,7 +193,7 @@ class Game(private val project: Project) : Disposable {
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
-        idle.stop(); arena.stopAttract()
+        idle.stop(); arena.stopAttract(); arena.qr = null
         showHunks(offer)
         val sub = when (offer.source) {
             "LIVE" -> "NO CODING · Junie just wrote two changes to $champName's code · yours fights for 20 s"
@@ -328,6 +328,7 @@ class Game(private val project: Project) : Disposable {
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "nobody landed a blow in 5 s · $champName keeps the title · who beats $champName?", Booth.MUTED)
                     else arena.setBanner("$champName DEFENDS ×$reign", "the champion holds · next visitor: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
+                    arena.qrCaption = "SCAN: YOUR BOT"; arena.qr = Qr.of(Qr.botText(round, letter, why, chText))
                     if (!r.challengerWon) javax.swing.Timer(2500) { if (!fighting) headerBetweenFights() }.apply { isRepeats = false; start() }
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)

@@ -145,6 +145,11 @@ class ArenaPanel : JPanel() {
         champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline; repaint()
     }
 
+    /** QR of the visitor's bot, drawn on the result screen (fan loop: take your bot home). Null hides it. */
+    var qr: java.awt.image.BufferedImage? = null
+        set(v) { field = v; repaint() }
+    var qrCaption = ""
+
     fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "") {
         banner = text; sub = subline; bannerColor = color; bannerLine = line; bannerAge = 0; repaint()
     }
@@ -285,6 +290,15 @@ class ArenaPanel : JPanel() {
                 g.color = Booth.TEXT; center(bannerLine, ly)
             }
             g.composite = AlphaComposite.SrcOver
+            qr?.let { img ->   // bottom-right of the arena island, white quiet zone, caption above
+                val q = (ah - px(64)).coerceAtLeast(px(120))   // as big as the island allows: a phone has to read it from a step away
+                val qx = ax + aw - q - px(24); val qy = ay + ah - q - px(20)
+                g.color = Color.WHITE; g.fillRoundRect(qx - px(8), qy - px(8), q + px(16), q + px(16), px(10), px(10))
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR)
+                g.drawImage(img, qx, qy, q, q, null)
+                g.font = Booth.mono(Font.BOLD, px(22).toFloat()); g.color = Booth.TEXT
+                g.drawString(qrCaption, qx + q / 2 - g.fontMetrics.stringWidth(qrCaption) / 2, qy - px(16))
+            }
             drawFlash(g, ax, ay, aw, ah)
             g.dispose(); return
         }

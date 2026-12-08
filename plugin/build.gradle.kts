@@ -8,6 +8,7 @@ plugins {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    implementation("com.google.zxing:core:3.5.3")   // QR of the visitor's bot on the result screen (offline, no hosting); pinned
 
     // IntelliJ Platform Gradle Plugin Dependencies Extension - read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-dependencies-extension.html
     intellijPlatform {

@@ -1,0 +1,26 @@
+package live.automateai.aor
+
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import java.awt.image.BufferedImage
+
+/** The visitor takes their bot home: its code (comments dropped) as a QR, offline, no hosting. Phones show it as text to copy. */
+object Qr {
+    fun botText(visitor: Int, letter: String, why: String, code: String): String {
+        // as short as it stays readable: no comments, no indentation, no spaces around operators (08.12: 633 chars did not decode at 1280 px)
+        val ops = Regex("""\s*(&&|\|\||[<>]=?|[?:=,(){}+\-*/])\s*""")
+        val body = code.lines().map { it.substringBefore("//").trim() }.filter { it.isNotEmpty() }
+            .joinToString("\n") { l -> l.replace(Regex("'[^']*'|[^']+")) { m -> if (m.value.startsWith("'")) m.value else m.value.replace(ops, "$1") } }
+        return "Accept or Reject #$visitor$letter: $why\n$body"
+    }
+
+    fun of(text: String): BufferedImage? = runCatching {
+        val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0,
+            mapOf(EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.MARGIN to 0, EncodeHintType.CHARACTER_SET to "UTF-8"))
+        BufferedImage(m.width, m.height, BufferedImage.TYPE_INT_RGB).apply {
+            for (x in 0 until m.width) for (y in 0 until m.height) setRGB(x, y, if (m[x, y]) 0x000000 else 0xFFFFFF)
+        }
+    }.getOrNull()
+}
