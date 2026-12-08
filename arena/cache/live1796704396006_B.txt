@@ -1,1 +1,0 @@
-Back away when low on health to avoid getting knocked out.

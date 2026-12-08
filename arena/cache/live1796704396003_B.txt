@@ -1,1 +1,0 @@
-Block attacks while waiting for the next strike.

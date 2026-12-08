@@ -60,7 +60,9 @@ class Game(private val project: Project) : Disposable {
     private val liveChip = JBLabel(" LIVE ").apply { isOpaque = true; background = Booth.LIVE; foreground = Booth.STAGE; font = Booth.mono(Font.BOLD, 20f) }
     val nextButton = JButton("Next visitor").apply { isEnabled = false; addActionListener { playRound() } }
     private var editor: Editor? = null
-    private var challEditor: Editor? = null
+    private var challEditor: Editor? = null          // in-memory: Junie's two hunks during the choice
+    private var visitorEditor: Editor? = null        // a real file editor on visitors/visitor-N.js during the fight
+    private val challHost = JPanel(BorderLayout())
     private var champTrace: LineTrace? = null
     private var challTrace: LineTrace? = null
     private val challTitle = JBLabel("  CHALLENGER").apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.CORAL }
@@ -73,6 +75,7 @@ class Game(private val project: Project) : Disposable {
         val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(champion)!!
         val doc = FileDocumentManager.getInstance().getDocument(vf)!!
         // the real IDE editor, read-only, so the champion's code looks exactly like code in the IDE
+        quiet(vf)
         val ed = EditorFactory.getInstance().createEditor(doc, project, vf, true)
         ed.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
         Booth.readableComments(ed); ed.colorsScheme.editorFontSize = 22
@@ -85,7 +88,8 @@ class Game(private val project: Project) : Disposable {
         Booth.readableComments(ced); ced.colorsScheme.editorFontSize = 22
         challEditor = ced
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ced) }
-        foldHeader(ed)
+        Disposer.register(this) { visitorEditor?.let { EditorFactory.getInstance().releaseEditor(it) } }
+        foldHeader(ed, comments = true)
         champTrace = LineTrace(ed, Booth.GOLD)
         challTrace = LineTrace(ced, Booth.CORAL)
         // layout (the art direction notes): fight band on top, the two real editors under it, a ticker at the bottom
@@ -93,7 +97,7 @@ class Game(private val project: Project) : Disposable {
             background = Booth.ISLAND; border = javax.swing.BorderFactory.createMatteBorder(8, 8, 8, 8, Booth.STAGE)
             add(head.apply { border = javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12) }, BorderLayout.NORTH); add(comp, BorderLayout.CENTER)
         }
-        val editors = JBSplitter(false, 0.5f).apply { firstComponent = pane(title, ed.component).also { champPane = it }; secondComponent = pane(challTitle, ced.component) }
+        val editors = JBSplitter(false, 0.5f).apply { firstComponent = pane(title, ed.component).also { champPane = it }; secondComponent = pane(challTitle, challHost.apply { isOpaque = false; add(ced.component, BorderLayout.CENTER) }) }
         val ticker = JPanel(BorderLayout(16, 0)).apply {
             background = Color(0xFFD23D); border = javax.swing.BorderFactory.createEmptyBorder(10, 24, 10, 24)
             add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 12, 0)).apply { isOpaque = false; add(liveChip); add(junieNote.apply { foreground = Booth.STAGE; font = Booth.mono(Font.BOLD, 20f) }) }, BorderLayout.WEST)
@@ -205,6 +209,7 @@ class Game(private val project: Project) : Disposable {
         for ((ch, k) in both) if (ch != null && ch.replaces == null && ch.at >= base.size) rows += ch.line to k
         hunkRows = rows.map { it.second }
         champPane?.isVisible = false
+        host(ced)
         challTitle.text = "  bot.js · $champName's code with ${if (offer.source == "AUTO") "the arena's" else "Junie's"} two changes · press A or B"
         challTitle.foreground = Booth.TEXT
         WriteCommandAction.runWriteCommandAction(project) { ced.document.setText(rows.joinToString("\n") { it.first }) }
@@ -235,6 +240,34 @@ class Game(private val project: Project) : Disposable {
 
     private fun markPicked(k: Int) = paintHunks(k)
 
+    /** Syntax colours yes, inspections no: a squiggle under "cooldown" reads as an error on a booth screen. */
+    private fun quiet(vf: com.intellij.openapi.vfs.VirtualFile) {
+        com.intellij.psi.PsiManager.getInstance(project).findFile(vf)?.let {
+            com.intellij.codeInsight.daemon.impl.analysis.HighlightLevelUtil.forceRootHighlighting(it, com.intellij.codeInsight.daemon.impl.analysis.FileHighlightingSetting.SKIP_INSPECTION)
+        }
+    }
+
+    private fun host(ed: Editor) {
+        challHost.removeAll(); challHost.add(ed.component, BorderLayout.CENTER); challHost.revalidate(); challHost.repaint()
+    }
+
+    /** The visitor's bot becomes a real file in the project (visitors/visitor-N.js), shown in a real IDE editor (review r2 #4). */
+    private fun openVisitor(n: Int, text: String): Editor? {
+        val f = File(dir, "visitors/visitor-$n.js").apply { parentFile.mkdirs(); writeText(text) }
+        val vf = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(f) ?: return null
+        val doc = FileDocumentManager.getInstance().getDocument(vf) ?: return null
+        visitorEditor?.let { EditorFactory.getInstance().releaseEditor(it) }
+        quiet(vf)
+        val ed = EditorFactory.getInstance().createEditor(doc, project, vf, true)
+        ed.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
+        Booth.readableComments(ed); ed.colorsScheme.editorFontSize = 22
+        visitorEditor = ed
+        host(ed)
+        foldHeader(ed, comments = true)
+        challTrace = LineTrace(ed, Booth.CORAL)
+        return ed
+    }
+
     private fun fight(offer: Offer, choice: Int, timedOut: Boolean, decideMs: Long) {
         champPane?.isVisible = true
         challTitle.foreground = Booth.CORAL
@@ -257,10 +290,8 @@ class Game(private val project: Project) : Disposable {
                 val newChampion = if (r.challengerWon) challenger.readText() else oldChampion.readText()
                 prepareNext(newChampion, if (r.challengerWon) 0 else reign + 1) // Junie starts on the next pair while this fight plays
                 val chText = challenger.readText()
-                WriteCommandAction.runWriteCommandAction(project) { challEditor?.document?.setText(chText) }
-                challEditor?.let { foldHeader(it) }
-                challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
-                challEditor?.markupModel?.removeAllHighlighters()   // the choice's hunk bands and strike-throughs must not survive into the fight
+                openVisitor(round, chText)
+                challTitle.text = "CHALLENGER · visitors/visitor-$round.js · change $letter · ${offer.source}"
                 champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
                 arena.play(r, champName, if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP", "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
@@ -315,7 +346,7 @@ class Game(private val project: Project) : Disposable {
     }
 
     /** Collapses the leading comment block into one "// …" line so the visitor sees the branches. */
-    private fun foldHeader(ed: Editor, font: Int = 22) {
+    private fun foldHeader(ed: Editor, font: Int = 22, comments: Boolean = false) {
         val doc = ed.document
         var last = -1
         for (l in 0 until doc.lineCount) {
@@ -326,17 +357,25 @@ class Game(private val project: Project) : Disposable {
         ed.foldingModel.runBatchFoldingOperation {
             ed.foldingModel.allFoldRegions.forEach { ed.foldingModel.removeFoldRegion(it) }
             ed.foldingModel.addFoldRegion(0, doc.getLineEndOffset(last), "// bot header")?.isExpanded = false
+            // in the fight the sentence is already in the arena header: fold every trailing comment to //… so no line wraps (AD_R2 §2)
+            if (comments) for (l in last + 1 until doc.lineCount) {
+                val start = doc.getLineStartOffset(l); val text = doc.getText(com.intellij.openapi.util.TextRange(start, doc.getLineEndOffset(l)))
+                val at = text.indexOf("//"); if (at > 0) ed.foldingModel.addFoldRegion(start + at, doc.getLineEndOffset(l), "//…")?.isExpanded = false
+            }
         }
         fitFont(ed, font)
     }
 
     /** The champion's code grows by a line per title: shrink the font (22 → 13) until every visual row fits the editor. */
-    private fun fitFont(ed: Editor, size: Int = 22) {
+    private fun fitFont(ed: Editor, size: Int = 22, waits: Int = 0) {
         ed.colorsScheme.editorFontSize = size
         ApplicationManager.getApplication().invokeLater {
+            if (ed.isDisposed) return@invokeLater
             val rows = ed.offsetToVisualPosition(ed.document.textLength).line + 1
             val room = ed.scrollingModel.visibleArea.height
-            if (room > 0 && rows * ed.lineHeight > room && size > 13) fitFont(ed, size - 1)
+            // a freshly created editor has no size yet: wait for layout (up to ~2 s) instead of giving up
+            if (room <= 0) { if (waits < 20) javax.swing.Timer(100) { fitFont(ed, size, waits + 1) }.apply { isRepeats = false; start() }; return@invokeLater }
+            if (rows * ed.lineHeight > room && size > 13) fitFont(ed, size - 1)
         }
     }
 
@@ -347,7 +386,7 @@ class Game(private val project: Project) : Disposable {
             doc.setText(text)
             FileDocumentManager.getInstance().saveDocument(doc)
         })
-        editor?.let { foldHeader(it) }
+        editor?.let { foldHeader(it, comments = true) }
         then()
     }
 

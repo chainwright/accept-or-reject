@@ -1,0 +1,1 @@
+Raise shield while the enemy recovers from dodging.

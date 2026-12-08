@@ -228,7 +228,11 @@ class ArenaPanel : JPanel() {
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.CORAL
         g.drawString(challLabel, width - pad - g.fontMetrics.stringWidth(challLabel), px(64))
         g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
-        g.drawString(challSub, width - pad - g.fontMetrics.stringWidth(challSub), px(96))
+        val maxW = width / 2 - px(140) - pad                                   // never run under the timer box
+        // cut the sentence itself, then add the ellipsis (07.12: cutting the already-ellipsised string looped forever and froze the IDE)
+        var body = challSub.trim('"'); var q = challSub
+        while (body.length > 4 && g.fontMetrics.stringWidth(q) > maxW) { body = body.dropLast(1).trimEnd(' ', '.', ','); q = "\"$body…\"" }
+        g.drawString(q, width - pad - g.fontMetrics.stringWidth(q), px(96))
         val late = t != null && i >= 150 && banner.isEmpty() && attractText == null
         val pulse = if (late) 1.0 + 0.06 * Math.sin(frame / 3.0) else 1.0
         val boxW = px(200); val boxX = width / 2 - boxW / 2

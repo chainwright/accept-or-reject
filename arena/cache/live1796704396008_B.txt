@@ -1,1 +1,0 @@
-Back away when health is lower than the enemy.

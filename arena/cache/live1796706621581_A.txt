@@ -1,1 +1,0 @@
-Attack close enemy while their weapon is recovering.

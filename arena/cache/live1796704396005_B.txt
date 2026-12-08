@@ -1,1 +1,0 @@
-Back away when health falls below seventy to recover safely.
