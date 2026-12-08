@@ -41,7 +41,7 @@ object Engine {
     /** Asks Junie (through lane.js) for the next pair against [champion]. Blocks for ~20 s; call it in the background. */
     fun preparePair(home: File, champion: File, lastFight: String, out: File, defenses: Int = 0): Offer? {
         out.mkdirs()
-        run(home, 180, "lane.js", "prepare", champion.absolutePath, lastFight, out.absolutePath, "--tries", "2", "--tired", defenses.toString())
+        run(home, 180, "lane.js", "prepare", champion.absolutePath, lastFight, out.absolutePath, "--tries", "1", "--tired", defenses.toString())
         val meta = File(out, "pair.json").takeIf { it.exists() }?.readText() ?: return null
         val source = Regex("\"source\":\\s*\"(\\w+)\"").find(meta)?.groupValues?.get(1) ?: "NONE"
         if (source == "NONE") return null

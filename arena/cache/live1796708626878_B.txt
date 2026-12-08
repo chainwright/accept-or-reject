@@ -1,0 +1,1 @@
+Raise shield when enemy is ready to dodge and counter.
