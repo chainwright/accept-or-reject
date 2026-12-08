@@ -140,6 +140,11 @@ class ArenaPanel : JPanel() {
     }
     fun stopAttract() { attract?.stop(); attract = null; attractText = null }
 
+    /** The header between fights (fan loop, review r2): the current champion by name, and who is next. */
+    fun setHeader(champ: String, champSubline: String, chall: String, challSubline: String) {
+        champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline; repaint()
+    }
+
     fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "") {
         banner = text; sub = subline; bannerColor = color; bannerLine = line; bannerAge = 0; repaint()
     }

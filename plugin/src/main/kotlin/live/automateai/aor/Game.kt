@@ -50,7 +50,14 @@ class Game(private val project: Project) : Disposable {
     private var lastResult: FightResult? = null
     private val nameFile = File(work, "champion_name")
     private var champName = nameFile.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null } ?: "CHAMPION"
-    private val idle = javax.swing.Timer(30_000) { if (!fighting) arena.startAttract(lastResult, "YOUR TURN", "NO CODING · PRESS A OR B · BEAT THE CHAMPION") }.apply { isRepeats = false }
+    private val idle = javax.swing.Timer(30_000) { if (!fighting) arena.startAttract(lastResult, beatLine(), "NO CODING · PRESS A OR B · $champName: ${reignLine().lowercase()}") }.apply { isRepeats = false }
+    /** Fan loop (review r2): the ready screen names the champion to beat; a fresh title is "BEAT KAI", not "YOUR TURN". */
+    private fun beatLine() = if (champName == "CHAMPION") "BEAT THE CHAMPION" else "BEAT $champName"
+    private fun reignLine() = if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
+    /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
+    private var resultUntil = 0L
+    val readyForNext get() = nextButton.isEnabled && System.currentTimeMillis() >= resultUntil
+    private fun headerBetweenFights() = arena.setHeader(champName, reignLine(), "NEXT: YOU", "\"Press A or B. Beat $champName.\"")
     val listeners = mutableListOf<() -> Unit>()
 
     val arena = ArenaPanel()
@@ -88,6 +95,8 @@ class Game(private val project: Project) : Disposable {
         ced.settings.apply { isLineNumbersShown = true; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = true }
         Booth.readableComments(ced); ced.colorsScheme.editorFontSize = 22
         challEditor = ced
+        // ready screen: the challenger side is never an empty editor (review r2: "empty challenger editor on ready screen")
+        WriteCommandAction.runWriteCommandAction(project) { challDoc.setText("// your bot goes here\n// Junie writes two changes to the champion's code.\n// Press A or B: the one you pick fights for 20 s.\n") }
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ced) }
         Disposer.register(this) { visitorEditor?.let { EditorFactory.getInstance().releaseEditor(it) } }
         foldHeader(ed, comments = true)
@@ -158,7 +167,7 @@ class Game(private val project: Project) : Disposable {
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
                        junieNote.text = "Next pair ready · ${"%.0f".format(offer.secs)} s"
-                       if (arena.bannerText == "GET READY") arena.setBanner("YOUR TURN", "NO CODING · PRESS A OR B · BEAT THE CHAMPION"); if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                       if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), "NO CODING · PRESS A OR B · Junie writes two changes · you pick one"); headerBetweenFights() }; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -180,7 +189,7 @@ class Game(private val project: Project) : Disposable {
     /** The 10-s choice, in the main layout (review r2 §10): the arena band shows the stake and the two sentences,
      *  the code below is the champion's bot.js with Junie's two changes as inline hunks A and B. */
     fun playRound() {
-        if (choosing != null) return
+        if (choosing != null || System.currentTimeMillis() < resultUntil) return
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
@@ -316,8 +325,10 @@ class Game(private val project: Project) : Disposable {
                     if (r.challengerWon) reign = 0 else reign++
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
                     if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round · \"$why\" · challenge their bot", Booth.CORAL, winLine)
-                    else if (r.reason == "standoff") arena.setBanner("STANDOFF", "nobody landed a blow in 5 s · the title stays · YOUR TURN", Booth.MUTED)
-                    else arena.setBanner("DEFENDED ×$reign", "the champion holds · YOUR TURN · PRESS A OR B", Booth.GOLD)
+                    else if (r.reason == "standoff") arena.setBanner("STANDOFF", "nobody landed a blow in 5 s · $champName keeps the title · who beats $champName?", Booth.MUTED)
+                    else arena.setBanner("$champName DEFENDS ×$reign", "the champion holds · next visitor: press A or B", Booth.GOLD)
+                    resultUntil = System.currentTimeMillis() + 6000
+                    if (!r.challengerWon) javax.swing.Timer(2500) { if (!fighting) headerBetweenFights() }.apply { isRepeats = false; start() }
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)
                     if (r.challengerWon) writeChampion(newChampion) { showChampion(changed); crown(round, why, changed) } else showChampion(null)
@@ -345,6 +356,8 @@ class Game(private val project: Project) : Disposable {
             ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, NameTag("← $champName · $stamp"))
         }
         showChampion(line)
+        headerBetweenFights()
+        resultUntil = maxOf(resultUntil, System.currentTimeMillis() + 3000)   // the name lands on the big screen before the next round can start
         crowning = false
         if (next?.isDone == true && next?.getNow(null) != null) nextButton.isEnabled = true
     }

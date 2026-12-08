@@ -102,7 +102,7 @@ class DevAutoplay : ProjectActivity {
             var played = 0; var step = 0
             fun shot(tag: String) = shots?.let { d -> SwingUtilities.invokeAndWait { snap(File(d, "%02d_%s.png".format(step++, tag))) } }
             while (played < rounds) {
-                while (!game.nextButton.isEnabled) Thread.sleep(500)
+                while (!game.readyForNext) Thread.sleep(500)
                 shot("ready")
                 val pick = if (Math.random() < 0.5) "Accept A" else "Accept B"
                 Thread {
