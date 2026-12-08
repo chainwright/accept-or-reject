@@ -23,7 +23,19 @@ class LineTrace(private val editor: Editor, private val color: Color) {
     private var band: RangeHighlighter? = null
     private val bandAttrs = TextAttributes().apply { backgroundColor = Color(color.red, color.green, color.blue, 70) }
 
+    // branches start dim and light up the first time they fire; the ones still dim at the end never fired (dead code, in plain sight)
+    private val dim = HashMap<Int, RangeHighlighter>()
+    private val dimAttrs = TextAttributes().apply { foregroundColor = Color(0x5A5F6B) }
+
+    fun arm() {
+        dim.values.forEach { editor.markupModel.removeHighlighter(it) }; dim.clear()
+        editor.document.text.lines().forEachIndexed { i, l ->
+            if (Regex("\\?\\s*'\\w+'\\s*:").containsMatchIn(l)) dim[i] = editor.markupModel.addLineHighlighter(i, HighlighterLayer.SELECTION + 3, dimAttrs)
+        }
+    }
+
     fun reset() {
+        dim.values.forEach { editor.markupModel.removeHighlighter(it) }; dim.clear()
         band?.let { editor.markupModel.removeHighlighter(it) }; band = null
         gutter.values.forEach { editor.markupModel.removeHighlighter(it) }; gutter.clear(); counts.clear()
     }
@@ -32,6 +44,7 @@ class LineTrace(private val editor: Editor, private val color: Color) {
     fun fired(lineCol: String?) {
         val line = lineCol?.substringBefore(':')?.toIntOrNull()?.minus(1) ?: return
         if (line !in 0 until editor.document.lineCount) return
+        dim.remove(line)?.let { editor.markupModel.removeHighlighter(it) }
         band?.let { editor.markupModel.removeHighlighter(it) }
         band = editor.markupModel.addLineHighlighter(line, HighlighterLayer.SELECTION + 1, bandAttrs)
         val n = (counts[line] ?: 0) + 1

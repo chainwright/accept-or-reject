@@ -182,7 +182,7 @@ class Game(private val project: Project) : Disposable {
                 WriteCommandAction.runWriteCommandAction(project) { challEditor?.document?.setText(chText) }
                 challEditor?.let { foldHeader(it) }
                 challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
-                champTrace?.reset(); challTrace?.reset()
+                champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
                 arena.play(r, champName, if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP", "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
