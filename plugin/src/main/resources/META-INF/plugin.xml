@@ -14,4 +14,9 @@
         <toolWindow id="Accept or Reject" anchor="bottom" factoryClass="live.automateai.aor.GameToolWindowFactory"/>
         <postStartupActivity implementation="live.automateai.aor.DevAutoplay"/>
     </extensions>
+    <actions>
+        <action id="AcceptOrReject.Kiosk" class="live.automateai.aor.KioskAction" text="Accept or Reject: Booth Mode">
+            <add-to-group group-id="ToolsMenu" anchor="first"/>
+        </action>
+    </actions>
 </idea-plugin>

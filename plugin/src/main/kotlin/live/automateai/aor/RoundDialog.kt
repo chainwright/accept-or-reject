@@ -19,11 +19,12 @@ import javax.swing.Timer
  *  If time runs out, one is picked at random and the dialog says so. */
 class RoundDialog(
     private val project: Project,
+    parent: java.awt.Component,
     private val offer: Offer,
     private val lineA: String,
     private val lineB: String,
     private val seconds: Int = 10,
-) : DialogWrapper(project, false) {
+) : DialogWrapper(parent, false) {
     var choice = 0; private set
     var timedOut = false; private set
     private val countdown = JBLabel()

@@ -22,7 +22,8 @@ class DevAutoplay : ProjectActivity {
         val rounds = System.getProperty("aor.autoplay")?.toIntOrNull() ?: return
         val shots = System.getProperty("aor.shots")?.let { File(it).apply { mkdirs() } }
         ApplicationManager.getApplication().invokeLater {
-            ToolWindowManager.getInstance(project).getToolWindow("Accept or Reject")?.show()
+            if (System.getProperty("aor.kiosk") == "true") Kiosk.open(project)
+            else ToolWindowManager.getInstance(project).getToolWindow("Accept or Reject")?.show()
         }
         Thread {
             val game = waitForGame(project)
