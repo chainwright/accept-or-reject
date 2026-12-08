@@ -119,12 +119,19 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
 module.exports = { fight, ACTIONS, TICKS, DEFAULT_RULES };
 
 if (require.main === module) {
-  const [champ, chall] = process.argv.slice(2).filter(a => !a.startsWith('--'));
+  const args = process.argv.slice(2);
+  const [champ, chall] = args.filter((a, i) => !a.startsWith('--') && !(args[i - 1] || '').startsWith('--seed'));
+  const seedAt = args.indexOf('--seed');
+  const rules = seedAt >= 0 ? { seed: +args[seedAt + 1] } : {};
   const t0 = Date.now();
-  const r = fight(champ, chall);
+  const r = fight(champ, chall, rules);
   r.ms = Date.now() - t0;
-  if (process.argv.includes('--json')) { console.log(JSON.stringify(r)); }
-  else {
+  if (args.includes('--json')) { console.log(JSON.stringify(r)); }
+  else if (args.includes('--lines')) {
+    // plain format for the plugin: header, then one line per tick
+    console.log(`RESULT ${r.winner} ${r.reason} ${r.hp.champion} ${r.hp.challenger} ${r.ticks}`);
+    for (const t of r.trace) console.log(`T ${t.a.x.toFixed(2)} ${t.a.hp} ${t.a.act} ${t.b.x.toFixed(2)} ${t.b.hp} ${t.b.act} ${t.ev.join(',').replace(/\s+/g, '_') || '-'}`);
+  } else {
     const errs = r.trace.flatMap(x => x.ev.filter(e => e.includes('err'))).length;
     console.log(`${r.winner} by ${r.reason} after ${r.ticks} ticks; hp champ ${r.hp.champion} / chall ${r.hp.challenger}; errors ${errs}; ${r.ms} ms`);
   }

@@ -1,0 +1,61 @@
+package live.automateai.aor
+
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/** One tick of a fight as the arena reports it. Champion is "a", challenger is "b". */
+data class Tick(val ax: Double, val ahp: Int, val aact: String, val bx: Double, val bhp: Int, val bact: String, val events: List<String>)
+
+data class FightResult(val winner: String, val reason: String, val champHp: Int, val challHp: Int, val ticks: List<Tick>) {
+    val challengerWon get() = winner == "challenger"
+}
+
+data class Offer(val a: File, val b: File, val source: String, val secs: Double, val winA: Double?, val winB: Double?)
+
+/** Thin bridge to the Node side (arena/arena.js and arena/lane.js). Everything heavy runs off the UI thread. */
+object Engine {
+    /** Folder that holds arena.js and lane.js. Set with -Daor.home, otherwise <project>/arena. */
+    fun home(projectDir: File): File = System.getProperty("aor.home")?.let(::File) ?: File(projectDir, "arena")
+
+    private fun node(): String = System.getProperty("aor.node")
+        ?: listOf("/usr/local/bin/node", "/opt/homebrew/bin/node", "/usr/bin/node").firstOrNull { File(it).canExecute() } ?: "node"
+
+    private fun run(dir: File, timeoutSec: Long, vararg args: String): List<String> {
+        val p = ProcessBuilder(listOf(node()) + args).directory(dir).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readLines()
+        if (!p.waitFor(timeoutSec, TimeUnit.SECONDS)) { p.destroyForcibly(); error("timed out: ${args.firstOrNull()}") }
+        return out
+    }
+
+    fun fight(home: File, champion: File, challenger: File, seed: Int): FightResult {
+        val lines = run(home, 30, "arena.js", champion.absolutePath, challenger.absolutePath, "--seed", seed.toString(), "--lines")
+        val head = lines.first { it.startsWith("RESULT ") }.split(" ")
+        val ticks = lines.filter { it.startsWith("T ") }.map {
+            val f = it.split(" ")
+            Tick(f[1].toDouble(), f[2].toInt(), f[3], f[4].toDouble(), f[5].toInt(), f[6], if (f[7] == "-") emptyList() else f[7].split(","))
+        }
+        return FightResult(head[1], head[2], head[3].toInt(), head[4].toInt(), ticks)
+    }
+
+    /** Asks Junie (through lane.js) for the next pair against [champion]. Blocks for ~20 s; call it in the background. */
+    fun preparePair(home: File, champion: File, lastFight: String, out: File): Offer? {
+        out.mkdirs()
+        run(home, 180, "lane.js", "prepare", champion.absolutePath, lastFight, out.absolutePath, "--tries", "2")
+        val meta = File(out, "pair.json").takeIf { it.exists() }?.readText() ?: return null
+        val source = Regex("\"source\":\\s*\"(\\w+)\"").find(meta)?.groupValues?.get(1) ?: "NONE"
+        if (source == "NONE") return null
+        val secs = Regex("\"secs\":\\s*([\\d.]+)").find(meta)?.groupValues?.get(1)?.toDouble() ?: 0.0
+        val wa = Regex("\"A\":\\s*([\\d.]+)").find(meta)?.groupValues?.get(1)?.toDouble()
+        val wb = Regex("\"B\":\\s*([\\d.]+)").find(meta)?.groupValues?.get(1)?.toDouble()
+        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb)
+    }
+
+    /** The one line that differs between the champion and a variant, for the scoreboard. */
+    fun changedLine(champion: File, variant: File): String {
+        val a = champion.readLines(); val b = variant.readLines()
+        return b.filterIndexed { i, l -> l != a.getOrNull(i) }.firstOrNull()?.trim() ?: "(no change)"
+    }
+
+    fun describe(r: FightResult): String =
+        "${if (r.challengerWon) "the challenger" else "the champion"} won by ${r.reason} at tick ${r.ticks.size}; champion hp ${r.champHp}, challenger hp ${r.challHp}."
+}

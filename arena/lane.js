@@ -56,15 +56,24 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
   fs.mkdirSync(out, { recursive: true });
   const attempts = [];
   let total = 0;
+  let usable = null; // a clean pair whose choice did not change the result: better than a pair from another champion
   for (let k = 0; k < tries; k++) {
     const { work, secs } = askJunie(champ, last); total += secs;
     const A = path.join(work, 'bot_A.js'), B = path.join(work, 'bot_B.js');
     const c = check(champ, A, B);
     attempts.push({ secs, ...c });
+    if (!c.ok && c.lines && !usable) {
+      usable = { A: path.join(out, '_A.js'), B: path.join(out, '_B.js'), c };
+      fs.copyFileSync(A, usable.A); fs.copyFileSync(B, usable.B);
+    }
     if (c.ok) {
       fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js'));
       return write(out, { source: 'LIVE', secs: total, tries: k + 1, winrate: { A: c.wa, B: c.wb }, matters: true, lines: c.lines, attempts });
     }
+  }
+  if (usable) {
+    fs.renameSync(usable.A, path.join(out, 'A.js')); fs.renameSync(usable.B, path.join(out, 'B.js'));
+    return write(out, { source: 'LIVE', secs: total, tries, winrate: { A: usable.c.wa, B: usable.c.wb }, matters: false, lines: usable.c.lines, attempts });
   }
   // fallback: a cached pair whose changes still matter against this champion
   const cached = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(f => f.endsWith('_A.js')) : [];

@@ -1,0 +1,32 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.intellij.platform")
+    id("org.jetbrains.changelog")
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+
+    // IntelliJ Platform Gradle Plugin Dependencies Extension - read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-dependencies-extension.html
+    intellijPlatform {
+        intellijIdea("2026.2.5")
+        testFramework(TestFrameworkType.Platform)
+    }
+}
+
+// Spike 3 (07.12): headless check of the Accept path — open a project, auto-open the round, Robot-click a button.
+tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
+    jvmArgumentProviders += CommandLineArgumentProvider {
+        listOfNotNull(
+            "-Djb.privacy.policy.text=<!--999.999-->", "-Djb.consents.confirmation.enabled=false",
+            "-Didea.trust.all.projects=true", "-Didea.initially.ask.config=never", "-Dide.show.tips.on.startup.default.value=false",
+            providers.gradleProperty("aorAutoplay").orNull?.let { "-Daor.autoplay=$it" },
+            providers.gradleProperty("aorShots").orNull?.let { "-Daor.shots=$it" },
+            providers.gradleProperty("aorHome").orNull?.let { "-Daor.home=$it" },
+        )
+    }
+    providers.gradleProperty("aorProject").orNull?.let { args(listOf(it)) }
+    providers.environmentVariable("JUNIE_TOKEN").orNull?.let { environment("JUNIE_TOKEN", it) }
+}

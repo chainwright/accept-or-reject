@@ -1,0 +1,17 @@
+<idea-plugin>
+    <id>live.automateai.accept-or-reject</id>
+    <name>Accept or Reject</name>
+    <vendor url="https://automate-ai.live">Elite Product LLC</vendor>
+    <description><![CDATA[
+        <p><b>Accept or Reject</b> is a booth game played inside the IDE.</p>
+        <p>Junie offers two one-line changes to the champion bot in the diff viewer. The visitor accepts one in 10 seconds,
+        then watches it fight the champion. Win, and your bot holds the title until the next visitor beats it.</p>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="Accept or Reject" anchor="bottom" factoryClass="live.automateai.aor.GameToolWindowFactory"/>
+        <postStartupActivity implementation="live.automateai.aor.DevAutoplay"/>
+    </extensions>
+</idea-plugin>
