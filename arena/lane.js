@@ -1,0 +1,93 @@
+// Junie lane: prepares the next pair of one-line changes for the booth.
+// The plugin calls this while the current fight is playing, so the next visitor never waits.
+//
+// usage: node lane.js prepare <champion.js> "<last fight sentence>" <outdir> [--tries 2]
+// writes <outdir>/A.js, <outdir>/B.js, <outdir>/pair.json
+//   pair.json: { source: "LIVE"|"CACHED", secs, tries, winrate: {A, B}, matters, lines: {A, B} }
+// A pair is only shown if the two changes lead to different results against the champion
+// (pre-check over 5 seeds). Otherwise Junie is asked again; after that a cached pair is used.
+'use strict';
+const { fight } = require('./arena');
+const fs = require('fs'), path = require('path'), os = require('os'), { execFileSync } = require('child_process');
+
+const SEEDS = [11, 12, 13, 14, 15];
+const MATTERS = 0.4;
+const JUNIE_TIMEOUT_MS = 60000;
+
+const TASK = last => `Arena bot duel. Last fight: ${last} Create two files, bot_A.js and bot_B.js. Each is a copy of bot.js with exactly ONE line inside move() changed, offering two DIFFERENT tactics, and at least one must directly answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
+
+const winrate = (champ, f) => SEEDS.filter(seed => fight(champ, f, { seed }).winner === 'challenger').length / SEEDS.length;
+
+function legal(f) {
+  // a variant that errors or times out in any of the seeds is rejected
+  const r = fight(f, f, { seed: 1 });
+  return !r.trace.some(t => t.ev.some(e => e.includes('err')));
+}
+
+function changedLine(champ, f) {
+  const a = fs.readFileSync(champ, 'utf8').split('\n'), b = fs.readFileSync(f, 'utf8').split('\n');
+  const diff = b.filter((l, i) => l !== a[i]);
+  return { count: diff.length + Math.abs(a.length - b.length), line: (diff[0] || '').trim() };
+}
+
+function askJunie(champ, last) {
+  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-'));
+  fs.copyFileSync(champ, path.join(work, 'bot.js'));
+  const t0 = Date.now();
+  try {
+    execFileSync('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', '--task', TASK(last)],
+      { cwd: work, stdio: 'ignore', timeout: JUNIE_TIMEOUT_MS });
+  } catch { /* timeout or non-zero: judged by the files below */ }
+  return { work, secs: (Date.now() - t0) / 1000 };
+}
+
+function check(champ, A, B) {
+  if (!fs.existsSync(A) || !fs.existsSync(B)) return { ok: false, why: 'missing file' };
+  const ca = changedLine(champ, A), cb = changedLine(champ, B);
+  if (ca.count !== 1 || cb.count !== 1) return { ok: false, why: `changed lines ${ca.count}/${cb.count}` };
+  if (ca.line === cb.line) return { ok: false, why: 'same change' };
+  if (!legal(A) || !legal(B)) return { ok: false, why: 'illegal variant' };
+  const wa = winrate(champ, A), wb = winrate(champ, B);
+  const matters = Math.abs(wa - wb) >= MATTERS;
+  return { ok: matters, why: matters ? '' : `choice does not matter (${wa} vs ${wb})`, wa, wb, lines: { A: ca.line, B: cb.line } };
+}
+
+function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'cache')) {
+  fs.mkdirSync(out, { recursive: true });
+  const attempts = [];
+  let total = 0;
+  for (let k = 0; k < tries; k++) {
+    const { work, secs } = askJunie(champ, last); total += secs;
+    const A = path.join(work, 'bot_A.js'), B = path.join(work, 'bot_B.js');
+    const c = check(champ, A, B);
+    attempts.push({ secs, ...c });
+    if (c.ok) {
+      fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js'));
+      return write(out, { source: 'LIVE', secs: total, tries: k + 1, winrate: { A: c.wa, B: c.wb }, matters: true, lines: c.lines, attempts });
+    }
+  }
+  // fallback: a cached pair whose changes still matter against this champion
+  const cached = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(f => f.endsWith('_A.js')) : [];
+  for (const a of cached) {
+    const A = path.join(cacheDir, a), B = A.replace(/_A\.js$/, '_B.js');
+    if (!fs.existsSync(B)) continue;
+    const wa = winrate(champ, A), wb = winrate(champ, B);
+    if (Math.abs(wa - wb) >= MATTERS) {
+      fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js'));
+      return write(out, { source: 'CACHED', secs: total, tries, winrate: { A: wa, B: wb }, matters: true, attempts });
+    }
+  }
+  return write(out, { source: 'NONE', secs: total, tries, matters: false, attempts });
+}
+
+function write(out, meta) { fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1)); return meta; }
+
+module.exports = { prepare, check };
+
+if (require.main === module) {
+  const [cmd, champ, last, out] = process.argv.slice(2);
+  const tries = +(process.argv[process.argv.indexOf('--tries') + 1]) || 2;
+  if (cmd !== 'prepare' || !out) { console.error('usage: node lane.js prepare <champion.js> "<last fight>" <outdir> [--tries 2]'); process.exit(2); }
+  const m = prepare(path.resolve(champ), last, path.resolve(out), tries);
+  console.log(`${m.source} in ${m.secs.toFixed(1)} s, tries ${m.tries}, winrate A ${m.winrate?.A} B ${m.winrate?.B}${m.attempts.filter(a => !a.ok).map(a => ` | rejected: ${a.why}`).join('')}`);
+}
