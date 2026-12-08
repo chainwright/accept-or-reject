@@ -179,6 +179,7 @@ class DevAutoplay : ProjectActivity {
             }
             // the ready screen once the corner card has gone (10 s after it moved there)
             while (!game.readyForNext) Thread.sleep(500)
+            Thread.sleep(1200)   // as in the loop: past the shrink into the corner (08.12 split run: 24_ready caught it mid-way)
             shot("ready"); var w = 0
             while (game.arena.card != null && w < 30_000) { Thread.sleep(250); w += 250 }
             shot("cardgone")

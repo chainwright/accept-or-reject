@@ -14,10 +14,13 @@ import javax.swing.JComponent
 import javax.swing.Timer
 
 /**
- * Arcade-style initials for the new champion: three letters, typed on the booth keyboard, 12 s.
- * Enter or the third letter confirms; time out keeps "V<n>" (visitor number). The name goes on the title and in the code.
+ * Arcade-style initials for every visitor after the fight (review r7 change 4: not only the new champion): three letters,
+ * typed on the booth keyboard, 12 s. Enter or the third letter confirms; time out keeps "V<n>" (visitor number).
+ * The tag goes on the visitor's card and QR; a winner's also on the title and in the code.
  */
-class InitialsDialog(parent: java.awt.Component, private val visitor: Int, private val why: String) : DialogWrapper(parent, false) {
+class InitialsDialog(parent: java.awt.Component, private val visitor: Int, private val why: String,
+                     private val headline: String = "YOU TOOK THE TITLE",
+                     private val prompt: String = "TYPE YOUR INITIALS · your name goes into the champion's code") : DialogWrapper(parent, false) {
     var initials = ""; private set
     private var left = 120
     private val pane = Pane()
@@ -57,9 +60,9 @@ class InitialsDialog(parent: java.awt.Component, private val visitor: Int, priva
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
             g.color = Booth.STAGE; g.fillRect(0, 0, width, height)
             fun center(t: String, y: Int) = g.drawString(t, width / 2 - g.fontMetrics.stringWidth(t) / 2, y)
-            g.font = Booth.mono(Font.BOLD, 72f); g.color = Booth.CORAL; center("YOU TOOK THE TITLE", 110)
+            g.font = Booth.mono(Font.BOLD, 72f); g.color = Booth.CORAL; center(headline, 110)
             g.font = Booth.mono(Font.BOLD, 26f); g.color = Booth.MUTED; center("\"$why\"", 160)
-            g.font = Booth.mono(Font.BOLD, 30f); g.color = Booth.TEXT; center("TYPE YOUR INITIALS · your name goes into the champion's code", 230)
+            g.font = Booth.mono(Font.BOLD, 30f); g.color = Booth.TEXT; center(prompt, 230)
             val box = 140; val gap = 30; val x0 = width / 2 - (3 * box + 2 * gap) / 2
             for (k in 0 until 3) {
                 val x = x0 + k * (box + gap)
@@ -86,5 +89,15 @@ class InitialsDialog(parent: java.awt.Component, private val visitor: Int, priva
     companion object {
         /** The booth input lock lets letters, Enter and Backspace through while a champion types initials. */
         @Volatile var showing = false
+    }
+}
+
+/** Tags on a public screen: three letters that read as a slur or an obscenity become the visitor number instead. */
+object Tags {
+    private val BLOCKED = setOf("ASS", "CUM", "DIK", "DIC", "FAG", "FCK", "FUC", "FUK", "FKU", "JIZ", "KKK", "KYS", "NAZ", "NGR", "NIG",
+        "PUS", "SEX", "SHT", "SUK", "TIT", "VAG", "WTF", "XXX", "HOE", "COK", "CUK", "POO", "FAP")
+    fun clean(initials: String, visitor: Int): String {
+        val t = initials.uppercase().trim()
+        return if (t.isEmpty() || t in BLOCKED) "V$visitor" else t
     }
 }

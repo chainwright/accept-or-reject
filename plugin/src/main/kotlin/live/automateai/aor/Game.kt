@@ -41,7 +41,7 @@ class Game(private val project: Project) : Disposable {
     private val champion = File(dir, "bot.js")
     private val work = File(dir, ".aor").apply { mkdirs() }
     private val history = File(work, "history.log")
-    private var lastCard: ((String) -> String)? = null   // tag -> card URL; the tag is known only after the winner types initials
+    private var outcome: Outcome? = null   // the last fight's outcome record: the result screen and the next ready screen read only this
     private val journal get() = history.takeIf { it.exists() }?.readLines().orEmpty()
     private var round = Journal.rounds(journal)
     private var reign = Journal.reign(journal)   // survives an IDE restart: the champion stays as tired as it was
@@ -57,11 +57,13 @@ class Game(private val project: Project) : Disposable {
     private fun reignLine() = if (reign == 0 && journal.none { it.contains("crowned") }) "STARTER BOT · 0 DEFENDED" else if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
     /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
     private var resultUntil = 0L
-    val readyForNext get() = nextButton.isEnabled && System.currentTimeMillis() >= resultUntil
-    private fun headerBetweenFights() = arena.setHeader(champName, reignLine(), "NEXT: YOU", "", 150 - Engine.tired(reign))   // the big A/B keys under it say it (review r4: 20-px line too small for 2 m)
+    val readyForNext get() = nextButton.isEnabled && System.currentTimeMillis() >= resultUntil && !arena.cardOnResult
+    private fun headerBetweenFights() = arena.setHeader(outcome?.holder ?: champName, outcome?.readyLine() ?: reignLine(), "NEXT: YOU", "", 150 - Engine.tired(reign))   // the big A/B keys under it say it (review r4: 20-px line too small for 2 m)
     val listeners = mutableListOf<() -> Unit>()
 
     val arena = ArenaPanel()
+    private var vsplit: JBSplitter? = null
+    private val baseSplit = if (System.getProperty("aor.frame") == "ide") 0.54f else 0.46f
     private val status = JBLabel().apply { font = Booth.mono(Font.BOLD, 20f); foreground = Booth.TEXT }
     private val title = JBLabel().apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.GOLD }
     private val recent = JBLabel().apply { font = Booth.mono(Font.BOLD, 20f); foreground = Booth.STAGE }
@@ -127,7 +129,7 @@ class Game(private val project: Project) : Disposable {
         }
         root.background = Booth.STAGE
         // in the real IDE frame the toolbar, tab row and status bar take ~120 px: the arena gets a larger share so the pop words keep their size (08.12 run31)
-        root.add(JBSplitter(true, if (System.getProperty("aor.frame") == "ide") 0.54f else 0.46f).apply { firstComponent = arena; secondComponent = editors }, BorderLayout.CENTER)
+        root.add(JBSplitter(true, baseSplit).apply { firstComponent = arena; secondComponent = editors }.also { vsplit = it }, BorderLayout.CENTER)
         // the IDE status bar keeps its native height (08.12 run36: a 64-px ticker was clipped to ~20 px), so the big ticker stays at the bottom
         // of the arena tab and a native-height mirror goes into the status bar (TickerWidget, AD_R2 §6 fallback). The staff-only button leaves the visitor's view.
         if (System.getProperty("aor.frame") == "ide") nextButton.isVisible = false
@@ -147,8 +149,7 @@ class Game(private val project: Project) : Disposable {
 
     private fun showChampion(newLine: Int?) {
         title.text = "♛ $champName · champion · ${reignLine().lowercase()}"   // the file name is in the tab now
-        val lines = Journal.ticker(journal)
-        recent.text = if (lines.isEmpty()) "NO CODING · PRESS A OR B · BEAT $champName" else lines.joinToString("   ·   ")
+        refreshTicker()
         val ed = editor ?: return
         champTrace?.reset()
         ed.markupModel.removeAllHighlighters()
@@ -156,6 +157,11 @@ class Game(private val project: Project) : Disposable {
             ed.markupModel.addLineHighlighter(newLine, HighlighterLayer.SELECTION - 1,
                 TextAttributes().apply { backgroundColor = Color(0x3E2226) })
         }
+    }
+
+    private fun refreshTicker() {
+        val lines = Journal.ticker(journal)
+        recent.text = if (lines.isEmpty()) "NO CODING · PRESS A OR B · BEAT $champName" else lines.joinToString("   ·   ")
     }
 
     private fun ui(r: () -> Unit) = ApplicationManager.getApplication().invokeLater(r)
@@ -210,7 +216,7 @@ class Game(private val project: Project) : Disposable {
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
-        idle.stop(); arena.stopAttract(); arena.qr = null; arena.card = null
+        idle.stop(); arena.stopAttract(); arena.qr = null; arena.card = null; arena.pick = null; tallArena(false)
         showHunks(offer)
         val sub = when (offer.source) {
             "LIVE" -> "NO CODING · Junie just wrote two changes to $champName's code · yours fights for 20 s"
@@ -347,21 +353,14 @@ class Game(private val project: Project) : Disposable {
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "no blow in 5 s · $champName keeps the title", Booth.MUTED)
                     else arena.setBanner("$champName DEFENDS ×$reign", "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
-                    val pick = Engine.changedLine(oldChampion, challenger); val rival = champName
-                    val outcome = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
-                    // review r6 change 5: the QR opens a picture card (static page, data in the URL fragment), not plain text
-                    lastCard = { tag -> Qr.card(round, tag, letter, why, pick, outcome, r.champHp, r.challHp, rival) }
-                    arena.qrCaption = "VISITOR $round · TAKE YOUR CARD"; arena.qr = Qr.of(lastCard!!("VISITOR $round"))
-                    // result screen: bars frozen at the final hp, the winner marked; the between-fights header only after the 6-s hold
-                    arena.winnerWord = if (r.reason == "standoff") "HOLDS" else "WINNER"
-                    arena.winnerSide = if (r.challengerWon) 2 else 1
-                    // review r6 §14: the result is the champion card. Tag, line, sentence, hp and seconds all come from this fight.
-                    val secs = "%.1f".format(r.ticks.size / 10.0)
+                    // review r7: ONE outcome record for every line of the result and the next ready screen (cards, QR, caption, header)
+                    val kind = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
                     val champLine = if (r.challengerWon) null else championLine(r, oldChampion)
-                    arena.card = if (r.challengerWon) ArenaPanel.ResultCard("VISITOR $round", "TOOK THE TITLE", winLine, why, "beat $rival · ${r.challHp} – ${r.champHp} · $secs s")
-                        else ArenaPanel.ResultCard(rival, if (r.reason == "standoff") "HOLDS" else "DEFENDS ×$reign",
-                            champLine?.second?.substringBefore("//")?.trim().orEmpty(), champLine?.second?.substringAfter("//", "")?.trim().orEmpty(),
-                            "${if (r.reason == "standoff") "vs" else "beat"} VISITOR $round · ${r.champHp} – ${r.challHp} · $secs s")
+                    val o = Outcome(round, "VISITOR $round", letter, why, Engine.changedLine(oldChampion, challenger), kind, r.champHp, r.challHp, champName,
+                        reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty())
+                    outcome = o
+                    showOutcome(o)
+                    tallArena(true)   // room for the visitor's QR at 6 px per module (review r7 change 2)
                     // after the hold (and after the initials, however long they take) the ready screen, with the card in the corner for 10 s
                     val gen = ++resultGen
                     lateinit var toReady: javax.swing.Timer
@@ -373,10 +372,10 @@ class Game(private val project: Project) : Disposable {
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)
                     // the editor below scrolls to the winning line and flashes its band twice (the visitor's file for a new champion: bot.js is being rewritten)
-                    if (r.challengerWon) { changed?.let { challTrace?.flash(it) }; writeChampion(newChampion) { showChampion(changed); crown(round, why, changed) } }
-                    else { showChampion(null); champLine?.let { champTrace?.flash(it.first) } }
-                    if (!r.challengerWon && next?.isDone == true && next?.getNow(null) != null) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
-                    else if (next == null) nextButton.isEnabled = true
+                    // every visitor types a tag, winner or not, so no card says VISITOR n (review r7 change 4)
+                    crowning = true; nextButton.isEnabled = false   // no next round until the tag is in
+                    if (r.challengerWon) { changed?.let { challTrace?.flash(it) }; writeChampion(newChampion) { showChampion(changed); tagPlayer(o, changed) } }
+                    else { showChampion(null); champLine?.let { champTrace?.flash(it.first) }; ui { tagPlayer(o, null) } }
                     listeners.forEach { it() }
                 }
             }
@@ -391,33 +390,64 @@ class Game(private val project: Project) : Disposable {
     private fun unique(initials: String, taken: Set<String>): String =
         if (initials !in taken) initials else (2..99).map { "$initials$it" }.first { it !in taken }
 
-    /** The winner types initials; the name goes on the title, into the ticker, and next to the winning line in the code. */
-    private fun crown(visitor: Int, why: String, line: Int?) {
+    /** Puts [o] on screen: the champion card, the visitor's card, their QR and caption, the header sub-lines, all from [o]. */
+    private fun showOutcome(o: Outcome) {
+        arena.card = o.championCard(); arena.pick = o.pickCard()
+        arena.qrCaption = o.caption(); arena.qr = Qr.of(o.cardUrl())
+        val (champSub, challSub) = o.headerSubs()
+        arena.setResult(champSub, challSub, o.winnerSide)
+        arena.renameChallenger(o.tag)
+    }
+
+    /** The 6-s result gets a taller arena so the visitor's QR is drawn at 6 px per module (review r7 change 2). It stays tall
+     *  on the ready screen while that QR is still up (corner card, then the plain QR), so the code stays big enough to scan;
+     *  the choice and the fight go back to the usual split, where the code below matters. */
+    private fun tallArena(on: Boolean) {
+        val sp = vsplit ?: return
+        if (!on) { sp.proportion = baseSplit; return }
+        val h = sp.height - sp.dividerWidth; val w = arena.width.takeIf { it > 0 } ?: sp.width
+        if (h <= 0 || w <= 0) return
+        val need = ArenaPanel.resultHeight(w, maxOf(arena.qr?.width ?: 49, 49))   // sized for version 8 even when the code is smaller: the champion card keeps its 2-line sentence (08.12 run: a v7 QR gave a shorter arena)
+        sp.proportion = (need.toFloat() / h).coerceIn(baseSplit, 0.75f)
+    }
+
+    /** Every visitor types a 3-letter tag after the fight, win or lose (review r7 change 4). The tag goes on both cards, the QR,
+     *  the header, the challenger editor's title and the ticker; a winner's also on the title, in the code and on the editor tab. */
+    private fun tagPlayer(o: Outcome, line: Int?) {
         crowning = true; nextButton.isEnabled = false
-        val dlg = InitialsDialog(root, visitor, why)
+        val won = o.won
+        val dlg = InitialsDialog(root, o.visitor, o.why, if (won) "YOU TOOK THE TITLE" else "TAKE YOUR CARD",
+            if (won) "TYPE YOUR INITIALS · your name goes into the champion's code" else "TYPE YOUR INITIALS · they go on your card")
         val taken = takenNames()
         // test tags: plain first names, none of them a game character (review r5: "ZED" three times, and Zed is a League champion)
-        if (System.getProperty("aor.autoplay") != null) javax.swing.Timer(1500) { dlg.typeForTest((listOf("AMY", "BEN", "DOT", "EVE", "IVY", "LEO", "RAY", "SAM").filter { it !in taken }.ifEmpty { listOf("AMY") }).random()) }.apply { isRepeats = false }.start()
+        if (System.getProperty("aor.autoplay") != null) javax.swing.Timer(1500) { dlg.typeForTest((TEST_TAGS.filter { it !in taken }.ifEmpty { listOf("AMY") }).random()) }.apply { isRepeats = false }.start()
         dlg.show()
-        champName = unique(dlg.initials, taken)
-        // the QR carries the winner's tag too, so caption, payload and ticker name the same player (review r5: "VISITOR 2" vs ZED)
-        arena.card?.let { it.tag = champName; arena.repaint() }
-        // one name on every surface: header, the challenger editor's title, the banner (08.12 shots: "VISITOR 2 · WINNER" over the "LEO" card)
-        arena.renameChallenger(champName)
-        challTitle.text = challTitle.text.replace("visitor $visitor", champName)
-        arena.renameInBanner("visitor $visitor", champName)
-        lastCard?.let { arena.qrCaption = "$champName · TAKE YOUR CARD"   /* review r6: the longer caption ran past the island */; arena.qr = Qr.of(it(champName)) }
-        nameFile.writeText(champName)
-        history.appendText("${Instant.now()} visitor=$visitor name=$champName crowned\n")
-        val ed = editor
-        if (ed != null && line != null && line < ed.document.lineCount) {
-            ed.inlayModel.getAfterLineEndElementsInRange(0, ed.document.textLength).forEach { Disposer.dispose(it) }
-            ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, NameTag("← $champName"))   // short enough to stay inside the line (review r3: "← JUN · 01:41" was clipped)
+        val tag = unique(Tags.clean(dlg.initials, o.visitor), taken)
+        o.tag = tag
+        // one name on every surface: header, both cards, the QR and its caption, the challenger editor's title, the banner
+        showOutcome(o)
+        challTitle.text = challTitle.text.replace("visitor ${o.visitor}", tag)
+        arena.renameInBanner("visitor ${o.visitor}", tag)
+        if (won) {
+            champName = tag
+            nameFile.writeText(tag)
+            history.appendText("${Instant.now()} visitor=${o.visitor} name=$tag crowned\n")
+            challTab?.setText("$tag.js")   // the champion's file tab says the new name too (review r7: the tab stayed visitor-2.js)
+            val ed = editor
+            if (ed != null && line != null && line < ed.document.lineCount) {
+                ed.inlayModel.getAfterLineEndElementsInRange(0, ed.document.textLength).forEach { Disposer.dispose(it) }
+                ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, NameTag("← $tag"))   // short enough to stay inside the line (review r3: "← JUN · 01:41" was clipped)
+            }
+            showChampion(line)
+        } else {
+            history.appendText("${Instant.now()} visitor=${o.visitor} name=$tag tagged\n")
+            refreshTicker()
         }
-        showChampion(line)
-        resultUntil = maxOf(resultUntil, System.currentTimeMillis() + 3000)   // the name lands on the big screen before the next round can start
+        tallArena(true)
+        resultUntil = maxOf(resultUntil, System.currentTimeMillis() + 6000)   // the split card with the tag and its QR: 6 s to scan
         crowning = false
-        if (next?.isDone == true && next?.getNow(null) != null) nextButton.isEnabled = true
+        if (next == null || (next?.isDone == true && next?.getNow(null) != null)) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
+        listeners.forEach { it() }
     }
     private var crowning = false
     private var resultGen = 0
@@ -515,6 +545,8 @@ class Game(private val project: Project) : Disposable {
             "// me / enemy: { hp, x, near, cooldown, dodgeCooldown, guardBroken, distance }\n" +
             "function move(me, enemy) {\n  return (\n    me.near ? 'attack' :\n    'forward'\n  );\n}\nmodule.exports = { move };\n"
         private val games = HashMap<Project, Game>()
+        /** Autoplay tags: plain first names, none of them a game character. */
+        private val TEST_TAGS = listOf("AMY", "BEN", "DOT", "EVE", "IVY", "LEO", "RAY", "SAM", "MAY", "DAN", "KIM", "TOM")
         fun of(project: Project) = games.getOrPut(project) { Game(project).also { Disposer.register(project, it) } }
     }
 }

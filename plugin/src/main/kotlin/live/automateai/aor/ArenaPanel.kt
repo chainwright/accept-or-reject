@@ -152,8 +152,10 @@ class ArenaPanel : JPanel() {
     /** Result screen: 1 champion side won, 2 challenger side won; the bars stay frozen at the final hp. */
     var winnerSide = 0
         set(v) { field = v; repaint() }
-    /** WINNER, or HOLDS for a standoff (review r4: a standoff showed WINNER under the champion). */
-    var winnerWord = "WINNER"
+    /** The result header from the fight's outcome record: both sub-lines verbatim, the winning side's drawn big. */
+    fun setResult(champSubline: String, challSubline: String, side: Int) { champSub = champSubline; challSub = challSubline; winnerSide = side }
+    /** The big header word the last frame drew and its cap height in px, for the fit test. */
+    var lastWinner: Pair<String, Int>? = null; private set
 
     /** QR of the visitor's bot, drawn on the result screen (fan loop: take your bot home). Null hides it. */
     var qr: java.awt.image.BufferedImage? = null
@@ -165,6 +167,11 @@ class ArenaPanel : JPanel() {
     class ResultCard(var tag: String, val outcome: String, val line: String, val sentence: String, val tail: String)
     var card: ResultCard? = null
         set(v) { field = v; cornerAt = 0L; cornerTimer?.stop(); repaint() }
+    /** The visitor's own "YOUR PICK" card beside the champion card (review r7 change 1): their tag, the line they picked,
+     *  WON / LOST / STANDOFF and the score, with their QR, so what the TV labels is what the phone opens. */
+    class PickCard(val tag: String, val verdict: String, val letter: String, val rival: String, val line: String, val score: String)
+    var pick: PickCard? = null
+        set(v) { field = v; repaint() }
     private var cornerAt = 0L
     private var cornerTimer: Timer? = null
     /** True while the full card is the result screen (not yet shrunk to the corner). */
@@ -178,8 +185,31 @@ class ArenaPanel : JPanel() {
         repaint()
     }
     /** What the last frame drew for the card, for the fit test: every text box must sit inside [card] and clear of [qr]. */
-    class CardLayout(val island: java.awt.Rectangle, val card: java.awt.Rectangle, val qr: java.awt.Rectangle?, val texts: List<Pair<String, java.awt.Rectangle>>, val keepLeftOf: Int = 0, val keepRightOf: Int = 0)
+    class CardLayout(val island: java.awt.Rectangle, val card: java.awt.Rectangle, val qr: java.awt.Rectangle?, val texts: List<Pair<String, java.awt.Rectangle>>, val keepLeftOf: Int = 0, val keepRightOf: Int = 0,
+                     val pickCard: java.awt.Rectangle? = null, val pickTexts: List<Pair<String, java.awt.Rectangle>> = emptyList(),
+                     /** px per QR module (a whole number by construction) and the code's module count */
+                     val qrModule: Int = 0, val qrModules: Int = 0,
+                     /** cap height in px of each named field as drawn: tag, outcome, line, sentence, score, caption, pick.* */
+                     val caps: Map<String, Int> = emptyMap())
     var lastCardLayout: CardLayout? = null; private set
+
+    companion object {
+        /** White quiet zone around the code, in modules. */
+        const val QZ = 3
+        private fun scale(width: Int) = (width / 1920.0).coerceIn(0.5, 2.0)
+        /** The result QR's px per module: 6 at 1920 (review r7: 4.7 px/module failed at 1280 in 14/18 frames), a whole number. */
+        fun qrModule(width: Int) = maxOf(1, Math.round(6 * scale(width)).toInt())
+        /** Arena panel height for the 6-s result, so the visitor's card holds its QR at [qrModule] px per module:
+         *  header 160 + card margins 2×16 + card padding 2×16 + the code + bottom pad 24 + 12 spare (so the champion card keeps a 2-line
+         *  code band and a 2-line sentence at 40 px), all scaled like px(). */
+        fun resultHeight(width: Int, modules: Int = 49): Int {
+            val s = scale(width); fun px(v: Int) = (v * s).toInt()
+            return px(160) + 2 * px(16) + 2 * px(16) + (modules + 2 * QZ) * qrModule(width) + px(24) + px(12)
+        }
+    }
+
+    /** Real cap height of the current font, from the glyph outline of "H" (the 2-m check measures this, not the ascent). */
+    private fun capPx(g: Graphics2D): Int = Math.round(g.font.createGlyphVector(g.fontRenderContext, "H").visualBounds.height).toInt()
 
     private var bannerKeys = false
     fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "", keys: Boolean = false) {
@@ -231,12 +261,17 @@ class ArenaPanel : JPanel() {
     /** The caption's line box: 27 px (about 20 px cap, review r6 2-m floor), shrunk only to fit its width. */
     private fun capHeight(g: Graphics2D, px: (Int) -> Int): Int { g.font = Booth.mono(Font.BOLD, px(27).toFloat()); return g.fontMetrics.ascent + px(8) }
 
-    /** The code itself on a white square of [side] px: a 3-module white quiet zone, modules scaled nearest-neighbour. */
-    private fun drawQrSquare(g: Graphics2D, img: java.awt.image.BufferedImage, wx: Int, wy: Int, side: Int) {
+    /** Whole px per module that fit [maxSide] with the quiet zone (review r7: never a fractional scale). */
+    private fun fitModule(img: java.awt.image.BufferedImage, maxSide: Int) = maxOf(1, maxSide / (img.width + 2 * QZ))
+    private fun qrSide(img: java.awt.image.BufferedImage, m: Int) = (img.width + 2 * QZ) * m
+
+    /** The code on a white square: a [QZ]-module quiet zone, each module exactly [m] × [m] px. Returns the side. */
+    private fun drawQrModules(g: Graphics2D, img: java.awt.image.BufferedImage, wx: Int, wy: Int, m: Int): Int {
+        val side = qrSide(img, m)
         g.color = Color.WHITE; g.fillRect(wx, wy, side, side)
-        val n = img.width; val q = side * n / (n + 6); val o = (side - q) / 2
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR)
-        g.drawImage(img, wx + o, wy + o, q, q, null)
+        g.drawImage(img, wx + QZ * m, wy + QZ * m, img.width * m, img.height * m, null)
+        return side
     }
 
     /** Caption centred on [cx], at 27 px shrinking to 14 px (bounded by the font size), clamped to [minX, maxX]. Returns its box. */
@@ -254,9 +289,10 @@ class ArenaPanel : JPanel() {
     private fun drawQr(g: Graphics2D, ax: Int, ay: Int, aw: Int, ah: Int, px: (Int) -> Int, draw: Boolean = true): Int {
         val img = qr ?: return ax + aw
         val capH = capHeight(g, px)
-        val side = (ah - px(10) - capH - px(14)).coerceAtLeast(px(120))   // as big as the island allows: a phone reads it from a step away
+        // as big as the island allows at a whole number of px per module: a phone reads it from a step away
+        val side = qrSide(img, fitModule(img, (ah - px(10) - capH - px(14)).coerceAtLeast(px(120))))
         val wx = ax + aw - px(16) - side; val wy = ay + ah - px(14) - side
-        if (draw) drawQrSquare(g, img, wx, wy, side)
+        if (draw) drawQrModules(g, img, wx, wy, side / (img.width + 2 * QZ))
         val cap = drawCaption(g, qrCaption, wx + side / 2, wy - px(8) - g.fontMetrics.descent, ax + aw / 2, ax + aw - px(16), px, draw)
         return minOf(wx, cap.x)
     }
@@ -276,102 +312,177 @@ class ArenaPanel : JPanel() {
         while (g.font.size2D - 1f >= min && g.fontMetrics.stringWidth(text) > w) g.font = g.font.deriveFont(g.font.size2D - 1f)
     }
 
-    /** The 6-s result card: left 60 % the card (tag, outcome, the winning line in a gold band, Junie's sentence, the score),
-     *  right 40 % the QR. One scale factor k shrinks the whole stack until it fits the island (bounded: k ≥ 0.5). */
+    /** Wraps [text] at spaces into at most [max] lines of [w] px; a word wider than [w] and the rest past [max] are cut with an ellipsis. */
+    private fun wrapMax(g: Graphics2D, text: String, w: Int, max: Int): List<String> {
+        if (text.isBlank()) return emptyList()
+        val all = wrap(g, text, w).map { ellipsize(g, it, w) }
+        return if (all.size <= max) all else all.take(max - 1) + ellipsize(g, all.drop(max - 1).joinToString(" "), w)
+    }
+
+    /** The 6-s result, split (review r7 change 1): the left half is the title holder's card (tag, outcome, the line in a gold
+     *  band, Junie's sentence, the score), the right half the visitor's own "YOUR PICK" card with THEIR QR, so the TV labels
+     *  the card the phone opens. Text at 40 px (≈ 28 px cap at 1920: the 2-m floor, review r7 change 2); the QR at a whole
+     *  number of px per module, 6 at 1920. Short of room, Junie's sentence goes to one line first, then one scale factor k
+     *  shrinks the text (bounded: k ≥ 0.5); the QR loses modules only when its own column cannot hold it. */
     private fun paintCard(g: Graphics2D, c: ResultCard, ax: Int, ay: Int, aw: Int, ah: Int, alpha: Double, px: (Int) -> Int) {
-        val texts = ArrayList<Pair<String, java.awt.Rectangle>>()
-        val split = ax + (aw * 0.6).toInt()
-        val cx = ax + px(16); val cy = ay + px(16); val cw = split - px(8) - cx; val chh = ah - px(32)
+        val texts = ArrayList<Pair<String, java.awt.Rectangle>>(); val pickTexts = ArrayList<Pair<String, java.awt.Rectangle>>()
+        val caps = HashMap<String, Int>()
+        val p = pick; val img = qr
+        val right = p != null || img != null
+        val split = if (right) ax + aw / 2 else ax + aw
+        val cx = ax + px(16); val cy = ay + px(16); val cw = (if (right) split - px(8) else ax + aw - px(16)) - cx; val chh = ah - px(32)
         val padX = px(28); val padY = px(18)
         val iw = cw - 2 * padX; val ih = chh - 2 * padY
         g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha.toFloat().coerceIn(0f, 1f))
         g.color = Booth.ISLAND; g.fillRoundRect(cx, cy, cw, chh, px(16), px(16))
         g.color = Booth.GOLD; g.stroke = BasicStroke(maxOf(2f, px(2).toFloat())); g.drawRoundRect(cx, cy, cw, chh, px(16), px(16))
 
-        // rows: [tag + outcome] [code band] [sentence ≤ 2 lines] [score]; measure at k, step k down until the stack fits
-        class Rows(val k: Double, val tagF: Font, val outF: Font, val outBelow: Boolean, val codeF: Font, val code: String, val sentF: Font, val sent: List<String>, val tailF: Font, val tail: String, val gap: Int, val bandPad: Int, val headGap: Int, val h: Int)
-        fun measure(k: Double, maxSentLines: Int): Rows {
+        // rows: [tag + outcome] [code band ≤ 2 lines] [sentence ≤ 2 lines] [score]; measure, then fall back as the doc says
+        class Rows(val tagF: Font, val outF: Font, val outBelow: Boolean, val codeF: Font, val code: List<String>, val codeLead: Int, val sentF: Font, val sent: List<String>,
+                   val tailF: Font, val tail: String, val gap: Int, val bandPad: Int, val headGap: Int, val h: Int)
+        fun measure(k: Double, maxSent: Int): Rows {
             fun f(v: Int) = Booth.mono(Font.BOLD, (px(v) * k).toFloat())
             g.font = f(96); shrinkTo(g, c.tag, iw, (px(40) * k).toFloat()); val tagF = g.font; val tagCap = capHeightOf(g); val tagW = g.fontMetrics.stringWidth(c.tag)
-            g.font = f(36); val outF = g.font; val outW = g.fontMetrics.stringWidth(c.outcome); val outCap = capHeightOf(g)
-            val gap = (px(14) * k).toInt()
+            g.font = f(40); val outF = g.font; val outW = g.fontMetrics.stringWidth(c.outcome); val outCap = capHeightOf(g)
+            val gap = (px(12) * k).toInt()
             val outBelow = tagW + px(24) + outW > iw
-            g.font = f(30); val bandPad = (px(12) * k).toInt(); shrinkTo(g, c.line, iw - 2 * bandPad, (px(18) * k).toFloat())
-            val codeF = g.font; val code = ellipsize(g, c.line, iw - 2 * bandPad); val codeCap = capHeightOf(g)
-            g.font = f(27); val sentF = g.font
-            var sent = if (c.sentence.isBlank()) emptyList() else wrap(g, c.sentence, iw)
-            if (sent.size > maxSentLines) sent = sent.take(maxSentLines - 1) + ellipsize(g, sent.drop(maxSentLines - 1).joinToString(" "), iw)
-            val sentLine = (g.fontMetrics.height * 1.0).toInt(); val sentCap = capHeightOf(g)
-            g.font = f(27); val tailF = g.font; val tail = ellipsize(g, c.tail, iw); val tailCap = capHeightOf(g)
+            g.font = f(40); val bandPad = (px(12) * k).toInt(); val codeF = g.font
+            val code = wrapMax(g, c.line, iw - 2 * bandPad - px(6), 2); val codeCap = capHeightOf(g); val codeLead = g.fontMetrics.height
+            g.font = f(40); val sentF = g.font
+            val sent = wrapMax(g, c.sentence, iw, maxSent); val sentLine = g.fontMetrics.height; val sentCap = capHeightOf(g)
+            g.font = f(40); val tailF = g.font; val tail = ellipsize(g, c.tail, iw); val tailCap = capHeightOf(g)
             // under the tag row: room for its descent, so the band never touches the 96-px tag
             val headGap = maxOf(gap + px(4), g.getFontMetrics(if (outBelow) outF else tagF).descent)
-            var h = tagCap + (if (outBelow) gap + outCap else 0) + headGap + codeCap + 2 * bandPad + gap + px(4)
+            var h = tagCap + (if (outBelow) gap + outCap else 0) + headGap
+            if (code.isNotEmpty()) h += codeCap + (code.size - 1) * codeLead + 2 * bandPad + gap + px(4)
             if (sent.isNotEmpty()) h += sentCap + (sent.size - 1) * sentLine + gap + px(4)
             h += tailCap + px(6)   // descenders of the last row
-            return Rows(k, tagF, outF, outBelow, codeF, code, sentF, sent, tailF, tail, gap, bandPad, headGap, h)
+            return Rows(tagF, outF, outBelow, codeF, code, codeLead, sentF, sent, tailF, tail, gap, bandPad, headGap, h)
         }
-        var k = 1.0; var rows = measure(k, 2)
-        while (rows.h > ih && k > 0.5) { k -= 0.05; rows = measure(k, 2) }
-        if (rows.h > ih) { rows = measure(1.0, 1); k = 1.0; while (rows.h > ih && k > 0.5) { k -= 0.05; rows = measure(k, 1) } }
+        var rows = measure(1.0, 2)
+        if (rows.h > ih) rows = measure(1.0, 1)                 // Junie's sentence to one line before anything shrinks
+        var k = 1.0
+        while (rows.h > ih && k > 0.5) { k -= 0.05; rows = measure(k, 1) }
 
-        fun box(text: String, x: Int, base: Int) { val fm = g.fontMetrics; texts += text to java.awt.Rectangle(x, base - capHeightOf(g), fm.stringWidth(text), capHeightOf(g) + fm.descent) }
+        caps["lines.code"] = rows.code.size; caps["lines.sentence"] = rows.sent.size; caps["k%"] = (k * 100).toInt()
+        fun box(list: MutableList<Pair<String, java.awt.Rectangle>>, text: String, x: Int, base: Int) { val fm = g.fontMetrics; list += text to java.awt.Rectangle(x, base - capHeightOf(g), fm.stringWidth(text), capHeightOf(g) + fm.descent) }
         val x0 = cx + padX
         var y = cy + padY + ((ih - rows.h) / 2).coerceAtLeast(0)
-        g.font = rows.tagF; g.color = Booth.GOLD; y += capHeightOf(g)
-        g.drawString(c.tag, x0, y); box(c.tag, x0, y)
+        g.font = rows.tagF; g.color = Booth.GOLD; y += capHeightOf(g); caps["tag"] = capPx(g)
+        g.drawString(c.tag, x0, y); box(texts, c.tag, x0, y)
         val tagW = g.fontMetrics.stringWidth(c.tag)
-        g.font = rows.outF; g.color = Booth.TEXT
-        if (rows.outBelow) { y += rows.gap + capHeightOf(g); val o = ellipsize(g, c.outcome, iw); g.drawString(o, x0, y); box(o, x0, y) }
-        else { g.drawString(c.outcome, x0 + tagW + px(24), y); box(c.outcome, x0 + tagW + px(24), y) }
-        // the winning line itself, in a gold band
+        g.font = rows.outF; g.color = Booth.TEXT; caps["outcome"] = capPx(g)
+        if (rows.outBelow) { y += rows.gap + capHeightOf(g); val o = ellipsize(g, c.outcome, iw); g.drawString(o, x0, y); box(texts, o, x0, y) }
+        else { g.drawString(c.outcome, x0 + tagW + px(24), y); box(texts, c.outcome, x0 + tagW + px(24), y) }
         y += rows.headGap
-        g.font = rows.codeF
-        val bandH = capHeightOf(g) + 2 * rows.bandPad
-        g.color = Color(0x3A3220); g.fillRoundRect(x0, y, iw, bandH, px(10), px(10))
-        g.color = Booth.GOLD; g.fillRect(x0, y, px(6), bandH)
-        g.color = Booth.TEXT; val cb = y + rows.bandPad + capHeightOf(g)
-        g.drawString(rows.code, x0 + rows.bandPad, cb); box(rows.code, x0 + rows.bandPad, cb)
-        y += bandH + rows.gap + px(4)
+        if (rows.code.isNotEmpty()) {   // the line itself, in a gold band
+            g.font = rows.codeF; caps["line"] = capPx(g)
+            val bandH = capHeightOf(g) + (rows.code.size - 1) * rows.codeLead + 2 * rows.bandPad
+            g.color = Color(0x3A3220); g.fillRoundRect(x0, y, iw, bandH, px(10), px(10))
+            g.color = Booth.GOLD; g.fillRect(x0, y, px(6), bandH)
+            g.color = Booth.TEXT
+            rows.code.forEachIndexed { n, l -> val b = y + rows.bandPad + capHeightOf(g) + n * rows.codeLead; g.drawString(l, x0 + rows.bandPad + px(6), b); box(texts, l, x0 + rows.bandPad + px(6), b) }
+            y += bandH + rows.gap + px(4)
+        }
         if (rows.sent.isNotEmpty()) {
-            g.font = rows.sentF; g.color = Booth.TEXT; y += capHeightOf(g)
-            rows.sent.forEachIndexed { n, l -> val b = y + n * g.fontMetrics.height; g.drawString(l, x0, b); box(l, x0, b) }
+            g.font = rows.sentF; g.color = Booth.TEXT; y += capHeightOf(g); caps["sentence"] = capPx(g)
+            rows.sent.forEachIndexed { n, l -> val b = y + n * g.fontMetrics.height; g.drawString(l, x0, b); box(texts, l, x0, b) }
             y += (rows.sent.size - 1) * g.fontMetrics.height + rows.gap + px(4)
         }
-        g.font = rows.tailF; g.color = Booth.MUTED; y += capHeightOf(g)
-        g.drawString(rows.tail, x0, y); box(rows.tail, x0, y)
+        g.font = rows.tailF; g.color = Booth.MUTED; y += capHeightOf(g); caps["score"] = capPx(g)
+        g.drawString(rows.tail, x0, y); box(texts, rows.tail, x0, y)
 
-        // right 40 %: the QR, as big as fits, caption above it
-        var qrBox: java.awt.Rectangle? = null
-        qr?.let { img ->
-            val rx = split + px(8); val rw = ax + aw - px(16) - rx
-            val capH = capHeight(g, px)
-            val side = minOf(rw, ah - px(10) - capH - px(14)).coerceAtLeast(px(80))
-            val wx = rx + (rw - side) / 2; val wy = ay + ah - px(14) - side
-            drawQrSquare(g, img, wx, wy, side)
-            qrBox = java.awt.Rectangle(wx, wy, side, side)
-            val cap = drawCaption(g, qrCaption, wx + side / 2, wy - px(8) - Booth.mono(Font.BOLD, px(27).toFloat()).let { f -> g.getFontMetrics(f).descent }, rx, rx + rw, px)
-            texts += qrCaption to cap
+        // right half: the visitor's own card and their QR
+        var qrBox: java.awt.Rectangle? = null; var m = 0; var pickBox: java.awt.Rectangle? = null
+        if (right) {
+            val rx = split + px(8); val ry = cy; val rw = ax + aw - px(16) - rx; val rh = chh; val pp = px(16)
+            g.color = Booth.ISLAND; g.fillRoundRect(rx, ry, rw, rh, px(16), px(16))
+            g.color = Booth.CORAL; g.stroke = BasicStroke(maxOf(2f, px(2).toFloat())); g.drawRoundRect(rx, ry, rw, rh, px(16), px(16))
+            pickBox = java.awt.Rectangle(rx, ry, rw, rh)
+            var qx = rx + rw - pp
+            if (img != null) {
+                m = qrModule(width)
+                while (m > 1 && (qrSide(img, m) > rh - 2 * pp || qrSide(img, m) > rw - 2 * pp - px(280))) m--
+                val side = qrSide(img, m); qx = rx + rw - pp - side; val qy = ry + (rh - side) / 2
+                drawQrModules(g, img, qx, qy, m); qrBox = java.awt.Rectangle(qx, qy, side, side)
+            }
+            val tx = rx + pp + px(10); val tw = qx - px(22) - tx
+            val top = ry + pp + px(6); val bottom = ry + rh - pp - px(4)
+            // the caption at the foot of the text column, beside the QR it names
+            g.font = Booth.mono(Font.BOLD, px(40).toFloat()); shrinkTo(g, qrCaption, tw, px(24).toFloat())
+            val capText = ellipsize(g, qrCaption, tw); val capBase = bottom - g.fontMetrics.descent; caps["caption"] = capPx(g)
+            g.color = Booth.TEXT; g.drawString(capText, tx, capBase); box(pickTexts, capText, tx, capBase)
+            val capTop = capBase - capHeightOf(g)
+            if (p != null) {
+                class PRows(val labF: Font, val lab: String, val tagF: Font, val verF: Font, val verBelow: Boolean, val codeF: Font, val code: List<String>, val lead: Int, val scoreF: Font, val score: String, val gap: Int, val bandPad: Int, val h: Int)
+                fun measureP(k: Double, maxCode: Int): PRows {
+                    fun f(v: Int) = Booth.mono(Font.BOLD, (px(v) * k).toFloat())
+                    val gap = (px(14) * k).toInt()
+                    g.font = f(28); val lab = ellipsize(g, "YOUR PICK · ${p.letter} · ${p.rival}", tw); val labF = g.font; var h = capHeightOf(g) + g.fontMetrics.descent
+                    g.font = f(64); shrinkTo(g, p.tag, tw, (px(32) * k).toFloat()); val tagF = g.font; val tagW = g.fontMetrics.stringWidth(p.tag); h += gap + capHeightOf(g)
+                    g.font = f(40); val verF = g.font; val verBelow = tagW + px(20) + g.fontMetrics.stringWidth(p.verdict) > tw
+                    if (verBelow) h += gap + capHeightOf(g)
+                    h += maxOf(g.fontMetrics.descent, g.getFontMetrics(tagF).descent)
+                    g.font = Booth.mono(Font.PLAIN, (px(26) * k).toFloat()); val bandPad = (px(10) * k).toInt(); val codeF = g.font
+                    val code = wrapMax(g, p.line, tw - 2 * bandPad - px(6), maxCode); val lead = g.fontMetrics.height
+                    if (code.isNotEmpty()) h += gap + capHeightOf(g) + (code.size - 1) * lead + 2 * bandPad
+                    g.font = f(40); val scoreF = g.font; val score = ellipsize(g, p.score, tw); h += gap + capHeightOf(g) + g.fontMetrics.descent
+                    return PRows(labF, lab, tagF, verF, verBelow, codeF, code, lead, scoreF, score, gap, bandPad, h)
+                }
+                val room = capTop - px(12) - top
+                var pr = measureP(1.0, 2); var pk = 1.0
+                if (pr.h > room) pr = measureP(1.0, 1)
+                while (pr.h > room && pk > 0.5) { pk -= 0.05; pr = measureP(pk, 1) }
+                var py = top
+                g.font = pr.labF; g.color = Booth.MUTED; py += capHeightOf(g); g.drawString(pr.lab, tx, py); box(pickTexts, pr.lab, tx, py)
+                py += g.fontMetrics.descent
+                g.font = pr.tagF; g.color = if (p.verdict == "WON") Booth.GOLD else Booth.CORAL; py += pr.gap + capHeightOf(g); caps["pick.tag"] = capPx(g)
+                g.drawString(p.tag, tx, py); box(pickTexts, p.tag, tx, py); val tagW = g.fontMetrics.stringWidth(p.tag); val tagDesc = g.fontMetrics.descent
+                g.font = pr.verF; g.color = Booth.TEXT; caps["pick.verdict"] = capPx(g)
+                if (pr.verBelow) { py += pr.gap + capHeightOf(g); val v = ellipsize(g, p.verdict, tw); g.drawString(v, tx, py); box(pickTexts, v, tx, py) }
+                else { g.drawString(p.verdict, tx + tagW + px(20), py); box(pickTexts, p.verdict, tx + tagW + px(20), py) }
+                py += maxOf(g.fontMetrics.descent, tagDesc)
+                if (pr.code.isNotEmpty()) {
+                    g.font = pr.codeF; py += pr.gap; caps["pick.line"] = capPx(g)
+                    val bandH = capHeightOf(g) + (pr.code.size - 1) * pr.lead + 2 * pr.bandPad
+                    g.color = Color(0x3E2226); g.fillRoundRect(tx, py, tw, bandH, px(8), px(8))
+                    g.color = Booth.CORAL; g.fillRect(tx, py, px(5), bandH)
+                    g.color = Booth.TEXT
+                    pr.code.forEachIndexed { n, l -> val b = py + pr.bandPad + capHeightOf(g) + n * pr.lead; g.drawString(l, tx + pr.bandPad + px(6), b); box(pickTexts, l, tx + pr.bandPad + px(6), b) }
+                    py += bandH
+                }
+                g.font = pr.scoreF; g.color = Booth.MUTED; py += pr.gap + capHeightOf(g); caps["pick.score"] = capPx(g)
+                g.drawString(pr.score, tx, py); box(pickTexts, pr.score, tx, py)
+            }
         }
         g.composite = AlphaComposite.SrcOver
-        lastCardLayout = CardLayout(java.awt.Rectangle(ax, ay, aw, ah), java.awt.Rectangle(cx, cy, cw, chh), qrBox, texts)
+        lastCardLayout = CardLayout(java.awt.Rectangle(ax, ay, aw, ah), java.awt.Rectangle(cx, cy, cw, chh), qrBox, texts + pickTexts,
+            pickCard = pickBox, pickTexts = pickTexts, qrModule = m, qrModules = img?.width ?: 0, caps = caps)
     }
 
     /** Left edge of the corner card, measured the same way [paintCorner] lays it out. */
     private fun cornerLeft(g: Graphics2D, ax: Int, aw: Int, ah: Int, titleRight: Int, px: (Int) -> Int): Int {
         val right = ax + aw - px(16); val capH = capHeight(g, px)
-        val side = if (qr == null) 0 else (ah - px(32) - px(12) - capH - px(12)).coerceAtLeast(px(80))
+        val side = cornerSide(ah - px(32), capH, px)
         val qrLeft = right - px(12) - side
         val textW = minOf(px(340), qrLeft - px(20) - maxOf(titleRight + px(28), ax + aw / 2) - px(20))
         return if (textW >= px(150)) qrLeft - px(20) - textW - px(20) else qrLeft - px(12)
     }
 
-    /** Ready screen, 10 s: the card shrinks into the top-right corner (tag, outcome, score next to the QR), clear of the title. */
+    /** The corner QR's side: as big as the corner allows at a whole number of px per module. */
+    private fun cornerSide(innerH: Int, capH: Int, px: (Int) -> Int): Int {
+        val img = qr ?: return 0
+        return qrSide(img, fitModule(img, (innerH - px(12) - capH - px(12)).coerceAtLeast(px(80))))
+    }
+
+    /** Ready screen, 10 s: the card shrinks into the top-right corner, clear of the title. It shows the visitor's own card
+     *  (tag, their verdict and pick, the score) beside their QR, so "TAKE YOUR CARD" names the card the phone opens (review r7). */
     private fun paintCorner(g: Graphics2D, c: ResultCard, ax: Int, ay: Int, aw: Int, ah: Int, titleRight: Int, px: (Int) -> Int) {
         val img = qr
         val texts = ArrayList<Pair<String, java.awt.Rectangle>>()
         val right = ax + aw - px(16); val top = ay + px(16); val bottom = ay + ah - px(16)
         val capH = capHeight(g, px)
-        val side = if (img == null) 0 else (bottom - top - px(12) - capH - px(12)).coerceAtLeast(px(80))
+        val side = cornerSide(bottom - top, capH, px)
         val qrLeft = right - px(12) - side
         val minLeft = maxOf(titleRight + px(28), ax + aw / 2)
         val textW = minOf(px(340), qrLeft - px(20) - minLeft - px(20))
@@ -382,13 +493,14 @@ class ArenaPanel : JPanel() {
         val rx = lerp(ax + px(16), left); val ry = top; val rw = lerp(aw - px(32), right - left); val rh = bottom - top
         // while it travels only the gold rule moves (08.12 run: a filled box covered BEAT <NAME> for the first frames of the ready screen)
         if (e >= 1.0) { g.color = Booth.ISLAND2; g.fillRoundRect(rx, ry, rw, rh, px(16), px(16)) }
-        g.color = Booth.GOLD; g.stroke = BasicStroke(maxOf(2f, px(2).toFloat())); g.drawRoundRect(rx, ry, rw, rh, px(16), px(16))
+        val p = pick
+        g.color = if (p == null || p.verdict == "WON") Booth.GOLD else Booth.CORAL; g.stroke = BasicStroke(maxOf(2f, px(2).toFloat())); g.drawRoundRect(rx, ry, rw, rh, px(16), px(16))
         val a = ((bannerAge - 12) / 12.0).coerceIn(0.0, 1.0)
         g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, a.toFloat())
         var qrBox: java.awt.Rectangle? = null
         if (img != null) {
             val wy = bottom - px(12) - side
-            drawQrSquare(g, img, qrLeft, wy, side); qrBox = java.awt.Rectangle(qrLeft, wy, side, side)
+            drawQrModules(g, img, qrLeft, wy, side / (img.width + 2 * QZ)); qrBox = java.awt.Rectangle(qrLeft, wy, side, side)
             // the tag stands beside the QR here, so the caption is the call to action alone, kept over the QR (no overlap with the tag)
             val cap = if (textW >= px(150)) "TAKE YOUR CARD" else qrCaption
             texts += cap to drawCaption(g, cap, qrLeft + side / 2, wy - px(8) - g.getFontMetrics(Booth.mono(Font.BOLD, px(27).toFloat())).descent, qrLeft, right - px(4), px)
@@ -403,11 +515,11 @@ class ArenaPanel : JPanel() {
                 y += gap + cap; prevDesc = g.fontMetrics.descent; g.color = col; g.drawString(t, tx, y)
                 texts += t to java.awt.Rectangle(tx, y - cap, g.fontMetrics.stringWidth(t), cap + g.fontMetrics.descent)
             }
-            row(c.tag, 64, 28, Booth.GOLD, 0)
-            row(c.outcome, 28, 16, Booth.TEXT, px(16))
+            row(p?.tag ?: c.tag, 64, 28, if (p == null || p.verdict == "WON") Booth.GOLD else Booth.CORAL, 0)
+            row(if (p != null) "${p.verdict} · PICK ${p.letter}" else c.outcome, 28, 16, Booth.TEXT, px(16))
             // the score wraps at its " · " joints rather than losing its seconds to an ellipsis
             g.font = Booth.mono(Font.BOLD, px(22).toFloat())
-            val parts = c.tail.split(" · "); var cur = ""; var first = true
+            val parts = (if (p != null) "${p.rival} · ${p.score}" else c.tail).split(" · "); var cur = ""; var first = true
             for (part in parts) {
                 val tryLine = if (cur.isEmpty()) part else "$cur · $part"
                 if (cur.isNotEmpty() && g.fontMetrics.stringWidth(tryLine) > textW) { row(cur, 22, 16, Booth.MUTED, if (first) px(14) else px(10)); first = false; cur = part; g.font = Booth.mono(Font.BOLD, px(22).toFloat()) } else cur = tryLine
@@ -415,7 +527,8 @@ class ArenaPanel : JPanel() {
             if (cur.isNotEmpty()) row(cur, 22, 16, Booth.MUTED, if (first) px(14) else px(10))
         }
         g.composite = AlphaComposite.SrcOver
-        lastCardLayout = CardLayout(java.awt.Rectangle(ax, ay, aw, ah), java.awt.Rectangle(left, top, right - left, bottom - top), qrBox, texts, keepRightOf = titleRight)
+        lastCardLayout = CardLayout(java.awt.Rectangle(ax, ay, aw, ah), java.awt.Rectangle(left, top, right - left, bottom - top), qrBox, texts, keepRightOf = titleRight,
+            qrModule = if (img != null && side > 0) side / (img.width + 2 * QZ) else 0, qrModules = img?.width ?: 0)
     }
 
     private fun stepFx() {
@@ -463,17 +576,29 @@ class ArenaPanel : JPanel() {
         val hpA = ht?.ahp ?: restHpA; val hpB = ht?.bhp ?: 150   // between fights a tired champion's bar already shows what it starts on (review r5: TIRED −8 HP over a full bar)
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.GOLD
         g.drawString("♛ $champLabel", pad, px(64))
-        g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
-        if (winnerSide == 1) { g.color = Booth.GOLD; g.drawString("$winnerWord · $champSub", pad, px(96)) } else g.drawString(champSub, pad, px(96))
-        g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.CORAL
-        g.drawString(challLabel, width - pad - g.fontMetrics.stringWidth(challLabel), px(64))
-        g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
+        val champNameR = pad + g.fontMetrics.stringWidth("♛ $champLabel")
         val maxW = width / 2 - px(140) - pad                                   // never run under the timer box
+        // the winning side's sub-line ("WINNER", "WINNER · DEFENDS ×2", "HOLDS · DEFENDED ×2") at 40 px, ≈ 28 px cap at 1920
+        // (the 2-m floor; review r7: "WINNER" was 14 px cap), on the name's own baseline beside it, clear of the timer box.
+        // It comes verbatim from the fight's outcome record (setResult).
+        fun big(text: String, col: Color, from: Int, right: Boolean) {
+            g.font = Booth.mono(Font.BOLD, px(40).toFloat()); g.color = col
+            val room = if (right) from - px(24) - (width / 2 + px(120)) else (width / 2 - px(120)) - (from + px(24))
+            val t = ellipsize(g, text, room)
+            g.drawString(t, if (right) from - px(24) - g.fontMetrics.stringWidth(t) else from + px(24), px(64))
+            lastWinner = t to capPx(g)
+        }
+        lastWinner = null
+        g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
+        if (winnerSide == 1) big(champSub, Booth.GOLD, champNameR, right = false) else g.drawString(champSub, pad, px(96))
+        g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.CORAL
+        val challNameL = width - pad - g.fontMetrics.stringWidth(challLabel)
+        g.drawString(challLabel, challNameL, px(64))
+        g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
         // cut the sentence itself, then add the ellipsis (07.12: cutting the already-ellipsised string looped forever and froze the IDE)
         var body = challSub.trim('"'); var q = challSub
         while (body.length > 4 && g.fontMetrics.stringWidth(q) > maxW) { body = body.dropLast(1).trimEnd(' ', '.', ','); q = "\"$body…\"" }
-        if (winnerSide == 2) { q = winnerWord; g.color = Booth.CORAL }
-        g.drawString(q, width - pad - g.fontMetrics.stringWidth(q), px(96))
+        if (winnerSide == 2) big(challSub, Booth.CORAL, challNameL, right = true) else g.drawString(q, width - pad - g.fontMetrics.stringWidth(q), px(96))
         val late = t != null && i >= 150 && banner.isEmpty() && attractText == null
         val pulse = if (late) 1.0 + 0.06 * Math.sin(frame / 3.0) else 1.0
         val boxW = px(200); val boxX = width / 2 - boxW / 2

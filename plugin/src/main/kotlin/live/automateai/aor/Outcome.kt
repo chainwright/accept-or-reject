@@ -1,0 +1,52 @@
+package live.automateai.aor
+
+/**
+ * One fight's outcome. Every line on the 6-s result screen (the champion card, the visitor's "YOUR PICK" card, its QR and
+ * caption, the header sub-lines) and on the next ready screen (the champion's reign line, the corner card) is built from
+ * this one record (review r7: the header said "HOLDS · NEW TITLE" and "0 DEFENDED" next to a card that said "DEFENDS ×1").
+ *
+ * [kind] is "won" (the visitor took the title), "lost" or "standoff" (the champion keeps it; a standoff is booked as a
+ * defence, as the tiredness rule counts it). [reign] is the title holder's defences after this fight (0 after a new title).
+ */
+class Outcome(
+    val visitor: Int, var tag: String, val letter: String, val why: String, pickLine: String, val kind: String,
+    val champHp: Int, val challHp: Int, val rival: String, val reign: Int, val tired: Int, val secs: String,
+    holderLine: String = "", holderWhy: String = "",
+) {
+    /** The visitor's own line of code, comment dropped. */
+    val pick = pickLine.substringBefore("//").trim()
+    private val holderCode = holderLine.substringBefore("//").trim()
+    private val holderSentence = holderWhy.trim()
+    val won get() = kind == "won"
+    /** Who holds the title after this fight. */
+    val holder get() = if (won) tag else rival
+
+    /** Left: the title holder's card. */
+    fun championCard(): ArenaPanel.ResultCard = when (kind) {
+        "won" -> ArenaPanel.ResultCard(tag, "TOOK THE TITLE", pick, why, "beat $rival · $challHp – $champHp · $secs s")
+        "standoff" -> ArenaPanel.ResultCard(rival, "HOLDS", holderCode, holderSentence, "vs $tag · $champHp – $challHp · $secs s")
+        else -> ArenaPanel.ResultCard(rival, "DEFENDS ×$reign", holderCode, holderSentence, "beat $tag · $champHp – $challHp · $secs s")
+    }
+
+    /** Right: the visitor's own card, the one their QR opens. */
+    fun pickCard(): ArenaPanel.PickCard = ArenaPanel.PickCard(tag, verdict(), letter, (if (won) "beat " else "vs ") + rival, pick, "$challHp – $champHp · $secs s")
+
+    fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> "LOST" }
+
+    fun caption() = "$tag · TAKE YOUR CARD"
+
+    /** The QR payload: the visitor's card (tag, their pick, the outcome for them). */
+    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival)
+
+    /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */
+    fun headerSubs(): Pair<String, String> = when (kind) {
+        "won" -> "LOST THE TITLE" to "WINNER"
+        "standoff" -> "HOLDS · DEFENDED ×$reign" to "\"$why\""
+        else -> "WINNER · DEFENDS ×$reign" to "\"$why\""
+    }
+    /** 1: the champion side won (or held), 2: the challenger side took the title. */
+    val winnerSide get() = if (won) 2 else 1
+
+    /** The next ready screen's line under the champion's name. */
+    fun readyLine() = if (won) "NEW TITLE" else "DEFENDED ×$reign · TIRED −$tired HP"
+}
