@@ -59,9 +59,13 @@ class RoundDialog(
         val req = SimpleDiffRequest("Junie offers two changes", f.create(project, offer.a.readText()), f.create(project, offer.b.readText()), "Change A", "Change B")
         val panel = DiffManager.getInstance().createRequestPanel(project, disposable, null)
         panel.setRequest(req)
-        val lines = JPanel(BorderLayout()).apply {
-            add(JBLabel("A: $lineA"), BorderLayout.NORTH)
-            add(JBLabel("B: $lineB"), BorderLayout.SOUTH)
+        // big plain-English line for visitors who do not read code; the code line itself is below it
+        fun card(tag: String, why: String, code: String) = JPanel(BorderLayout()).apply {
+            add(JBLabel("$tag  ${why.ifBlank { "(no summary)" }}").apply { font = font.deriveFont(Font.BOLD, 18f) }, BorderLayout.NORTH)
+            add(JBLabel(code).apply { foreground = JBColor.GRAY }, BorderLayout.SOUTH)
+        }
+        val lines = JPanel(java.awt.GridLayout(2, 1, 0, 8)).apply {
+            add(card("A", offer.whyA, lineA)); add(card("B", offer.whyB, lineB))
         }
         return JPanel(BorderLayout()).apply {
             add(panel.component, BorderLayout.CENTER); add(lines, BorderLayout.SOUTH)

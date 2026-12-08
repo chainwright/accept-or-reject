@@ -10,7 +10,7 @@ data class FightResult(val winner: String, val reason: String, val champHp: Int,
     val challengerWon get() = winner == "challenger"
 }
 
-data class Offer(val a: File, val b: File, val source: String, val secs: Double, val winA: Double?, val winB: Double?)
+data class Offer(val a: File, val b: File, val source: String, val secs: Double, val winA: Double?, val winB: Double?, val whyA: String, val whyB: String)
 
 /** Thin bridge to the Node side (arena/arena.js and arena/lane.js). Everything heavy runs off the UI thread. */
 object Engine {
@@ -47,7 +47,8 @@ object Engine {
         val secs = Regex("\"secs\":\\s*([\\d.]+)").find(meta)?.groupValues?.get(1)?.toDouble() ?: 0.0
         val wa = Regex("\"A\":\\s*([\\d.]+)").find(meta)?.groupValues?.get(1)?.toDouble()
         val wb = Regex("\"B\":\\s*([\\d.]+)").find(meta)?.groupValues?.get(1)?.toDouble()
-        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb)
+        fun why(n: String) = File(out, n).takeIf { it.exists() }?.readText()?.trim().orEmpty()
+        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb, why("why_A.txt"), why("why_B.txt"))
     }
 
     /** The one line that differs between the champion and a variant, for the scoreboard. */

@@ -14,7 +14,7 @@ const SEEDS = [11, 12, 13, 14, 15];
 const MATTERS = 0.4;
 const JUNIE_TIMEOUT_MS = 60000;
 
-const TASK = last => `Arena bot duel. Last fight: ${last} Create two files, bot_A.js and bot_B.js. Each is a copy of bot.js with exactly ONE line inside move() changed, offering two DIFFERENT tactics, and at least one must directly answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
+const TASK = last => `Arena bot duel. Last fight: ${last} Create two files, bot_A.js and bot_B.js. Each is a copy of bot.js with exactly ONE line inside move() changed, offering two DIFFERENT tactics, and at least one must directly answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Also create why_A.txt and why_B.txt: one plain-English sentence each, at most 12 words, saying what the change makes the bot do, for a visitor who does not code (example: "Blocks when the enemy can strike, then hits back."). Do not modify bot.js. Do not run anything. Be fast.`;
 
 const winrate = (champ, f) => SEEDS.filter(seed => fight(champ, f, { seed }).winner === 'challenger').length / SEEDS.length;
 
@@ -63,16 +63,16 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
     const c = check(champ, A, B);
     attempts.push({ secs, ...c });
     if (!c.ok && c.lines && !usable) {
-      usable = { A: path.join(out, '_A.js'), B: path.join(out, '_B.js'), c };
+      usable = { A: path.join(out, '_A.js'), B: path.join(out, '_B.js'), c, work };
       fs.copyFileSync(A, usable.A); fs.copyFileSync(B, usable.B);
     }
     if (c.ok) {
-      fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js'));
+      fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); copyWhy(work, out);
       return write(out, { source: 'LIVE', secs: total, tries: k + 1, winrate: { A: c.wa, B: c.wb }, matters: true, lines: c.lines, attempts });
     }
   }
   if (usable) {
-    fs.renameSync(usable.A, path.join(out, 'A.js')); fs.renameSync(usable.B, path.join(out, 'B.js'));
+    fs.renameSync(usable.A, path.join(out, 'A.js')); fs.renameSync(usable.B, path.join(out, 'B.js')); copyWhy(usable.work, out);
     return write(out, { source: 'LIVE', secs: total, tries, winrate: { A: usable.c.wa, B: usable.c.wb }, matters: false, lines: usable.c.lines, attempts });
   }
   // fallback: a cached pair whose changes still matter against this champion
@@ -83,10 +83,21 @@ function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'c
     const wa = winrate(champ, A), wb = winrate(champ, B);
     if (Math.abs(wa - wb) >= MATTERS) {
       fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js'));
+      copyWhy(cacheDir, out, a.replace(/_A\.js$/, '_A.txt'), a.replace(/_A\.js$/, '_B.txt'));
       return write(out, { source: 'CACHED', secs: total, tries, winrate: { A: wa, B: wb }, matters: true, attempts });
     }
   }
+  copyWhy(out, out, '-', '-');
   return write(out, { source: 'NONE', secs: total, tries, matters: false, attempts });
+}
+
+// plain-English line per change; cached pairs keep theirs next to the .js files
+function copyWhy(from, out, a = 'why_A.txt', b = 'why_B.txt') {
+  for (const [src, dst] of [[a, 'why_A.txt'], [b, 'why_B.txt']]) {
+    const f = path.join(from, src);
+    const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n')[0].slice(0, 90) : '';
+    fs.writeFileSync(path.join(out, dst), text);
+  }
 }
 
 function write(out, meta) { fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1)); return meta; }

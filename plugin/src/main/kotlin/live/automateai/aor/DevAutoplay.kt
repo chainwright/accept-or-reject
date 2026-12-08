@@ -67,7 +67,8 @@ class DevAutoplay : ProjectActivity {
 
     private fun snap(f: File) {
         // the top-most showing window: the round dialog when it is open, otherwise the IDE frame
-        val w = Window.getWindows().filter { it.isShowing && it.width > 300 }.lastOrNull() ?: return
+        val shown = Window.getWindows().filter { it.isShowing && it.width > 300 }
+        val w = shown.lastOrNull { it is java.awt.Dialog } ?: shown.lastOrNull { it is java.awt.Frame } ?: return
         val img = BufferedImage(w.width, w.height, BufferedImage.TYPE_INT_ARGB)
         val g = img.createGraphics(); w.paint(g); g.dispose()
         ImageIO.write(img, "png", f)
