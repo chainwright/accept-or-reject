@@ -1,0 +1,131 @@
+// Accept or Reject — arena engine.
+// Two bots fight on a 1-D track for 20 s (200 ticks). Each tick both bots see the same
+// snapshot and return one action. Bot code runs in a fresh vm context every tick, so a bot
+// cannot keep state between ticks (no globals, no properties on its own function).
+//
+// usage: node arena.js <champion.js> <challenger.js> [--seed N] [--json]
+'use strict';
+const fs = require('fs');
+const vm = require('vm');
+
+const TICKS = 200;          // 20 s at 10 ticks/s
+const TRACK = 10;           // track length, units
+const STEP = 0.5;           // move per tick
+const REACH = 1.5;          // attack reach
+const HIT = 10, SHIELDED_HIT = 3;
+const ATTACK_CD = 3, DODGE_CD = 5;
+const CALL_MS = 25;         // per-call time budget
+const ACTIONS = ['forward', 'retreat', 'attack', 'dodge', 'shield'];
+
+function compile(file) {
+  const src = fs.readFileSync(file, 'utf8');
+  // CommonJS shape: the bot does module.exports = { move }.
+  return new vm.Script(`(function(module, exports){${src}\n})(module, module.exports); module.exports.move(me, enemy);`,
+    { filename: file });
+}
+
+function view(self, other) {
+  const distance = Math.abs(self.x - other.x);
+  const near = distance <= REACH;
+  const pub = b => Object.freeze({ hp: b.hp, x: b.x, near, cooldown: b.cd, dodgeCooldown: b.dcd });
+  return { me: pub(self), enemy: pub(other), distance };
+}
+
+function decide(script, self, other) {
+  const v = view(self, other);
+  const me = Object.freeze({ ...v.me, distance: v.distance });
+  const enemy = Object.freeze({ ...v.enemy, distance: v.distance });
+  const ctx = vm.createContext({ module: { exports: {} }, me, enemy,
+    Math: Object.freeze(Object.assign(Object.create(null), Math, { random: () => 0.5 })) });
+  try {
+    const r = script.runInContext(ctx, { timeout: CALL_MS });
+    if (typeof r === 'string' && ACTIONS.includes(r)) return { act: r };
+    return { act: 'idle', err: `illegal ${String(r).slice(0, 30)}` };
+  } catch (e) {
+    return { act: 'idle', err: String(e && e.message || e).slice(0, 80) };
+  }
+}
+
+const DEFAULT_RULES = { shrinkFrom: 120, shrinkRate: 0.04, parry: 2, counter: 15, tiebreak: true, hitChance: 0.8, seed: 1, hp: 150, shieldHit: SHIELDED_HIT, dodgeCd: DODGE_CD };
+
+// small seeded PRNG: the same seed replays the same fight exactly
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+function fight(champFile, challFile, rules = DEFAULT_RULES) {
+  const R = { ...DEFAULT_RULES, ...rules };
+  const s = [compile(champFile), compile(challFile)];
+  const landed = [0, 0];
+  const roll = rng(R.seed);
+  let lo = 0, hi = TRACK;
+  const b = [{ hp: R.hp, x: 0, cd: 0, dcd: 0, riposte: 0, dir: 1 }, { hp: R.hp, x: TRACK, cd: 0, dcd: 0, riposte: 0, dir: -1 }];
+  const ticks = [];
+  const timeouts = [0, 0];
+  let winner = null, reason = 'time';
+  for (let t = 0; t < TICKS; t++) {
+    const d = [decide(s[0], b[0], b[1]), decide(s[1], b[1], b[0])];
+    const ev = [];
+    // 0) late in the fight the walls close in, so nobody can run the clock out
+    if (R.shrinkFrom != null && t >= R.shrinkFrom) { lo = Math.min(lo + R.shrinkRate, TRACK / 2 - 0.5); hi = Math.max(hi - R.shrinkRate, TRACK / 2 + 0.5); }
+    // 1) movement
+    for (let i = 0; i < 2; i++) {
+      const me = b[i];
+      if (d[i].act === 'forward') me.x += STEP * me.dir;
+      if (d[i].act === 'retreat') me.x -= STEP * me.dir;
+      me.x = Math.max(lo, Math.min(hi, me.x));
+    }
+    // bots cannot pass through each other
+    if ((b[1].x - b[0].x) < 0.5) { const mid = (b[0].x + b[1].x) / 2; b[0].x = mid - 0.25; b[1].x = mid + 0.25; }
+    const dodging = [0, 1].map(i => d[i].act === 'dodge' && b[i].dcd === 0);
+    // 2) attacks resolve simultaneously
+    const dmg = [0, 0];
+    for (let i = 0; i < 2; i++) {
+      const j = 1 - i;
+      if (d[i].act !== 'attack') continue;
+      if (b[i].cd > 0) { ev.push(`${i}:attack-on-cooldown`); continue; }
+      b[i].cd = ATTACK_CD + 1; // +1: the end-of-tick decrement below runs this same tick
+      if (Math.abs(b[i].x - b[j].x) > REACH) { ev.push(`${i}:whiff`); continue; }
+      if (dodging[j]) { ev.push(`${j}:dodged`); b[j].riposte = 3; continue; }
+      if (roll() > R.hitChance) { ev.push(`${i}:miss`); continue; }
+      let h = d[j].act === 'shield' ? R.shieldHit : HIT;
+      if (b[i].riposte > 0 && R.counter) { h = d[j].act === 'shield' ? R.shieldHit : R.counter; ev.push(`${i}:counter`); b[i].riposte = 0; }
+      if (d[j].act === 'shield' && R.parry) { b[i].cd += R.parry; ev.push(`${j}:parry`); }
+      dmg[j] += h; landed[i] += h; ev.push(`${i}:hit${h}`);
+    }
+    for (let i = 0; i < 2; i++) {
+      b[i].hp = Math.max(0, b[i].hp - dmg[i]);
+      if (b[i].cd > 0) b[i].cd--; // cooldown always ticks down, spamming attack does not freeze it
+      if (dodging[i]) b[i].dcd = R.dodgeCd; else if (b[i].dcd > 0) b[i].dcd--;
+      if (b[i].riposte > 0 && !(dodging[i] && ev.includes(`${i}:dodged`))) b[i].riposte--;
+      if (d[i].err) { ev.push(`${i}:err ${d[i].err}`); if (/timed out/.test(d[i].err)) timeouts[i]++; }
+    }
+    ticks.push({ t, a: { x: b[0].x, hp: b[0].hp, act: d[0].act }, b: { x: b[1].x, hp: b[1].hp, act: d[1].act }, ev });
+    if (timeouts[0] || timeouts[1]) { // a bot that blows its time budget forfeits at once
+      reason = 'forfeit'; winner = timeouts[1] ? 'champion' : 'challenger'; break;
+    }
+    if (b[0].hp === 0 || b[1].hp === 0) {
+      reason = 'ko';
+      winner = b[0].hp === b[1].hp ? 'champion' : (b[0].hp > b[1].hp ? 'champion' : 'challenger');
+      break;
+    }
+  }
+  if (!winner) {
+    if (b[1].hp !== b[0].hp) winner = b[1].hp > b[0].hp ? 'challenger' : 'champion';
+    else if (R.tiebreak && landed[0] !== landed[1]) { winner = landed[1] > landed[0] ? 'challenger' : 'champion'; reason = 'tiebreak'; }
+    else { winner = 'champion'; reason = 'draw'; } // a true draw keeps the title
+  }
+  return { winner, reason, landed, hp: { champion: b[0].hp, challenger: b[1].hp }, ticks: ticks.length, trace: ticks };
+}
+
+module.exports = { fight, ACTIONS, TICKS, DEFAULT_RULES };
+
+if (require.main === module) {
+  const [champ, chall] = process.argv.slice(2).filter(a => !a.startsWith('--'));
+  const t0 = Date.now();
+  const r = fight(champ, chall);
+  r.ms = Date.now() - t0;
+  if (process.argv.includes('--json')) { console.log(JSON.stringify(r)); }
+  else {
+    const errs = r.trace.flatMap(x => x.ev.filter(e => e.includes('err'))).length;
+    console.log(`${r.winner} by ${r.reason} after ${r.ticks} ticks; hp champ ${r.hp.champion} / chall ${r.hp.challenger}; errors ${errs}; ${r.ms} ms`);
+  }
+}
