@@ -25,13 +25,19 @@ object Qr {
     /** The take-home card (review r6, change 5): a static page that draws the visitor's card from the URL fragment.
      *  No server and no personal data: the fragment never reaches the host. Short keys keep the QR large. */
     const val CARD_URL = "https://automate-ai.live/aor/"
+    const val MAX_URL = 190
     fun card(visitor: Int, tag: String, letter: String, why: String, line: String, outcome: String, champHp: Int, challHp: Int, rival: String): String {
-        val code = line.substringBefore("//").trim().replace(Regex("\\s+"), " ").take(90)
+        val code = line.substringBefore("//").trim().replace(Regex("\\s+"), " ").take(80)
         // encode only what would break the fragment; ' ( ) ? : , stay literal, so the QR stays ~200 bytes (full URL-encoding made it 250)
         fun enc(s: String) = buildString { for (ch in s) append(when {
             ch == ' ' -> "+"; ch in "%&=#+<>\"`" || ch.code > 126 || ch.code < 32 -> java.net.URLEncoder.encode(ch.toString(), Charsets.UTF_8); else -> ch.toString() }) }
-        val parts = listOf("v" to "$visitor", "n" to tag, "k" to letter, "o" to outcome, "s" to "$challHp-$champHp", "r" to rival, "c" to code, "w" to why.take(80))
-        return CARD_URL + "#" + parts.joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+        val head = CARD_URL + "#" + listOf("v" to "$visitor", "n" to tag, "k" to letter, "o" to outcome, "s" to "$challHp-$champHp", "r" to rival, "c" to code)
+            .joinToString("&") { (k, v) -> "$k=${enc(v)}" }
+        // ≤ 190 bytes keeps the QR at version 8 (49 modules); a 269-byte link was version 10 and a camera sim lost it at 300 px.
+        // Junie's sentence gets what is left, cut at a word; if nothing is left, the card still shows the pick.
+        var w = why.trim()
+        while (w.isNotEmpty() && (head + "&w=" + enc(w)).toByteArray().size > MAX_URL) w = w.substringBeforeLast(' ', "").trimEnd(',', ';', ' ')
+        return if (w.isEmpty()) head.take(MAX_URL) else head + "&w=" + enc(w)
     }
 
     fun of(text: String): BufferedImage? = runCatching {
