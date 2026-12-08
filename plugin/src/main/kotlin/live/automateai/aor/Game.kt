@@ -67,6 +67,7 @@ class Game(private val project: Project) : Disposable {
     private var challTrace: LineTrace? = null
     private val challTitle = JBLabel("  CHALLENGER").apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.CORAL }
     val root = JPanel(BorderLayout())
+    val ticker = JPanel(BorderLayout(16, 0))
 
     /** Called once on the UI thread when the game is first shown. */
     fun start() {
@@ -98,7 +99,7 @@ class Game(private val project: Project) : Disposable {
             add(head.apply { border = javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12) }, BorderLayout.NORTH); add(comp, BorderLayout.CENTER)
         }
         val editors = JBSplitter(false, 0.5f).apply { firstComponent = pane(title, ed.component).also { champPane = it }; secondComponent = pane(challTitle, challHost.apply { isOpaque = false; add(ced.component, BorderLayout.CENTER) }) }
-        val ticker = JPanel(BorderLayout(16, 0)).apply {
+        ticker.apply {
             background = Color(0xFFD23D); border = javax.swing.BorderFactory.createEmptyBorder(10, 24, 10, 24)
             add(JPanel(java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 12, 0)).apply { isOpaque = false; add(liveChip); add(junieNote.apply { foreground = Booth.STAGE; font = Booth.mono(Font.BOLD, 20f) }) }, BorderLayout.WEST)
             add(recent, BorderLayout.CENTER)
@@ -107,6 +108,9 @@ class Game(private val project: Project) : Disposable {
         root.background = Booth.STAGE
         // in the real IDE frame the toolbar, tab row and status bar take ~120 px: the arena gets a larger share so the pop words keep their size (08.12 run31)
         root.add(JBSplitter(true, if (System.getProperty("aor.frame") == "ide") 0.54f else 0.46f).apply { firstComponent = arena; secondComponent = editors }, BorderLayout.CENTER)
+        // the IDE status bar keeps its native height (08.12 run36: a 64-px ticker was clipped to ~20 px), so the big ticker stays at the bottom
+        // of the arena tab and a native-height mirror goes into the status bar (TickerWidget, AD_R2 §6 fallback). The staff-only button leaves the visitor's view.
+        if (System.getProperty("aor.frame") == "ide") nextButton.isVisible = false
         root.add(ticker, BorderLayout.SOUTH)
         // at the booth there is no button to find: A, B or Space starts the next round
         for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
@@ -116,6 +120,9 @@ class Game(private val project: Project) : Disposable {
         prepareNext()
         arena.setBanner("GET READY", "Junie is writing the first pair…", Booth.MUTED)
     }
+
+    /** One line for the IDE status bar: Junie's state and the last results. */
+    fun statusLine(): String = "${liveChip.text.trim()} · ${junieNote.text.replace("Junie is ", "").trim()}   ${recent.text}"
 
     private fun showChampion(newLine: Int?) {
         title.text = "♛ $champName · bot.js · ${if (reign == 0) "new title" else "defended ×$reign"}"

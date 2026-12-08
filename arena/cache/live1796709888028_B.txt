@@ -1,1 +1,0 @@
-Evade attacks when close instead of raising shield.

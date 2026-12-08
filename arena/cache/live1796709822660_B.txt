@@ -1,1 +1,0 @@
-Raise shield against ready attacks when close.

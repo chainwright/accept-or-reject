@@ -1,1 +1,0 @@
-Dodge incoming strikes instead of blocking when enemy can attack.
