@@ -12,3 +12,4 @@ git -C "$P" init -q -b main
 git -C "$P" add -A
 git -C "$P" -c user.name="Accept or Reject" -c user.email="booth@localhost" commit -q -m "Booth champion"
 echo "$P"
+echo "run with -PaorHome=$(cd "$(dirname "$0")/.." && pwd)/arena (the booth folder has no arena/; without it every pair fails: 08.12 r5 run)"
