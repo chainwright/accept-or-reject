@@ -7,6 +7,7 @@
 'use strict';
 const fs = require('fs');
 const vm = require('vm');
+const util = require('util');
 
 const TICKS = 200;          // 20 s at 10 ticks/s
 const TRACK = 10;           // track length, units
@@ -24,12 +25,30 @@ function instrument(src) {
     l.replace(/(['"])(forward|retreat|attack|dodge|shield)\1/g, (m, q, a, off) => `(__aorHit(${i + 1},${off}),${m})`)).join('\n');
 }
 
+// Everything the bot can touch is made INSIDE its context: the snapshot arrives as a JSON string and is parsed there, and the
+// result leaves as one primitive string built by our wrapper. 08.12 break-it bench: with me/enemy/module/__aorHit/Math made in
+// the host, `me.constructor.constructor('return process')()` reached the real process (process.exit killed the arena and
+// the lane); a returned or thrown object whose toString/message never returns hung the host outside the 25-ms budget; a
+// promise job ran after the budget and hung it too; and Math had no functions (Math's props are not enumerable).
 function compile(file) {
   const src = instrument(fs.readFileSync(file, 'utf8'));
   // CommonJS shape: the bot does module.exports = { move }.
-  return new vm.Script(`(function(module, exports){${src}\n})(module, module.exports); module.exports.move(me, enemy);`,
-    { filename: file });
+  try { return new vm.Script(wrap(src), { filename: file }); }
+  catch (e) {   // a file that does not parse idles every tick with the reason, instead of crashing the arena (and the lane with it)
+    return new vm.Script(`'err\\u0000' + ${JSON.stringify('syntax: ' + String(e && e.message).slice(0, 60))}`);
+  }
 }
+const wrap = src => `(function () {
+var __aorF = '', __aorS = JSON.parse(__aorSnap), me = Object.freeze(__aorS.me), enemy = Object.freeze(__aorS.enemy);
+Math.random = function () { return 0.5; }; Object.freeze(Math);
+var module = { exports: {} }, __aorHit = function (l, c) { __aorF = l + ':' + c; };
+try {
+(function (module, exports, me, enemy, __aorHit) {${src}
+})(module, module.exports, me, enemy, __aorHit);
+var r = module.exports.move(me, enemy);
+return typeof r === 'string' ? 'ok\u0000' + r + '\u0000' + __aorF : 'bad\u0000' + typeof r;
+} catch (e) { var m = 'threw'; try { m = e instanceof Error ? String(e.message) : 'threw ' + typeof e; } catch (e2) {} return 'err\u0000' + m; }
+})()`;
 
 function view(self, other) {
   const distance = Math.abs(self.x - other.x);
@@ -42,18 +61,22 @@ function view(self, other) {
 
 function decide(script, self, other) {
   const v = view(self, other);
-  const me = Object.freeze({ ...v.me, distance: v.distance });
-  const enemy = Object.freeze({ ...v.enemy, distance: v.distance });
-  let fired = null;
-  const ctx = vm.createContext({ module: { exports: {} }, me, enemy, __aorHit: (l, c) => { fired = `${l}:${c}`; },
-    Math: Object.freeze(Object.assign(Object.create(null), Math, { random: () => 0.5 })) });
+  const snap = JSON.stringify({ me: { ...v.me, distance: v.distance }, enemy: { ...v.enemy, distance: v.distance } });
+  // afterEvaluate: promise jobs run inside the same time budget, not after it on the host's queue
+  const ctx = vm.createContext({ __aorSnap: snap }, { microtaskMode: 'afterEvaluate' });
+  let r;
   try {
-    const r = script.runInContext(ctx, { timeout: CALL_MS });
-    if (typeof r === 'string' && ACTIONS.includes(r)) return { act: r, line: fired };
-    return { act: 'idle', err: `illegal ${String(r).slice(0, 30)}` };
+    r = script.runInContext(ctx, { timeout: CALL_MS });
   } catch (e) {
-    return { act: 'idle', err: String(e && e.message || e).slice(0, 80) };
+    // read only an own data property of a real error (the timeout one): a getter or a proxy would run bot code with no budget
+    const d = !util.types.isProxy(e) && util.types.isNativeError(e) ? Object.getOwnPropertyDescriptor(e, 'message') : null;
+    return { act: 'idle', err: d && typeof d.value === 'string' ? d.value.slice(0, 80) : 'threw' };
   }
+  if (typeof r !== 'string') return { act: 'idle', err: `illegal ${typeof r}` };
+  const [kind, a, line] = r.split('\u0000');
+  if (kind === 'ok' && ACTIONS.includes(a)) return { act: a, line: line || null };
+  if (kind === 'err') return { act: 'idle', err: String(a).slice(0, 80) };
+  return { act: 'idle', err: `illegal ${String(kind === 'ok' ? a : a || kind).slice(0, 30)}` };
 }
 
 // A champion that keeps the title gets tired: each defense costs it TIRED_STEP hp at the start of the next fight (up to TIRED_MAX

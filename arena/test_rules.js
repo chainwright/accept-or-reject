@@ -36,5 +36,21 @@ const p = lane.synth(turtle, out);
 ok(p && Math.abs(p.winrate.A - p.winrate.B) >= 0.4, `AUTO pair matters against a tired turtle (${p && JSON.stringify(p.winrate)})`);
 ok(p && fs.readFileSync(path.join(out, 'why_A.txt'), 'utf8').length > 10, 'AUTO pair has a plain sentence');
 
+// sandbox (08.12 break-it bench): nothing the bot touches comes from the host, nothing it returns or throws runs outside its budget
+const raw = (name, src) => { const f = path.join(tmp, name + '.js'); fs.writeFileSync(f, src); return f; };
+const esc = bot('esc', ["typeof me.constructor.constructor('return process')().pid === 'number' ? 'attack' :", "'forward'"]);
+ok(fight(starter, esc, { seed: 1 }).trace.every(t => t.b.act !== 'attack'), 'me.constructor.constructor does not reach the host process');
+const esc2 = bot('esc2', ["typeof __aorHit.constructor('return process')().pid === 'number' ? 'attack' :", "'forward'"]);
+ok(fight(starter, esc2, { seed: 1 }).trace.every(t => t.b.act !== 'attack'), 'the hit hook does not reach the host process');
+for (const [name, src] of [['toString that never returns', "function move() { return { toString() { while (true) {} } }; }\nmodule.exports = { move };\n"],
+  ['thrown object whose message never returns', "function move() { throw { get message() { while (true) {} } }; }\nmodule.exports = { move };\n"],
+  ['promise job that never ends', "function move() { Promise.resolve().then(() => { while (true) {} }); return 'attack'; }\nmodule.exports = { move };\n"]]) {
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'arena.js'), starter, raw('h' + name.length, src)], { timeout: 15000, encoding: 'utf8' });
+  ok(r.status === 0 && /^champion by (forfeit|ko)/.test(r.stdout), `a bot with a ${name} cannot hang the arena (${r.signal || r.stdout.trim().slice(0, 40)})`);
+}
+let syn; try { syn = fight(starter, raw('syn', "function move( { return 'attack' }\nmodule.exports = { move };\n"), { seed: 1 }); } catch (e) { syn = null; }
+ok(syn && syn.winner === 'champion' && syn.trace[0].ev.some(e => e.startsWith('1:err syntax')), 'a bot that does not parse idles with the reason, the arena does not crash');
+ok(!fight(bot('mathy', ["Math.abs(me.x - enemy.x) <= 1.5 ? 'attack' :", "'forward'"]), starter, { seed: 1 }).trace.some(t => t.ev.some(e => e.startsWith('0:err'))), 'Math.abs works inside a bot');
+
 console.log(fails ? `${fails} FAILED` : 'all rules hold');
 process.exit(fails ? 1 : 0);
