@@ -12,6 +12,7 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow id="Accept or Reject" anchor="bottom" factoryClass="live.automateai.aor.GameToolWindowFactory"/>
+        <fileEditorProvider implementation="live.automateai.aor.ArenaEditorProvider"/>
         <postStartupActivity implementation="live.automateai.aor.DevAutoplay"/>
     </extensions>
     <actions>

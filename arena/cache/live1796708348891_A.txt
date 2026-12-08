@@ -1,1 +1,0 @@
-Attack immediately when in range whenever weapon is ready.

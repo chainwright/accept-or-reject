@@ -108,9 +108,8 @@ class Game(private val project: Project) : Disposable {
         root.add(JBSplitter(true, 0.46f).apply { firstComponent = arena; secondComponent = editors }, BorderLayout.CENTER)
         root.add(ticker, BorderLayout.SOUTH)
         // at the booth there is no button to find: A, B or Space starts the next round
-        for ((k, letter) in listOf(java.awt.event.KeyEvent.VK_A to 1, java.awt.event.KeyEvent.VK_B to 2, java.awt.event.KeyEvent.VK_SPACE to 0))
-            root.registerKeyboardAction({ if (choosing != null) { if (letter > 0) pick(letter) } else if (nextButton.isEnabled) playRound() },
-                javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+        for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
+            root.registerKeyboardAction({ press(k) }, javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
         idle.start()
         showChampion(null)
         prepareNext()
@@ -160,6 +159,12 @@ class Game(private val project: Project) : Disposable {
     private var choosing: ((Int) -> Unit)? = null
     private var champPane: JPanel? = null
     private var hunkRows: List<Int> = emptyList()
+
+    /** The only booth keys: A or B picks during the choice; A, B or Space starts the next round otherwise. */
+    fun press(keyCode: Int) {
+        val letter = when (keyCode) { java.awt.event.KeyEvent.VK_A -> 1; java.awt.event.KeyEvent.VK_B -> 2; java.awt.event.KeyEvent.VK_SPACE -> 0; else -> return }
+        if (choosing != null) { if (letter > 0) pick(letter) } else if (nextButton.isEnabled) playRound()
+    }
 
     /** A or B from the booth keyboard (or dev autoplay) while the choice is on screen. */
     fun pick(k: Int) { choosing?.invoke(k) }

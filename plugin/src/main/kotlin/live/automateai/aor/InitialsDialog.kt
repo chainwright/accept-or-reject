@@ -37,6 +37,7 @@ class InitialsDialog(parent: java.awt.Component, private val visitor: Int, priva
         setUndecorated(true)
         init()
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keys)
+        showing = true
         tick.start()
     }
 
@@ -77,8 +78,13 @@ class InitialsDialog(parent: java.awt.Component, private val visitor: Int, priva
     override fun createCenterPanel(): JComponent = pane
     override fun createActions(): Array<Action> = emptyArray()
     override fun dispose() {
-        tick.stop()
+        tick.stop(); showing = false
         KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(keys)
         super.dispose()
+    }
+
+    companion object {
+        /** The booth input lock lets letters, Enter and Backspace through while a champion types initials. */
+        @Volatile var showing = false
     }
 }

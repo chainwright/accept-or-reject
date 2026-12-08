@@ -18,8 +18,11 @@ import javax.swing.WindowConstants
  */
 object Kiosk {
     private var frame: JFrame? = null
+    private var ideMode: IdeBooth? = null
 
+    /** -Daor.frame=ide: the booth runs in the real IntelliJ main window (review r2 #1, behind a toggle); default is the kiosk window. */
     fun open(project: Project) {
+        if (System.getProperty("aor.frame") == "ide") { if (ideMode == null) ideMode = IdeBooth(project).also { it.open() }; return }
         if (frame != null) return
         val game = Game.of(project)
         if (game.root.componentCount == 0) game.start()
@@ -42,6 +45,7 @@ object Kiosk {
     }
 
     fun close() {
+        ideMode?.let { ideMode = null; it.close(); return }
         val f = frame ?: return
         frame = null
         f.contentPane = javax.swing.JPanel()
@@ -49,6 +53,58 @@ object Kiosk {
     }
 
     private fun anyDialogOpen() = java.awt.Window.getWindows().any { it is java.awt.Dialog && it.isShowing }
+}
+
+/**
+ * Booth in the real IDE frame: the arena opens as an editor tab, tool windows are hidden, the frame goes full screen,
+ * and an input lock at the event-queue level makes all real chrome look-only (review r2 #3: "ships with #1 or #1 doesn't ship").
+ * Only A, B, Space and the staff chord Ctrl+Alt+Shift+Q get through; letters, Enter and Backspace too while a champion types initials.
+ */
+private class IdeBooth(private val project: Project) {
+    private val lock = com.intellij.openapi.util.Disposer.newDisposable("aor-booth-lock")
+    private val file = ArenaFile(project)
+    private var hidden = emptyList<String>()
+    private var openBefore = emptyList<com.intellij.openapi.vfs.VirtualFile>()
+    private val doubleKeys = listOf("SearchEverywhere", "RunAnything", "GotoAction")
+
+    fun open() {
+        val game = Game.of(project)
+        if (game.root.componentCount == 0) game.start()
+        val fem = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
+        openBefore = fem.openFiles.toList()
+        fem.openFile(file, true)
+        openBefore.forEach { fem.closeFile(it) }
+        val twm = com.intellij.openapi.wm.ToolWindowManager.getInstance(project)
+        hidden = twm.toolWindowIds.filter { twm.getToolWindow(it)?.isVisible == true }
+        hidden.forEach { twm.getToolWindow(it)?.hide() }
+        (com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx)?.toggleFullScreen(true)
+        if (System.getProperty("aor.nolock") != "true")   // nolock: dev control run for the lock test only
+            com.intellij.ide.IdeEventQueue.getInstance().addDispatcher(com.intellij.ide.IdeEventQueue.EventDispatcher { e -> filter(e, game) }, lock)
+        // double Shift / double Ctrl are caught by the IDE's own handler before any plugin dispatcher (08.12 lock test): switch them off for the booth
+        if (System.getProperty("aor.nolock") != "true") doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().suppressAction(it) }
+    }
+
+    private fun filter(e: java.awt.AWTEvent, game: Game): Boolean {
+        if (e is java.awt.event.KeyEvent) {
+            val staff = KeyEvent.CTRL_DOWN_MASK or KeyEvent.ALT_DOWN_MASK or KeyEvent.SHIFT_DOWN_MASK
+            if (e.keyCode == KeyEvent.VK_Q && (e.modifiersEx and staff) == staff) { if (e.id == KeyEvent.KEY_PRESSED) Kiosk.close(); return true }
+            if (InitialsDialog.showing && (e.keyCode in KeyEvent.VK_A..KeyEvent.VK_Z || e.keyCode == KeyEvent.VK_ENTER || e.keyCode == KeyEvent.VK_BACK_SPACE || e.id == KeyEvent.KEY_TYPED)) return false
+            if (e.id == KeyEvent.KEY_PRESSED && e.modifiersEx == 0) game.press(e.keyCode)
+            return true
+        }
+        return e is java.awt.event.MouseEvent   // clicks, wheel, drags, hover: none reach the IDE
+    }
+
+    fun close() {
+        com.intellij.openapi.util.Disposer.dispose(lock)
+        doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().unsuppressAction(it) }
+        (com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx)?.toggleFullScreen(false)
+        val fem = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
+        openBefore.forEach { fem.openFile(it, false) }
+        fem.closeFile(file)
+        val twm = com.intellij.openapi.wm.ToolWindowManager.getInstance(project)
+        hidden.forEach { twm.getToolWindow(it)?.show() }
+    }
 }
 
 class KioskAction : AnAction("Accept or Reject: Booth Mode") {

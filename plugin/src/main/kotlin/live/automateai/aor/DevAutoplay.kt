@@ -37,6 +37,54 @@ class DevAutoplay : ProjectActivity {
                 }
             }.apply { isDaemon = true }.start()
         }
+        // -Daor.locktest=true: the input lock (review r2 #3) against synthetic clicks and keys posted to the real event queue, no real mouse
+        if (System.getProperty("aor.locktest") == "true") Thread {
+            waitForGame(project); Thread.sleep(4000)
+            fun windows() = Window.getWindows().count { it.isShowing }
+            val before = windows()
+            Window.getWindows().filter { it.isShowing }.forEach { w -> thisLogger().warn("AOR locktest: before ${w.javaClass.simpleName} ${w.width}x${w.height}") }
+            SwingUtilities.invokeAndWait {
+                val frame = com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project) ?: return@invokeAndWait
+                val q = java.awt.Toolkit.getDefaultToolkit().systemEventQueue
+                val t = System.currentTimeMillis()
+                // clicks at the project widget, the version-control widget, the tab close cross and the settings gear
+                for ((x, y) in listOf(110 to 15, 220 to 15, 176 to 46, 1278 to 15).map { (x, y) -> x * frame.width / 1400 to y * frame.height / 787 }) {
+                    val c = SwingUtilities.getDeepestComponentAt(frame, x, y) ?: frame
+                    thisLogger().warn("AOR locktest: click ($x,$y) of ${frame.width}x${frame.height} -> ${c.javaClass.name} ${(c as? javax.swing.JComponent)?.toolTipText ?: ""}")
+                    val p = SwingUtilities.convertPoint(frame, x, y, c)
+                    for (id in listOf(java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED, java.awt.event.MouseEvent.MOUSE_CLICKED))
+                        q.postEvent(java.awt.event.MouseEvent(c, id, t, java.awt.event.InputEvent.BUTTON1_DOWN_MASK, p.x, p.y, 1, false, java.awt.event.MouseEvent.BUTTON1))
+                }
+                // Double Shift (Search Everywhere) and Cmd+, (Settings)
+                val f = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: frame
+                for (i in 0 until 2) {
+                    q.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_PRESSED, t, java.awt.event.InputEvent.SHIFT_DOWN_MASK, java.awt.event.KeyEvent.VK_SHIFT, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+                    q.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_RELEASED, t, 0, java.awt.event.KeyEvent.VK_SHIFT, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+                }
+                for (i in 0 until 2) {   // double Ctrl (Run Anything)
+                    q.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_PRESSED, t, java.awt.event.InputEvent.CTRL_DOWN_MASK, java.awt.event.KeyEvent.VK_CONTROL, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+                    q.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_RELEASED, t, 0, java.awt.event.KeyEvent.VK_CONTROL, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+                }
+                q.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_PRESSED, t, java.awt.event.InputEvent.META_DOWN_MASK, java.awt.event.KeyEvent.VK_COMMA, ','))
+            }
+            Thread.sleep(3000)
+            val open = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFiles.map { it.name }
+            fun texts(c: java.awt.Container): List<String> = c.components.flatMap { ch -> listOfNotNull((ch as? javax.swing.JLabel)?.text, (ch as? AbstractButton)?.text) + (if (ch is java.awt.Container) texts(ch) else emptyList()) }
+            Window.getWindows().filter { it.isShowing }.forEach { w -> thisLogger().warn("AOR locktest: window ${w.javaClass.simpleName} ${w.width}x${w.height} texts=${texts(w).filter { it.isNotBlank() }.take(8)}") }
+            // booth keys must still get through: wait for a pair, Space starts the round, A picks
+            val game = Game.of(project)
+            for (i in 0 until 60) { if (game.nextButton.isEnabled) break; Thread.sleep(1000) }
+            fun key(code: Int) = SwingUtilities.invokeAndWait {
+                val f = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner ?: com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project)!!
+                java.awt.Toolkit.getDefaultToolkit().systemEventQueue.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0, code, java.awt.event.KeyEvent.CHAR_UNDEFINED))
+            }
+            val ready = game.nextButton.isEnabled
+            key(java.awt.event.KeyEvent.VK_SPACE); Thread.sleep(1500)
+            val choiceShown = game.arena.choice != null
+            key(java.awt.event.KeyEvent.VK_A); Thread.sleep(1500)
+            thisLogger().warn("AOR locktest: keys ready=$ready space->choice=$choiceShown A->picked=${game.arena.choice == null || game.arena.choice?.picked == 1}")
+            thisLogger().warn("AOR locktest: windows before=$before after=${windows()} popups=${Window.getWindows().filter { it.isShowing && it != com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project) }.map { it.javaClass.simpleName + ":" + it.name }} open=$open")
+        }.start()
         Thread {
             val game = waitForGame(project)
             var played = 0; var step = 0
