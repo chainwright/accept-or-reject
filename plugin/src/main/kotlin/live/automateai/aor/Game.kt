@@ -41,8 +41,9 @@ class Game(private val project: Project) : Disposable {
     private val champion = File(dir, "bot.js")
     private val work = File(dir, ".aor").apply { mkdirs() }
     private val history = File(work, "history.log")
-    private var round = history.takeIf { it.exists() }?.readLines()?.count { it.contains("winner=") } ?: 0
-    private var reign = 0
+    private val journal get() = history.takeIf { it.exists() }?.readLines().orEmpty()
+    private var round = Journal.rounds(journal)
+    private var reign = Journal.reign(journal)   // survives an IDE restart: the champion stays as tired as it was
     private var next: CompletableFuture<Offer?>? = null
     private var lastFight = "No fight yet: the bot walks forward and attacks when near."
     private var fighting = false
@@ -113,12 +114,7 @@ class Game(private val project: Project) : Disposable {
 
     private fun showChampion(newLine: Int?) {
         title.text = "♛ $champName · bot.js · ${if (reign == 0) "new title" else "defended ×$reign"}"
-        val names = history.takeIf { it.exists() }?.readLines().orEmpty().filter { it.contains(" crowned") }
-            .associate { Regex("visitor=(\\d+)").find(it)?.groupValues?.get(1) to Regex("name=(\\S+)").find(it)?.groupValues?.get(1) }
-        val lines = history.takeIf { it.exists() }?.readLines()?.filter { it.contains("winner=") }?.takeLast(5)?.reversed().orEmpty().map {
-            val v = Regex("visitor=(\\d+)").find(it)?.groupValues?.get(1); val w = Regex("winner=(\\w+)").find(it)?.groupValues?.get(1)
-            "#$v ${names[v]?.let { "$it " } ?: ""}${if (w == "challenger") "TOOK THE TITLE" else "lost"}"
-        }
+        val lines = Journal.ticker(journal)
         recent.text = if (lines.isEmpty()) "NO CODING · PRESS A OR B · BEAT THE CHAMPION" else lines.joinToString("   ·   ")
         val ed = editor ?: return
         champTrace?.reset()
