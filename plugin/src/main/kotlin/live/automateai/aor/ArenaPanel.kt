@@ -64,6 +64,7 @@ class ArenaPanel : JPanel() {
     private var flash = 0.0
     private var hold = 0                           // hit-stop: ticks to freeze
     private var trailA = 150.0; private var trailB = 150.0
+    private var restHpA = 150
     private var frame = 0
     private data class Spark(var x: Double, var y: Double, var vx: Double, var vy: Double, var life: Int, val c: Color)
     private val sparks = ArrayList<Spark>()
@@ -142,9 +143,9 @@ class ArenaPanel : JPanel() {
     fun stopAttract() { attract?.stop(); attract = null; attractText = null }
 
     /** The header between fights (fan loop, review r2): the current champion by name, and who is next. */
-    fun setHeader(champ: String, champSubline: String, chall: String, challSubline: String) {
-        champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline
-        i = -1; winnerSide = 0; repaint()   // between fights: full bars, no winner mark (review r3: the new name sat over the old fight's bars)
+    fun setHeader(champ: String, champSubline: String, chall: String, challSubline: String, champHp: Int = 150) {
+        champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline; restHpA = champHp
+        i = -1; winnerSide = 0; trailA = champHp.toDouble(); repaint()   // between fights: full bars, no winner mark (review r3: the new name sat over the old fight's bars)
     }
     /** Result screen: 1 champion side won, 2 challenger side won; the bars stay frozen at the final hp. */
     var winnerSide = 0
@@ -243,7 +244,7 @@ class ArenaPanel : JPanel() {
         val pad = px(24)
 
         // header: names, sub-lines, boxed timer, mirrored hp bars with a white damage trail
-        val hpA = t?.ahp ?: 150; val hpB = t?.bhp ?: 150
+        val hpA = t?.ahp ?: restHpA; val hpB = t?.bhp ?: 150   // between fights a tired champion's bar already shows what it starts on (review r5: TIRED −8 HP over a full bar)
         g.font = Booth.mono(Font.BOLD, px(56).toFloat()); g.color = Booth.GOLD
         g.drawString("♛ $champLabel", pad, px(64))
         g.font = Booth.mono(Font.BOLD, px(20).toFloat()); g.color = Booth.MUTED
@@ -323,8 +324,12 @@ class ArenaPanel : JPanel() {
         fun xOf(x: Double) = ax + px(40) + (x / 10.0 * inner).toInt()
         val xa = xOf(t.ax); val xb = xOf(t.bx).coerceAtLeast(xa + block + px(8))
         lastXa = xa; lastXb = xb; lastFloor = floorY; lastBlock = block
-        fighter(g, xa, floorY - block, block, Booth.GOLD, t.aact, left = true, s = s)
-        fighter(g, xb, floorY - block, block, Booth.CORAL, t.bact, left = false, s = s)
+        // while an event word is up, both action labels come from the tick it belongs to (review r5: DODGED over ATTACK/ATTACK,
+        // because the word stays one tick longer than its actions)
+        val popOn = pop != null && popFrames < 24 && i - popTick in 0..1 && attractText == null
+        val acts = if (popOn) ticks.getOrNull(popTick) ?: t else t
+        fighter(g, xa, floorY - block, block, Booth.GOLD, acts.aact, left = true, s = s)
+        fighter(g, xb, floorY - block, block, Booth.CORAL, acts.bact, left = false, s = s)
         // hp lost with no blow landed = the stall rule bleeding a bot that has not swung: say so under that bot (review r4)
         ticks.getOrNull(i - 1)?.let { prev ->
             g.font = Booth.mono(Font.BOLD, px(26).toFloat()); g.color = Booth.MUTED

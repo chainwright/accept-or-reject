@@ -41,6 +41,7 @@ class Game(private val project: Project) : Disposable {
     private val champion = File(dir, "bot.js")
     private val work = File(dir, ".aor").apply { mkdirs() }
     private val history = File(work, "history.log")
+    private var lastQrText: String? = null
     private val journal get() = history.takeIf { it.exists() }?.readLines().orEmpty()
     private var round = Journal.rounds(journal)
     private var reign = Journal.reign(journal)   // survives an IDE restart: the champion stays as tired as it was
@@ -57,7 +58,7 @@ class Game(private val project: Project) : Disposable {
     /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
     private var resultUntil = 0L
     val readyForNext get() = nextButton.isEnabled && System.currentTimeMillis() >= resultUntil
-    private fun headerBetweenFights() = arena.setHeader(champName, reignLine(), "NEXT: YOU", "")   // the big A/B keys under it say it (review r4: 20-px line too small for 2 m)
+    private fun headerBetweenFights() = arena.setHeader(champName, reignLine(), "NEXT: YOU", "", 150 - Engine.tired(reign))   // the big A/B keys under it say it (review r4: 20-px line too small for 2 m)
     val listeners = mutableListOf<() -> Unit>()
 
     val arena = ArenaPanel()
@@ -177,7 +178,10 @@ class Game(private val project: Project) : Disposable {
                 writing?.stop()
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
-                       junieNote.text = "Next pair ready (Junie took ${"%.0f".format(offer.secs)} s)"
+                       junieNote.text = when (offer.source) {   // say where the pair came from (review r5: CACHED pairs said "Junie took 8 s")
+                           "LIVE" -> "Next pair ready · Junie wrote it in ${"%.0f".format(offer.secs)} s"
+                           "CACHED" -> "Next pair ready · written by Junie earlier, tested here"
+                           else -> "Next pair ready · tested by the arena" }
                        if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true); headerBetweenFights() }; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
@@ -343,7 +347,7 @@ class Game(private val project: Project) : Disposable {
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "no blow in 5 s · $champName keeps the title", Booth.MUTED)
                     else arena.setBanner("$champName DEFENDS ×$reign", "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
-                    arena.qrCaption = "VISITOR $round · SCAN YOUR PICK"; arena.qr = Qr.of(Qr.change(round, letter, why, Engine.changedLine(oldChampion, challenger)))
+                    lastQrText = Qr.change(round, letter, why, Engine.changedLine(oldChampion, challenger)); arena.qrCaption = "VISITOR $round · SCAN YOUR PICK"; arena.qr = Qr.of(lastQrText!!)
                     // result screen: bars frozen at the final hp, the winner marked; the between-fights header only after the 6-s hold
                     arena.winnerWord = if (r.reason == "standoff") "HOLDS" else "WINNER"
                     arena.winnerSide = if (r.challengerWon) 2 else 1
@@ -359,13 +363,25 @@ class Game(private val project: Project) : Disposable {
         }
     }
 
+    /** Every name that has held the title here, the starter included. */
+    private fun takenNames(): Set<String> =
+        (Journal.names(if (history.exists()) history.readLines() else emptyList()).values + "KAI").toSet()
+
+    /** Two visitors who type the same initials get ZED and ZED2, so the ticker and the QR never mix them up (review r5). */
+    private fun unique(initials: String, taken: Set<String>): String =
+        if (initials !in taken) initials else (2..99).map { "$initials$it" }.first { it !in taken }
+
     /** The winner types initials; the name goes on the title, into the ticker, and next to the winning line in the code. */
     private fun crown(visitor: Int, why: String, line: Int?) {
         crowning = true; nextButton.isEnabled = false
         val dlg = InitialsDialog(root, visitor, why)
-        if (System.getProperty("aor.autoplay") != null) javax.swing.Timer(1500) { dlg.typeForTest(listOf("MAY", "ZED", "KAI", "ROX", "JUN").random()) }.apply { isRepeats = false }.start()
+        val taken = takenNames()
+        // test tags: plain first names, none of them a game character (review r5: "ZED" three times, and Zed is a League champion)
+        if (System.getProperty("aor.autoplay") != null) javax.swing.Timer(1500) { dlg.typeForTest((listOf("AMY", "BEN", "DOT", "EVE", "IVY", "LEO", "RAY", "SAM").filter { it !in taken }.ifEmpty { listOf("AMY") }).random()) }.apply { isRepeats = false }.start()
         dlg.show()
-        champName = dlg.initials
+        champName = unique(dlg.initials, taken)
+        // the QR carries the winner's tag too, so caption, payload and ticker name the same player (review r5: "VISITOR 2" vs ZED)
+        lastQrText?.let { arena.qrCaption = "$champName · VISITOR $visitor · SCAN YOUR PICK"; arena.qr = Qr.of(it.replaceFirst("visitor $visitor,", "visitor $visitor ($champName),")) }
         nameFile.writeText(champName)
         history.appendText("${Instant.now()} visitor=$visitor name=$champName crowned\n")
         val ed = editor

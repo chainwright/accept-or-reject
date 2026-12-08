@@ -14,7 +14,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), { execFile
 
 const SEEDS = [11, 12, 13, 14, 15];
 const MATTERS = 0.4;
-const JUNIE_TIMEOUT_MS = 25000;   // one try; Junie answers in 13–21 s (07.12 bench), the visitor should never wait much longer than a fight
+const JUNIE_TIMEOUT_MS = +(process.env.JUNIE_TIMEOUT_MS || 45000);   // 07.12 bench 13–21 s; 08.12 the same task took 20–36 s (3/3 ok) and 25 s cut most runs → every pair CACHED. The pair is prepared during the fight + 6-s result, so 45 s rarely shows; the cache still covers a miss
 const RETRY_IF_UNDER_S = 25;       // a second try only if the first one came back quickly
 
 const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting report on the champion: ${scout} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code>. Offer two DIFFERENT tactics that return DIFFERENT actions in their changed line (e.g. one shield, the other dodge); both bots must keep trading blows, never a plan that only runs away or only blocks; at least one must directly counter what the scouting report says the champion does most, and at least one must answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, guardBroken (true when that bot has held its shield too long and it no longer blocks), distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
@@ -52,6 +52,8 @@ function scout(champ) {
 }
 
 function askJunie(champ, last, report) {
+  // without a token Junie exits at once and every pair falls back to the cache, which looked like "missing file" (08.12 r5 runs)
+  if (!process.env.JUNIE_TOKEN) console.error('AOR lane: JUNIE_TOKEN is not set; Junie cannot write live pairs');
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-'));
   fs.copyFileSync(champ, path.join(work, 'bot.js'));
   const t0 = Date.now();
