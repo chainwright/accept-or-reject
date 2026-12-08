@@ -4,7 +4,8 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /** One tick of a fight as the arena reports it. Champion is "a", challenger is "b". */
-data class Tick(val ax: Double, val ahp: Int, val aact: String, val bx: Double, val bhp: Int, val bact: String, val events: List<String>)
+/** aLine/bLine: "line:col" of the branch that produced the move (null if unknown). */
+data class Tick(val ax: Double, val ahp: Int, val aact: String, val bx: Double, val bhp: Int, val bact: String, val events: List<String>, val aLine: String? = null, val bLine: String? = null)
 
 data class FightResult(val winner: String, val reason: String, val champHp: Int, val challHp: Int, val ticks: List<Tick>) {
     val challengerWon get() = winner == "challenger"
@@ -32,7 +33,7 @@ object Engine {
         val head = lines.first { it.startsWith("RESULT ") }.split(" ")
         val ticks = lines.filter { it.startsWith("T ") }.map {
             val f = it.split(" ")
-            Tick(f[1].toDouble(), f[2].toInt(), f[3], f[4].toDouble(), f[5].toInt(), f[6], if (f[7] == "-") emptyList() else f[7].split(","))
+            Tick(f[1].toDouble(), f[2].toInt(), f[3], f[4].toDouble(), f[5].toInt(), f[6], if (f[7] == "-") emptyList() else f[7].split(","), f.getOrNull(8)?.takeIf { it != "-" }, f.getOrNull(9)?.takeIf { it != "-" })
         }
         return FightResult(head[1], head[2], head[3].toInt(), head[4].toInt(), ticks)
     }

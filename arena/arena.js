@@ -17,8 +17,15 @@ const ATTACK_CD = 3, DODGE_CD = 5;
 const CALL_MS = 25;         // per-call time budget
 const ACTIONS = ['forward', 'retreat', 'attack', 'dodge', 'shield'];
 
+// Every action literal becomes (__aorHit(line, col), 'x'), so only the branch that was actually evaluated reports itself.
+// The booth uses this to light up the exact line (and column) that drove each move. Line numbers match the bot file.
+function instrument(src) {
+  return src.split('\n').map((l, i) =>
+    l.replace(/(['"])(forward|retreat|attack|dodge|shield)\1/g, (m, q, a, off) => `(__aorHit(${i + 1},${off}),${m})`)).join('\n');
+}
+
 function compile(file) {
-  const src = fs.readFileSync(file, 'utf8');
+  const src = instrument(fs.readFileSync(file, 'utf8'));
   // CommonJS shape: the bot does module.exports = { move }.
   return new vm.Script(`(function(module, exports){${src}\n})(module, module.exports); module.exports.move(me, enemy);`,
     { filename: file });
@@ -35,11 +42,12 @@ function decide(script, self, other) {
   const v = view(self, other);
   const me = Object.freeze({ ...v.me, distance: v.distance });
   const enemy = Object.freeze({ ...v.enemy, distance: v.distance });
-  const ctx = vm.createContext({ module: { exports: {} }, me, enemy,
+  let fired = null;
+  const ctx = vm.createContext({ module: { exports: {} }, me, enemy, __aorHit: (l, c) => { fired = `${l}:${c}`; },
     Math: Object.freeze(Object.assign(Object.create(null), Math, { random: () => 0.5 })) });
   try {
     const r = script.runInContext(ctx, { timeout: CALL_MS });
-    if (typeof r === 'string' && ACTIONS.includes(r)) return { act: r };
+    if (typeof r === 'string' && ACTIONS.includes(r)) return { act: r, line: fired };
     return { act: 'idle', err: `illegal ${String(r).slice(0, 30)}` };
   } catch (e) {
     return { act: 'idle', err: String(e && e.message || e).slice(0, 80) };
@@ -98,7 +106,7 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
       if (b[i].riposte > 0 && !(dodging[i] && ev.includes(`${i}:dodged`))) b[i].riposte--;
       if (d[i].err) { ev.push(`${i}:err ${d[i].err}`); if (/timed out/.test(d[i].err)) timeouts[i]++; }
     }
-    ticks.push({ t, a: { x: b[0].x, hp: b[0].hp, act: d[0].act }, b: { x: b[1].x, hp: b[1].hp, act: d[1].act }, ev });
+    ticks.push({ t, a: { x: b[0].x, hp: b[0].hp, act: d[0].act, line: d[0].line }, b: { x: b[1].x, hp: b[1].hp, act: d[1].act, line: d[1].line }, ev });
     if (timeouts[0] || timeouts[1]) { // a bot that blows its time budget forfeits at once
       reason = 'forfeit'; winner = timeouts[1] ? 'champion' : 'challenger'; break;
     }
@@ -130,7 +138,7 @@ if (require.main === module) {
   else if (args.includes('--lines')) {
     // plain format for the plugin: header, then one line per tick
     console.log(`RESULT ${r.winner} ${r.reason} ${r.hp.champion} ${r.hp.challenger} ${r.ticks}`);
-    for (const t of r.trace) console.log(`T ${t.a.x.toFixed(2)} ${t.a.hp} ${t.a.act} ${t.b.x.toFixed(2)} ${t.b.hp} ${t.b.act} ${t.ev.join(',').replace(/\s+/g, '_') || '-'}`);
+    for (const t of r.trace) console.log(`T ${t.a.x.toFixed(2)} ${t.a.hp} ${t.a.act} ${t.b.x.toFixed(2)} ${t.b.hp} ${t.b.act} ${t.ev.join(',').replace(/\s+/g, '_') || '-'} ${t.a.line || '-'} ${t.b.line || '-'}`);
   } else {
     const errs = r.trace.flatMap(x => x.ev.filter(e => e.includes('err'))).length;
     console.log(`${r.winner} by ${r.reason} after ${r.ticks} ticks; hp champ ${r.hp.champion} / chall ${r.hp.challenger}; errors ${errs}; ${r.ms} ms`);
