@@ -465,7 +465,9 @@ class Game(private val project: Project) : Disposable {
                     toReady = javax.swing.Timer(6000) {
                         if (gen != resultGen || fighting || arena.choice != null) return@Timer
                         if (crowning || System.currentTimeMillis() < resultUntil) { toReady.initialDelay = 300; toReady.restart(); return@Timer }
-                        headerBetweenFights(); arena.setBanner(beatLine(), readySub(), keys = true); arena.cardToCorner(); showSession()
+                        // review r8 ADV-WOW-7: the last 4 s of the fight at 2×, then the ready title rises in; the card waits in the corner
+                        headerBetweenFights(); arena.cardToCorner(14_000); showSession()
+                        arena.replayEnd(r, "REPLAY · 2× · ${o.rival} vs ${o.tag}") { if (gen == resultGen && !fighting && arena.choice == null) arena.setBanner(beatLine(), readySub(), keys = true) }
                     }.apply { isRepeats = false; start() }
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)

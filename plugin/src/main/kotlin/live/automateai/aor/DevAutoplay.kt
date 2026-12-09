@@ -161,6 +161,7 @@ class DevAutoplay : ProjectActivity {
             fun shot(tag: String) = shots?.let { d -> SwingUtilities.invokeAndWait { snap(File(d, "%02d_%s.png".format(step++, tag))) } }
             while (played < rounds) {
                 while (!game.readyForNext) Thread.sleep(500)
+                while (game.arena.replaying) Thread.sleep(200)
                 Thread.sleep(1200)   // past the 0.3-s shrink of the champion card into the corner
                 shot("ready")
                 val pick = if (Math.random() < 0.5) "Accept A" else "Accept B"
@@ -178,12 +179,16 @@ class DevAutoplay : ProjectActivity {
                     Thread.sleep(800)   // a new champion's initials dialog opens just after the card (08.12 run: the shot caught the dialog)
                     while (InitialsDialog.showing) Thread.sleep(200)
                     Thread.sleep(900); shot("result")
+                    // ADV-WOW-7: the 2× replay of the last 4 s starts when the card moves to the corner
+                    var rw = 0
+                    while (rw < 20_000 && !game.arena.replaying) { Thread.sleep(100); rw += 100 }
+                    if (game.arena.replaying) { Thread.sleep(1500); shot("replay") }
                 }
                 played++
                 thisLogger().warn("AOR autoplay: round $played clicked $pick")
             }
             // the ready screen once the corner card has gone (10 s after it moved there)
-            while (!game.readyForNext) Thread.sleep(500)
+            while (!game.readyForNext || game.arena.replaying) Thread.sleep(500)
             Thread.sleep(1200)   // as in the loop: past the shrink into the corner (08.12 split run: 24_ready caught it mid-way)
             shot("ready"); var w = 0
             while (game.arena.card != null && w < 30_000) { Thread.sleep(250); w += 250 }

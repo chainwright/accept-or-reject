@@ -78,7 +78,7 @@ class ArenaPanel : JPanel() {
     var challJersey = "?"
     /** Top centre of a fighter (0 champion, 1 challenger) in this panel's coordinates while a fight is on screen, else null (Beams). */
     fun fighterAnchor(side: Int): java.awt.Point? {
-        if (ticks.getOrNull(i) == null || banner.isNotEmpty() || attractText != null || lastBlock == 0) return null
+        if (ticks.getOrNull(i) == null || banner.isNotEmpty() || attractText != null || replay != null || lastBlock == 0) return null
         return java.awt.Point((if (side == 0) lastXa else lastXb) + lastBlock / 2, lastFloor - (Brawler.chestY(side == 0) * lastSc).toInt())
     }
     fun scaleNow(): Float = (width / 1834f).coerceIn(0.5f, 1.5f)
@@ -155,7 +155,33 @@ class ArenaPanel : JPanel() {
         if (line.isNotEmpty()) out += line
         return out
     }
-    fun stopAttract() { attract?.stop(); attract = null; attractText = null }
+    fun stopAttract() { attract?.stop(); attract = null; attractText = null; stopReplay() }
+
+    /** review r8 ADV-WOW-7: straight after the result the fight's last 4 s replay at 2× (the KO is the thumbnail the crowd
+     *  remembers), with the same pops, sparks and crown roll, then [then] (the ready title rises in). Not the 30-s idle loop. */
+    private var replay: Timer? = null
+    val replaying get() = replay != null
+    fun replayEnd(fight: FightResult?, label: String, then: () -> Unit) {
+        stopReplay()
+        if (fight == null || fight.ticks.size < 5) { then(); return }
+        ticks = fight.ticks; i = maxOf(0, ticks.size - 80) - 1; banner = ""; bannerLine = ""; pop = null; sparks.clear(); hold = 0
+        glideMs = 50.0; replayLabel = label
+        replay = Timer(50) {
+            if (hold > 0) { hold--; return@Timer }
+            if (i < ticks.size - 1) { i++; tickAt = System.currentTimeMillis(); react(ticks[i]); repaint(); return@Timer }
+            replay?.stop()
+            val done = { if (replay != null) { replay = null; glideMs = 100.0; i = -1; then() } }   // i = -1: the old fight must not lend its hp and clock to the ready header (shots22/15: 72/57, 0.0 OF 20 S)
+            if (fight.reason == "ko") { flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis()
+                Timer(KO_MS.toInt()) { koAt = 0L; done() }.apply { isRepeats = false; start() } }
+            else done()
+        }.also { it.start() }
+        repaint()
+    }
+    private fun stopReplay() { if (replay != null) i = -1; replay?.stop(); replay = null; glideMs = 100.0; koAt = 0L }
+    /** how long a position glides from one tick to the next: one tick (100 ms live, 50 ms in the 2× replay) */
+    private var glideMs = 100.0
+    /** who fought in the replay: the header already names the new champion (09.12 shots20/09: the crowned gold one was still KAI) */
+    private var replayLabel = ""
 
     /** The header between fights (fan loop, review r2): the current champion by name, and who is next. */
     fun setHeader(champ: String, champSubline: String, chall: String, challSubline: String, champHp: Int = 150) {
@@ -596,7 +622,7 @@ class ArenaPanel : JPanel() {
         fun center(text: String, y: Int) = g.drawString(text, width / 2 - g.fontMetrics.stringWidth(text) / 2, y)
         choice?.let { paintChoice(g, it, ::px); g.dispose(); return }
         val t = ticks.getOrNull(i)
-        val ht = if (attractText != null) null else t   // the idle replay must not lend its hp and clock to the header (review r6: DOT over the old fight's 42/120 at 16.0)
+        val ht = if (attractText != null || replay != null) null else t   // the idle replay must not lend its hp and clock to the header (review r6: DOT over the old fight's 42/120 at 16.0)
         val pad = px(24)
 
         // header: names, sub-lines, boxed timer, mirrored hp bars with a white damage trail
@@ -712,7 +738,7 @@ class ArenaPanel : JPanel() {
         val fsc = minOf(0.86 * s, 0.72 * (floorY - ay - px(16)) / Brawler.HEIGHT)
         val block = (190 * fsc).toInt(); val inner = aw - px(80) - block   // close enough to trade blows, bodies never on top of each other
         fun xOf(x: Double) = ax + px(40) + (x / 10.0 * inner).toInt()
-        val glide = ((System.currentTimeMillis() - tickAt) / 100.0).coerceIn(0.0, 1.0).let { 1 - (1 - it) * (1 - it) }
+        val glide = ((System.currentTimeMillis() - tickAt) / glideMs).coerceIn(0.0, 1.0).let { 1 - (1 - it) * (1 - it) }
         val prevT = ticks.getOrNull(i - 1)?.takeIf { attractText == null } ?: t
         val xa = xOf(prevT.ax + (t.ax - prevT.ax) * glide); val xb = xOf(prevT.bx + (t.bx - prevT.bx) * glide).coerceAtLeast(xa + block + px(8))
         lastXa = xa; lastXb = xb; lastFloor = floorY; lastBlock = block; lastSc = fsc
@@ -767,6 +793,10 @@ class ArenaPanel : JPanel() {
         val fb = "fired: line ${acts.bLine?.substringBefore(':') ?: "–"} · ${acts.bact}"
         g.color = Booth.CORAL; g.drawString(fb, ax + aw - px(40) - g.fontMetrics.stringWidth(fb), floorY + px(44))
 
+        if (replay != null) {   // ADV-WOW-7: say it is a replay, so no one reads it as a new fight
+            g.font = Booth.mono(Font.BOLD, px(40).toFloat()); g.color = Booth.GOLD
+            g.drawString(replayLabel, ax + px(40), ay + px(60))
+        }
         attractText?.let { (a, b) ->
             g.color = Color(14, 15, 19, 190); g.fillRect(ax, ay, aw, ah)
             g.color = Color(14, 15, 19, 245); g.fillRect(ax, ay + ah / 2 - px(110), aw, px(190))   // solid band: the title never sits on the replay
