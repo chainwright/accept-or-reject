@@ -421,7 +421,8 @@ class ArenaPanel : JPanel() {
                 fun measureP(k: Double, maxCode: Int): PRows {
                     fun f(v: Int) = Booth.mono(Font.BOLD, (px(v) * k).toFloat())
                     val gap = (px(14) * k).toInt()
-                    g.font = f(28); val lab = ellipsize(g, "YOUR PICK · ${p.letter} · ${p.rival}", tw); val labF = g.font; var h = capHeightOf(g) + g.fontMetrics.descent
+                    // review r8: the game's name as the action on screen; rival + score sit on the champion card
+                    g.font = f(28); val lab = ellipsize(g, "ACCEPTED ${p.letter} · REJECTED ${if (p.letter == "A") "B" else "A"}", tw); val labF = g.font; var h = capHeightOf(g) + g.fontMetrics.descent
                     g.font = f(64); shrinkTo(g, p.tag, tw, (px(32) * k).toFloat()); val tagF = g.font; val tagW = g.fontMetrics.stringWidth(p.tag); h += gap + capHeightOf(g)
                     g.font = f(40); val verF = g.font; val verBelow = tagW + px(20) + g.fontMetrics.stringWidth(p.verdict) > tw
                     if (verBelow) h += gap + capHeightOf(g)

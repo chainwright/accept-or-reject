@@ -493,7 +493,8 @@ class Game(private val project: Project) : Disposable {
         if (last < 0) return
         ed.foldingModel.runBatchFoldingOperation {
             ed.foldingModel.allFoldRegions.forEach { ed.foldingModel.removeFoldRegion(it) }
-            ed.foldingModel.addFoldRegion(0, doc.getLineEndOffset(last), "// bot header")?.isExpanded = false
+            // one fold per header line, so the gutter runs 1, 2, 3 … and matches "fired: line N" (review r8: line 2 was skipped in every gutter)
+            for (l in 0..last) ed.foldingModel.addFoldRegion(doc.getLineStartOffset(l), doc.getLineEndOffset(l), if (l == 0) "// bot header" else "//…")?.isExpanded = false
             // in the fight the sentence is already in the arena header: fold every trailing comment to //… so no line wraps (AD_R2 §2)
             if (comments) for (l in last + 1 until doc.lineCount) {
                 val start = doc.getLineStartOffset(l); val text = doc.getText(com.intellij.openapi.util.TextRange(start, doc.getLineEndOffset(l)))
