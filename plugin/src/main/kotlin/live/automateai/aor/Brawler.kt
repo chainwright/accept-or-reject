@@ -40,7 +40,7 @@ object Brawler {
      * Draws one fighter with its feet centre at ([x], [floor]), [sc] pixels per unit, facing right unless [mirror].
      * The tag on the challenger's jersey is never mirrored.
      */
-    fun draw(g0: Graphics2D, pose: String, champ: Boolean, tag: String, x: Double, floor: Double, sc: Double, mirror: Boolean, squash: Double = 0.0) {
+    fun draw(g0: Graphics2D, pose: String, champ: Boolean, tag: String, x: Double, floor: Double, sc: Double, mirror: Boolean, squash: Double = 0.0, roll: Double = 0.0) {
         val p = if (champ) GOLD else CORAL
         val g = g0.create() as Graphics2D
         try {
@@ -54,7 +54,7 @@ object Brawler {
             g.color = Color(0, 0, 0, 128); g.fill(Ellipse2D.Double(-80 * sc, -11 * sc, 160 * sc, 22 * sc))
             g.scale(if (mirror) -sc else sc, sc)
             if (squash > 0) g.scale(1 + 0.10 * squash, 1 - 0.10 * squash)   // a blow lands: the body squashes and springs back over the tick
-            if (pose == "ko") ko(g, p, champ, tag, mirror) else stand(g, pose, p, champ, tag, mirror)
+            if (pose == "ko") ko(g, p, champ, tag, mirror, roll) else stand(g, pose, p, champ, tag, mirror)
         } finally { g.dispose() }
     }
 
@@ -176,7 +176,7 @@ object Brawler {
     }
 
     // ---------------------------------------------------------------------------------------------------- KO: flat on its back
-    private fun ko(g: Graphics2D, p: Pal, ch: Boolean, tag: String, mirror: Boolean) {
+    private fun ko(g: Graphics2D, p: Pal, ch: Boolean, tag: String, mirror: Boolean, roll: Double = 0.0) {
         val L = if (ch) 50.0 else 62.0; val W = if (ch) 160.0 else 118.0; val H = if (ch) 170.0 else 178.0
         val top = -L - H + 6; val rad = if (ch) 56.0 else 42.0
         val t = g.transform
@@ -190,6 +190,9 @@ object Brawler {
         val glove = ell(W / 2 - 10, top + 120, 28.0, 26.0); fill(g, glove, p.l); line(g, glove, p.d, 4.0)
         g.transform = t
         fill(g, star(-40.0, -W - 40, 13.0, 5.0, 5), WHITE); fill(g, star(10.0, -W - 58, 10.0, 4.0, 5), WHITE); fill(g, star(56.0, -W - 36, 12.0, 5.0, 5), WHITE)
-        if (ch) rotated(g, 26.0, 200.0, -24.0) { crown(g, 200.0, -50.0, 58.0, 32.0, p) }   // the crown rolls off
+        if (ch) {   // the crown rolls off, away from the challenger, over [roll] 0..1 (a 0.9-s KO hold in the arena)
+            val e = 1 - (1 - roll) * (1 - roll); val t2 = g.transform
+            g.translate(130.0 * e, 0.0); rotated(g, 26.0 + 300.0 * e, 200.0, -24.0) { crown(g, 200.0, -50.0, 58.0, 32.0, p) }; g.transform = t2
+        }
     }
 }

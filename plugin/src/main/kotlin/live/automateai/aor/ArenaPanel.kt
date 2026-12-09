@@ -68,6 +68,9 @@ class ArenaPanel : JPanel() {
     private var frame = 0
     /** when the current tick came in: positions glide from the last tick to this one over its 100 ms (no 10-Hz jumps) */
     private var tickAt = 0L
+    /** a KO holds the fallen pose 0.9 s before the result, while the champion's crown rolls away (review r8 WOW: the KO is the thumbnail) */
+    private var koAt = 0L
+    private val KO_MS = 900L
     private data class Spark(var x: Double, var y: Double, var vx: Double, var vy: Double, var life: Int, val c: Color)
     private val sparks = ArrayList<Spark>()
     private var lastXa = 0; private var lastXb = 0; private var lastFloor = 0; private var lastBlock = 0; private var lastSc = 1.0
@@ -250,8 +253,10 @@ class ArenaPanel : JPanel() {
                 onTick(t); repaint()
             } else {
                 timer?.stop()
-                if (fight.reason == "ko") { flash = 1.0; shake = 18.0 }
-                onDone()
+                if (fight.reason == "ko") {
+                    flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis()
+                    Timer(KO_MS.toInt()) { koAt = 0L; onDone() }.apply { isRepeats = false; start() }
+                } else onDone()
             }
         }.also { it.start() }
         repaint()
@@ -558,7 +563,7 @@ class ArenaPanel : JPanel() {
         if (t != null) { trailA = max(t.ahp.toDouble(), trailA - 1.6); trailB = max(t.bhp.toDouble(), trailB - 1.6) }
         val it = sparks.iterator()
         while (it.hasNext()) { val s = it.next(); s.x += s.vx; s.y += s.vy; s.vy += 0.6; s.vx *= 0.96; s.life--; if (s.life <= 0) it.remove() }
-        val gliding = t != null && banner.isEmpty() && System.currentTimeMillis() - tickAt < 140
+        val gliding = t != null && banner.isEmpty() && (System.currentTimeMillis() - tickAt < 140 || koAt > 0)
         if (gliding || shake > 0.3 || flash > 0.02 || sparks.isNotEmpty() || popFrames < 20 || bannerAge < 60 || (t != null && i >= 150)) repaint()
     }
 
@@ -718,7 +723,8 @@ class ArenaPanel : JPanel() {
         fun hurt(side: Char) = acts.events.any { it.startsWith("${if (side == '0') '1' else '0'}:hit") } && acts.events.none { it.startsWith("$side:parry") }
         val poseA = if (acts.ahp <= 0) "ko" else if (hurt('0')) "hit" else Brawler.pose(acts.aact)
         val poseB = if (acts.bhp <= 0) "ko" else if (hurt('1')) "hit" else Brawler.pose(acts.bact)
-        fighter(g, xa, floorY, block, fsc, Booth.GOLD, acts.aact, poseA, left = true, s = s, squash = if (poseA == "hit") 1 - glide else 0.0)
+        val roll = if (koAt > 0) ((System.currentTimeMillis() - koAt).toDouble() / KO_MS).coerceIn(0.0, 1.0) else 0.0
+        fighter(g, xa, floorY, block, fsc, Booth.GOLD, acts.aact, poseA, left = true, s = s, squash = if (poseA == "hit") 1 - glide else 0.0, roll = roll)
         fighter(g, xb, floorY, block, fsc, Booth.CORAL, acts.bact, poseB, left = false, s = s, squash = if (poseB == "hit") 1 - glide else 0.0)
         // hp lost with no blow landed = the stall rule bleeding a bot that has not swung: say so under that bot (review r4)
         ticks.getOrNull(i - 1)?.let { prev ->
@@ -800,9 +806,9 @@ class ArenaPanel : JPanel() {
     }
 
     /** One brawler with its action word beside it. [x] is the left of its [block]-wide slot, [floor] its feet. */
-    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double, squash: Double = 0.0) {
+    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double, squash: Double = 0.0, roll: Double = 0.0) {
         val feet = x + block / 2.0
-        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left, squash = squash)
+        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left, squash = squash, roll = roll)
         if (pose == "ko") return
         val word = act.uppercase()
         g.font = Booth.mono(Font.BOLD, (48 * s).toFloat()); g.color = c
