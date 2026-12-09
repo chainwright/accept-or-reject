@@ -48,6 +48,12 @@ Each bot is a chain of `condition ? 'action' :` lines, read top to bottom every 
 
 When a new champion is crowned, branches that can never fire (a condition already handled higher up) are removed, so the code on the TV stays short.
 
+## The Living Champion
+
+The crowd writes one bot all day. Every line a fan brings in keeps the fan's tag in the champion's code, and the header counts them ("4 lines by 4 fans"). A line that gets knocked out moves to the OUT strip under the code, with the time it entered and left.
+
+The booth folder is also a git repository the game sets up on the first title (only if the folder is not a repository already): each new title is a commit of `bot.js` with the fan's tag as the author. Open `bot.js` in IntelliJ and use Annotate, or run `git log bot.js`, to see who wrote which line.
+
 ## What's in the repo
 
 - `plugin/`: the IntelliJ plugin (Kotlin): booth screen, editors, fight playback, result card, QR

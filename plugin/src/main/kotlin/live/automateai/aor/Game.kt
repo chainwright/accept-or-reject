@@ -460,7 +460,12 @@ class Game(private val project: Project) : Disposable {
             nameFile.writeText(tag)
             history.appendText("${Instant.now()} visitor=${o.visitor} name=$tag crowned\n")
             challTab?.setText("$tag.js")   // the champion's file tab says the new name too (review r7: the tab stayed visitor-2.js)
-            pendingCrown?.let { (old, new) -> lineage.crown(old, new, line, tag, java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))) }
+            pendingCrown?.let { (old, new) ->
+                lineage.crown(old, new, line, tag, java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
+                // the same title as a git commit by the fan: IntelliJ's Annotate and `git log bot.js` show the crowd's history
+                val code = new.split("\n").getOrNull(line ?: -1)?.let(Lineage::key).orEmpty()
+                ApplicationManager.getApplication().executeOnPooledThread { BoothGit.commit(dir, "bot.js", tag, "$tag took the title (visitor ${o.visitor}): $code", STARTER) }
+            }
             pendingCrown = null
             showChampion(line)
         } else {
