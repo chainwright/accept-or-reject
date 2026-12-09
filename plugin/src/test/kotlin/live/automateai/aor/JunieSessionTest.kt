@@ -27,4 +27,12 @@ class JunieSessionTest {
         assertEquals("  7.5 s   asked Junie for two one-line changes · 2 runs at once", JunieSession.line(rows[0]))
         assertEquals(" 15.8 s   run 1 · wrote bot_A.js", JunieSession.line(rows[1]))
     }
+    @Test fun wroteIsTheNewestFileLine() {
+        val rows = JunieSession.parse(listOf(
+            "{\"t\": 1.0, \"say\": \"asked Junie for two one-line changes · 2 runs at once\"}",
+            "{\"t\": 9.1, \"say\": \"run 1 · bot_A.js: me.near ? 'shield' :\"}",
+            "{\"t\": 11.4, \"say\": \"run 2 · bot_B.js: me.near && enemy.cooldown < 1 ? 'dodge' :\"}"))
+        org.junit.Assert.assertEquals("bot_B.js: me.near && enemy.cooldown < 1 ? 'dodge' :", JunieSession.wrote(rows))
+        org.junit.Assert.assertNull(JunieSession.wrote(rows.take(1)))
+    }
 }

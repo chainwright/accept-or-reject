@@ -23,6 +23,10 @@ object JunieSession {
 
     fun read(f: File): List<Row> = if (f.exists()) runCatching { parse(f.readLines()) }.getOrDefault(emptyList()) else emptyList()
 
+    private val wroteRe = Regex("^run \\d+ · (bot_[AB]\\.js): (.+)$")
+    /** The newest file Junie has written and its new line, "bot_A.js: me.near ? 'shield' :", or null before the first one. */
+    fun wrote(rows: List<Row>): String? = rows.asReversed().firstNotNullOfOrNull { r -> wroteRe.find(r.say)?.let { "${it.groupValues[1]}: ${it.groupValues[2]}" } }
+
     /** "  7.5 s   asked Junie for two one-line changes · 2 runs at once" */
     fun line(r: Row): String = String.format(Locale.ROOT, "%5.1f s   %s", r.t, r.say)
 

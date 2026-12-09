@@ -82,9 +82,28 @@ function askJunie(champ, last, report, run = 1) {
     let p, end = false, cut = false, missing = false, early = false;
     // the two files as they appear in Junie's folder: the booth screen shows "wrote bot_A.js" the moment it exists
     const seen = new Set();
+    // review r8 ADV-13-3: the crowd should watch Junie write. Junie's CLI reports steps, not tokens (json-stream checked
+    // 09.12: one "Edited files" event per file), so each file is shown the moment it is written: its one new line, once the
+    // file has stopped growing for one tick. The booth strip shows the newest of these rows during the fight.
+    const sizes = {}, shown = new Map(), base = new Set(fs.readFileSync(champ, 'utf8').split('\n'));
     const look = () => {
-      for (const f of ['bot_A.js', 'bot_B.js']) if (fs.existsSync(path.join(work, f))) seen.add(f);
-      if (seen.size === 2 && !seen.told) { seen.told = true; say(`run ${run} · wrote bot_A.js and bot_B.js`); }
+      for (const f of ['bot_A.js', 'bot_B.js']) {
+        const fp = path.join(work, f); if (!fs.existsSync(fp)) continue;
+        seen.add(f);
+        let size = -1; try { size = fs.statSync(fp).size; } catch (e) {}
+        // 09.12 live run: Junie wrote bot_B.js at 21.5 s and rewrote its line before it finished, so a file is shown again
+        // whenever its new line changes (the strip always carries Junie's latest version, the one the tests will judge)
+        let mtime = 0; try { mtime = fs.statSync(fp).mtimeMs; } catch (e) {}
+        const stamp = `${size}:${mtime}`;
+        if (size > 0 && sizes[f] === stamp && shown.get(f + '@') !== stamp) {
+          shown.set(f + '@', stamp);
+          let line = ''; try { line = fs.readFileSync(fp, 'utf8').split('\n').find(l => l.trim() && !base.has(l)) || ''; } catch (e) {}
+          const code = codeOf(line).slice(0, 60);
+          if (code && shown.get(f) !== code) { shown.set(f, code); say(`run ${run} · ${f}: ${code}`); }
+        }
+        sizes[f] = stamp;
+      }
+      if (shown.has('bot_A.js') && shown.has('bot_B.js') && !seen.told) { seen.told = true; say(`run ${run} · wrote bot_A.js and bot_B.js`); }
     };
     const watch = setInterval(look, 250);
     const finish = () => {

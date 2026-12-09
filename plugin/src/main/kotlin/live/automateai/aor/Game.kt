@@ -260,7 +260,12 @@ class Game(private val project: Project) : Disposable {
         val began = System.currentTimeMillis()
         writingSince = began
         writing?.stop()
-        writing = javax.swing.Timer(500) { junieNote.text = "Junie is writing the next pair… ${(System.currentTimeMillis() - began) / 1000} s"; renderSession() }.apply { start() }
+        writing = javax.swing.Timer(500) {
+            // review r8 ADV-13-3: the line Junie just wrote, live, while the crowd watches the fight (JunieSession.wrote)
+            val wrote = JunieSession.wrote(JunieSession.read(File(work, "next/session.jsonl")))
+            junieNote.text = "Junie is writing the next pair… ${(System.currentTimeMillis() - began) / 1000} s" + (wrote?.let { "  ·  $it" } ?: "")
+            renderSession()
+        }.apply { start() }
         val out = File(work, "next")
         val champCopy = File(work, "champion_for_next.js").also { it.writeText(championText) }
         next = CompletableFuture.supplyAsync {
