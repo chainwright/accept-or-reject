@@ -3,7 +3,10 @@
 usage: python3 card_check.py <card/index.html> <cards.json>
 cards.json: [{name, url, expect: {tag, verdict}}] where url is the full QR text (https://automate-ai.live/aor/#...).
 The page draws on a canvas, so every fillText call is recorded; a case fails on a page error, a raw %-escape, 'undefined',
-'NaN' or 'null' in any drawn text, a missing tag, a picture that is not 1080x1350, or a horizontal scroll at 390 px.
+'NaN' or 'null' in any drawn text, a missing tag, a picture that is not 1080x1350, or a horizontal scroll at 390 px,
+or two different texts drawn on top of each other (review r8 B: the card had a visible overlap; each fillText's box is
+measured in canvas pixels with its font, align, baseline and transform, and any two boxes of different texts that
+intersect by more than 2 px both ways fail the case).
 """
 import json
 import pathlib
@@ -16,9 +19,21 @@ page_path, cards_path = sys.argv[1], sys.argv[2]
 base = pathlib.Path(page_path).resolve().as_uri()
 cards = json.loads(pathlib.Path(cards_path).read_text())
 HOOK = """
-window.__texts = [];
+window.__texts = []; window.__boxes = [];
 const f = CanvasRenderingContext2D.prototype.fillText;
-CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { window.__texts.push(String(t)); return f.call(this, t, ...a); };
+CanvasRenderingContext2D.prototype.fillText = function (t, x, y, ...a) {
+  const s = String(t); window.__texts.push(s);
+  try {
+    const m = this.measureText(s), tr = this.getTransform();
+    const w = m.width, asc = m.actualBoundingBoxAscent, desc = m.actualBoundingBoxDescent;
+    let x0 = x; if (this.textAlign === 'center') x0 = x - w / 2; else if (this.textAlign === 'right' || this.textAlign === 'end') x0 = x - w;
+    const y0 = y - asc, y1 = y + desc;
+    // only plain scale + translate transforms are compared (a rotated word is a deliberate effect)
+    if (s.trim() && Math.abs(tr.b) < 1e-6 && Math.abs(tr.c) < 1e-6)
+      window.__boxes.push({ t: s, x0: tr.a * x0 + tr.e, x1: tr.a * (x0 + w) + tr.e, y0: tr.d * y0 + tr.f, y1: tr.d * y1 + tr.f, c: this.canvas.width });
+  } catch (e) {}
+  return f.call(this, t, x, y, ...a);
+};
 """
 BAD = re.compile(r"%[0-9A-Fa-f]{2}|\bundefined\b|\bNaN\b|\bnull\b|�")
 out = []
@@ -39,6 +54,17 @@ with sync_playwright() as p:
             texts = pg.evaluate("window.__texts")
             size = pg.evaluate("[document.getElementById('pic').naturalWidth, document.getElementById('pic').naturalHeight]")
             scroll = pg.evaluate("document.documentElement.scrollWidth")
+            boxes = [bx for bx in pg.evaluate("window.__boxes") if bx["c"] == 1080]   # the card picture only
+            clash = None
+            for i, a in enumerate(boxes):
+                for bb in boxes[i + 1:]:
+                    if a["t"] == bb["t"]:
+                        continue   # the same text twice is a shadow, not a clash
+                    ox = min(a["x1"], bb["x1"]) - max(a["x0"], bb["x0"]); oy = min(a["y1"], bb["y1"]) - max(a["y0"], bb["y0"])
+                    if ox > 2 and oy > 2:
+                        clash = (a["t"][:40], bb["t"][:40], round(ox), round(oy)); break
+                if clash:
+                    break
             bad = [t for t in texts if BAD.search(t)]
             tag = c.get("expect", {}).get("tag")
             if errors:
@@ -55,6 +81,8 @@ with sync_playwright() as p:
                 why = f"picture {size}"
             elif scroll > 390:
                 why = f"horizontal scroll {scroll}px at 390"
+            elif clash:
+                why = f"texts overlap: {clash[0]!r} and {clash[1]!r} by {clash[2]}x{clash[3]} px"
         except Exception as e:  # noqa: BLE001 - a render that never finishes is a failure of the case
             why = "render failed: " + str(e)[:150]
         out.append({"name": c["name"] + " renders on a 390-px phone", "ok": not why, "why": why})
