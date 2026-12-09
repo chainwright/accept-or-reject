@@ -29,8 +29,10 @@ object Sfx {
                 clips.getOrPut(k) { AudioSystem.getClip().apply { open(AudioFormat(RATE, 16, 1, true, false), pcm.getValue(k), 0, pcm.getValue(k).size) } }
             }
             c.stop(); c.framePosition = 0; c.start()
-        }
+            if (!told) { told = true; com.intellij.openapi.diagnostic.Logger.getInstance(Sfx::class.java).warn("AOR sound: playing $k on ${c.format}") }
+        }.onFailure { if (!told) { told = true; com.intellij.openapi.diagnostic.Logger.getInstance(Sfx::class.java).warn("AOR sound: off, ${it.message}") } }
     }
+    @Volatile private var told = false
 
     fun toggle(): Boolean { muted = !muted; return muted }
 
