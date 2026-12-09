@@ -44,6 +44,11 @@ class DevAutoplay : ProjectActivity {
             val rnd = java.util.Random(7); val end = System.currentTimeMillis() + (minutes * 60_000).toLong()
             var events = 0; var maxWindows = 0
             val last = java.util.ArrayDeque<String>()
+            // IntelliJ wraps every DialogWrapper in the same peer class "MyDialog", so name the wrapper itself: InitialsDialog is
+            // the booth's own tag screen, anything else is a stray IDE dialog (08.12: an untitled MyDialog hid behind the tag-screen exception)
+            fun winName(w: Window): String = w.javaClass.simpleName +
+                ((w as? com.intellij.openapi.ui.DialogWrapperDialog)?.dialogWrapper?.let { "(" + it.javaClass.name.substringAfterLast('.') + ")" } ?: "") +
+                ((w as? java.awt.Frame)?.title?.let { ":$it" } ?: (w as? java.awt.Dialog)?.title?.let { ":$it" } ?: "")
             fun note(e: String) { last.addLast(e); if (last.size > 6) last.removeFirst() }
             val staff = java.awt.event.InputEvent.CTRL_DOWN_MASK or java.awt.event.InputEvent.ALT_DOWN_MASK or java.awt.event.InputEvent.SHIFT_DOWN_MASK
             val mods = intArrayOf(0, java.awt.event.InputEvent.META_DOWN_MASK, java.awt.event.InputEvent.SHIFT_DOWN_MASK, java.awt.event.InputEvent.CTRL_DOWN_MASK, java.awt.event.InputEvent.ALT_DOWN_MASK,
@@ -77,14 +82,14 @@ class DevAutoplay : ProjectActivity {
                     }
                     events++
                     val nowW = Window.getWindows().filter { it.isShowing && it.width > 100 && it.height > 100 && it != frame }
-                    if (nowW.size > maxWindows) thisLogger().warn("AOR monkey: new window ${nowW.map { w -> w.javaClass.simpleName + ((w as? java.awt.Dialog)?.title?.let { ":$it" } ?: "") }} after ${last.joinToString(" | ")}")
+                    if (nowW.size > maxWindows) thisLogger().warn("AOR monkey: new window ${nowW.map { w -> winName(w) }} after ${last.joinToString(" | ")}")
                     maxWindows = maxOf(maxWindows, nowW.size)
                 }
                 Thread.sleep(40)
             }
             Thread.sleep(3000)
             val open = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFiles.map { it.name }
-            val extra = Window.getWindows().filter { it.isShowing && it.width > 100 && it.height > 100 && it != com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project) }.map { w -> w.javaClass.simpleName + ((w as? java.awt.Frame)?.title?.let { ":$it" } ?: (w as? java.awt.Dialog)?.title?.let { ":$it" } ?: "") }
+            val extra = Window.getWindows().filter { it.isShowing && it.width > 100 && it.height > 100 && it != com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project) }.map { w -> winName(w) }
             val rounds = File(project.basePath, ".aor/history.log").takeIf { it.exists() }?.readLines()?.count { it.contains(" winner=") } ?: 0
             thisLogger().warn("AOR monkey: minutes=$minutes events=$events open=$open extraWindowsNow=$extra maxExtraWindowsSeen=$maxWindows rounds=$rounds fullscreen=${(com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx)?.isInFullScreen}")
         }.start() }

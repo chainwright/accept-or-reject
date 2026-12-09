@@ -11,9 +11,11 @@ case("monkey run finished and reported", end, "no 'AOR monkey: minutes=' line in
 if end:
     mins, events, opened, extra, maxw, rounds, full = end.groups()
     case(f"{events} random clicks/keys/drags in {mins} min: arena tab still open", "arena" in opened.lower() or "accept" in opened.lower() or opened.strip() != "", f"open files: [{opened}]")
-    left = [w for w in extra.split(", ") if w and w != "MyDialog:"]   # MyDialog = the booth's own initials screen
+    own = lambda w: "(InitialsDialog)" in w   # the booth's own tag screen; any other dialog (even an untitled MyDialog) is a stray
+    left = [w for w in extra.split(", ") if w and not own(w)]
     case("no extra window left open at the end (the tag screen aside)", not left, f"extra windows: [{extra}]")
-    case("no extra window opened during the run", int(maxw) == 0, f"max extra windows seen {maxw}: {'; '.join(new[:4])}")
+    stray = [n for n in new if any(w.strip() and not own(w) for w in n.strip("[]").split(", "))]
+    case("no stray window opened during the run (the tag screen aside)", not stray, f"stray windows: {'; '.join(stray[:4])}")
     case("rounds kept being played under the monkey", int(rounds) >= 3, f"rounds {rounds}")
     case("still full screen", full == "true", f"fullscreen={full}")
 case("no plugin ERROR in the IDE log", not errs, (errs[:1] or [""])[0][:200])

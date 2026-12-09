@@ -86,6 +86,34 @@ private class IdeBooth(private val project: Project) {
         if (System.getProperty("aor.nolock") != "true") com.intellij.notification.impl.NotificationsConfigurationImpl.getInstanceImpl().let { balloonsBefore = it.SHOW_BALLOONS; it.SHOW_BALLOONS = false }
         if (System.getProperty("aor.nolock") != "true") { closePopups(); heal.start() }
         if (System.getProperty("aor.nolock") != "true") doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().suppressAction(it) }
+        if (System.getProperty("aor.nolock") != "true") hideChrome()
+    }
+
+    /**
+     * Bench H (08.12 monkey, 12,922 events): "Version Control" floated after a click on a tool-window stripe button and
+     * "Notifications" floated from the status bar, each for up to a second until healOnce hid it. In the booth there is no
+     * chrome to click: stripes and the status bar are hidden (restored on exit), and any tool window that shows is hidden
+     * at once from the ToolWindowManager event, not on the next heal tick.
+     */
+    private var stripesBefore: Boolean? = null
+    private var statusBefore: Boolean? = null
+    private fun hideChrome() {
+        val ui = com.intellij.ide.ui.UISettings.getInstance()
+        stripesBefore = ui.hideToolStripes; statusBefore = ui.showStatusBar
+        ui.hideToolStripes = true; ui.showStatusBar = false; ui.fireUISettingsChanged()
+        project.messageBus.connect(lock).subscribe(com.intellij.openapi.wm.ex.ToolWindowManagerListener.TOPIC,
+            object : com.intellij.openapi.wm.ex.ToolWindowManagerListener {
+                override fun toolWindowShown(toolWindow: com.intellij.openapi.wm.ToolWindow) {
+                    com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
+                        if (!project.isDisposed && toolWindow.isVisible) { toolWindow.hide(); healed++ }
+                    }
+                }
+            })
+    }
+    private fun restoreChrome() {
+        val ui = com.intellij.ide.ui.UISettings.getInstance()
+        stripesBefore?.let { ui.hideToolStripes = it }; statusBefore?.let { ui.showStatusBar = it }
+        if (stripesBefore != null || statusBefore != null) ui.fireUISettingsChanged()
     }
 
     /**
@@ -158,6 +186,7 @@ private class IdeBooth(private val project: Project) {
     fun close() {
         heal.stop()
         com.intellij.openapi.util.Disposer.dispose(lock)
+        restoreChrome()
         balloonsBefore?.let { com.intellij.notification.impl.NotificationsConfigurationImpl.getInstanceImpl().SHOW_BALLOONS = it }
         doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().unsuppressAction(it) }
         (com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx)?.toggleFullScreen(false)
