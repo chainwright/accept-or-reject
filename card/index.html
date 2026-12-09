@@ -93,8 +93,9 @@ function draw() {
   // a loss is never framed as "you lost" (our user-first notes): the champion only held on, with what was left of its health
   // review r8 collectible: which title of the day this is (t=), and the visitor's number today (x=) in the footer
   const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
-  const tday = parseInt(get('t'), 10), xday = parseInt(get('x'), 10);
+  const tday = parseInt(get('t'), 10), xday = parseInt(get('x'), 10), dealt = parseInt(get('g'), 10);
   const verdict = won ? 'TOOK THE TITLE' + (tday > 0 ? ' · ' + nth(tday) + ' TODAY' : '') : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS'
+    : dealt > 0 ? 'DEALT ' + dealt + ' DAMAGE · ' + rival.toUpperCase() + ' HELD ON'
     : (Number.isFinite(theirs) ? rival.toUpperCase() + ' HELD ON WITH ' + theirs + ' HP' : 'CHALLENGED ' + rival.toUpperCase());
   ctx.fillStyle = accent; fit(ctx, verdict, W - 2 * P, 56, 34, 800); ctx.fillText(verdict, P, y);
 

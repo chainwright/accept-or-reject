@@ -24,6 +24,9 @@ class Outcome(
     private val holderCode = holderLine.substringBefore("//").trim()
     private val holderSentence = holderWhy.trim()
     val won get() = kind == "won"
+    /** review r8: on a loss the card's big number is the damage the visitor's line dealt. The champion started this fight at
+     *  150 − tired(defences before it); [reign] already counts this defence. -1 when it does not apply. */
+    val dealt get() = if (kind == "lost") (150 - Engine.tired(reign - 1) - champHp).coerceAtLeast(0) else -1
     /** Who holds the title after this fight. */
     val holder get() = if (won) tag else rival
 
@@ -42,7 +45,7 @@ class Outcome(
     fun caption() = "$tag · TAKE YOUR CARD"
 
     /** The QR payload: the visitor's card (tag, their pick, the outcome for them). */
-    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, date =
+    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, dealt = dealt, date =
         java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")))
 
     /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */
