@@ -50,6 +50,12 @@ class Game(private val project: Project) : Disposable {
     private var fighting = false
     private var lastResult: FightResult? = null
     private val nameFile = File(work, "champion_name")
+    /** who wrote each line of the champion, and the graveyard (review r8 direction 1, the Living Champion) */
+    private val lineage = Lineage(File(work, "lineage.tsv"))
+    /** the graveyard strip under the champion's code: lines that were knocked out, newest first, with how long they lived */
+    private val grave = JBLabel().apply { font = Booth.mono(Font.BOLD, 18f); foreground = Booth.MUTED; isVisible = false }
+    /** the champion's code before and after a new title, until the winner types their tag */
+    private var pendingCrown: Pair<String, String>? = null
     private var champName = nameFile.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null } ?: "KAI"   // a name from the first visitor on (review r3: "Beat CHAMPION." read as a placeholder)
     private val idle = javax.swing.Timer(30_000) { if (!fighting) { headerBetweenFights(); arena.startAttract(lastResult, beatLine(), readySub()) } }.apply { isRepeats = false }
     /** Fan loop (review r2): the ready screen names the champion to beat; a fresh title is "BEAT KAI", not "YOUR TURN". */
@@ -114,10 +120,11 @@ class Game(private val project: Project) : Disposable {
         // layout (the art direction notes): fight band on top, the two real editors under it, a ticker at the bottom
         // each code pane: a real IDE editor-tab row (JBEditorTabs, file-type icon, tinted by role; review r3: "no file tabs on the code panes"),
         // then the name plate as a banner, then the real editor
-        fun pane(head: JBLabel, comp: java.awt.Component, file: String, tint: Color, tab: (com.intellij.ui.tabs.TabInfo) -> Unit) = JPanel(BorderLayout()).apply {
+        fun pane(head: JBLabel, comp: java.awt.Component, file: String, tint: Color, foot: JBLabel? = null, tab: (com.intellij.ui.tabs.TabInfo) -> Unit) = JPanel(BorderLayout()).apply {
             background = Booth.ISLAND; border = javax.swing.BorderFactory.createMatteBorder(8, 8, 8, 8, Booth.STAGE)
             val body = JPanel(BorderLayout()).apply { background = Booth.ISLAND
-                add(head.apply { border = javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12) }, BorderLayout.NORTH); add(comp, BorderLayout.CENTER) }
+                add(head.apply { border = javax.swing.BorderFactory.createEmptyBorder(8, 12, 8, 12) }, BorderLayout.NORTH); add(comp, BorderLayout.CENTER)
+                foot?.let { add(it.apply { border = javax.swing.BorderFactory.createEmptyBorder(6, 12, 8, 12) }, BorderLayout.SOUTH) } }
             val tabs = com.intellij.ui.tabs.impl.JBEditorTabs(project, this@Game)
             val info = com.intellij.ui.tabs.TabInfo(body).setText(file).setTabColor(tint)
                 .setIcon(com.intellij.openapi.fileTypes.FileTypeManager.getInstance().getFileTypeByFileName(file).icon)
@@ -125,7 +132,7 @@ class Game(private val project: Project) : Disposable {
             add(tabs.component, BorderLayout.CENTER)
         }
         val editors = JBSplitter(false, 0.5f).apply {
-            firstComponent = pane(title, ed.component, "bot.js", Color(0x3A3220)) { champTab = it }.also { champPane = it }
+            firstComponent = pane(title, ed.component, "bot.js", Color(0x3A3220), grave) { champTab = it }.also { champPane = it }
             secondComponent = pane(challTitle, challHost.apply { isOpaque = false; add(ced.component, BorderLayout.CENTER) }, "your-bot.js", Color(0x3E2226)) { challTab = it } }
         ticker.apply {
             background = Color(0xFFD23D); border = javax.swing.BorderFactory.createEmptyBorder(10, 24, 10, 24)
@@ -154,15 +161,25 @@ class Game(private val project: Project) : Disposable {
     fun statusLine(): String = "${liveChip.text.trim()} · ${junieNote.text.replace("Junie is ", "").trim()}   ${recent.text}"
 
     private fun showChampion(newLine: Int?) {
-        title.text = "♛ $champName · champion · ${reignLine().lowercase()}"   // the file name is in the tab now
+        val ed = editor
+        val credit = ed?.let { lineage.credit(it.document.text) }.orEmpty()
+        title.text = "♛ $champName · champion · ${if (credit.isNotEmpty()) "$credit · " else ""}${reignLine().lowercase()}"   // the file name is in the tab now
         refreshTicker()
-        val ed = editor ?: return
+        val out = lineage.graveyard().take(4)
+        grave.isVisible = out.isNotEmpty()
+        grave.text = "OUT   " + out.joinToString("   ·   ") { "${it.tag} ${it.from}–${it.to}" }
+        ed ?: return
         champTrace?.reset()
         ed.markupModel.removeAllHighlighters()
         if (newLine != null && newLine < ed.document.lineCount) {
             ed.markupModel.addLineHighlighter(newLine, HighlighterLayer.SELECTION - 1,
                 TextAttributes().apply { backgroundColor = Color(0x3E2226) })
         }
+        // every fan's line wears its author's tag; the newest one points at itself. Tags only, no times: a time made the pill
+        // run past the line end (review r3: "← JUN · 01:41" was clipped); times live in the graveyard.
+        ed.inlayModel.getAfterLineEndElementsInRange(0, ed.document.textLength).forEach { Disposer.dispose(it) }
+        for ((i, a) in lineage.authors(ed.document.text)) if (i < ed.document.lineCount)
+            ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(i), true, if (i == newLine) NameTag("← ${a.tag}") else NameTag(a.tag, Booth.DIM))
     }
 
     private fun refreshTicker() {
@@ -346,6 +363,7 @@ class Game(private val project: Project) : Disposable {
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
                 // a new title drops the dead copies of a condition (DeadBranches); the visitor's line stays and may move up
                 val (newChampion, newLine) = if (r.challengerWon) DeadBranches.prune(challenger.readText(), changed) else oldChampion.readText() to null
+                pendingCrown = if (r.challengerWon) oldChampion.readText() to newChampion else null
                 prepareNext(newChampion, if (r.challengerWon) 0 else reign + 1) // Junie starts on the next pair while this fight plays
                 val chText = challenger.readText()
                 openVisitor(round, chText)
@@ -442,11 +460,8 @@ class Game(private val project: Project) : Disposable {
             nameFile.writeText(tag)
             history.appendText("${Instant.now()} visitor=${o.visitor} name=$tag crowned\n")
             challTab?.setText("$tag.js")   // the champion's file tab says the new name too (review r7: the tab stayed visitor-2.js)
-            val ed = editor
-            if (ed != null && line != null && line < ed.document.lineCount) {
-                ed.inlayModel.getAfterLineEndElementsInRange(0, ed.document.textLength).forEach { Disposer.dispose(it) }
-                ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, NameTag("← $tag"))   // short enough to stay inside the line (review r3: "← JUN · 01:41" was clipped)
-            }
+            pendingCrown?.let { (old, new) -> lineage.crown(old, new, line, tag, java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))) }
+            pendingCrown = null
             showChampion(line)
         } else {
             history.appendText("${Instant.now()} visitor=${o.visitor} name=$tag tagged\n")
@@ -470,13 +485,13 @@ class Game(private val project: Project) : Disposable {
         return file.readLines().getOrNull(n)?.let { n to it }
     }
 
-    private class NameTag(val text: String) : com.intellij.openapi.editor.EditorCustomElementRenderer {
+    private class NameTag(val text: String, val bg: Color = Booth.CORAL) : com.intellij.openapi.editor.EditorCustomElementRenderer {
         override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =
             inlay.editor.contentComponent.getFontMetrics(font(inlay)).stringWidth(text) + 24
         // as big as the editor's own text, so the pill fits its line (review r4: the name poked above the pill at 13-px code)
         private fun font(inlay: com.intellij.openapi.editor.Inlay<*>) = Booth.mono(Font.BOLD, inlay.editor.colorsScheme.editorFontSize.toFloat())
         override fun paint(inlay: com.intellij.openapi.editor.Inlay<*>, g: java.awt.Graphics, r: java.awt.Rectangle, attrs: TextAttributes) {
-            g.color = Booth.CORAL; g.fillRoundRect(r.x + 8, r.y + 2, r.width - 8, r.height - 4, 8, 8)
+            g.color = bg; g.fillRoundRect(r.x + 8, r.y + 2, r.width - 8, r.height - 4, 8, 8)
             g.color = Booth.STAGE; g.font = font(inlay)
             g.drawString(text, r.x + 16, r.y + (r.height + g.fontMetrics.ascent - g.fontMetrics.descent) / 2)
         }
