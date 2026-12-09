@@ -1,0 +1,1574 @@
+[
+ {
+  "cls": "F",
+  "name": "double KO: both reach 0 on one tick, champion keeps the title",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "double KO: hp never below 0 and always whole",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "hp exactly 0 ends the fight that tick (KO)",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "hp sane over a full brawl",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "both stall (run away): standoff at 5 s, champion keeps the title",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "both shield forever: standoff, title stays",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "shield forever vs attacker: GUARD BREAK fires once per hold and the attacker wins",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "after GUARD BREAK full hits land (10, not 3)",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "enemy.guardBroken is visible to bots after the break",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "20-s timeout: ends at tick 200 with a time/tiebreak/draw reason",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "20-s timeout: the higher hp wins, a true draw keeps the title",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "standoff with a tired champion: title stays",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "champion with no reign has 150 hp",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "tired hp is capped (6 defences) and never goes up for negative input",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "challenger blows its time budget: forfeit at once, champion wins",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "champion blows its time budget: forfeit at once, challenger wins",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "same seed replays the same fight exactly",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "a bot that stops swinging bleeds after 10 s (STALLING)",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "F",
+  "name": "Math.abs works inside a bot (no error events)",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "F",
+  "name": "an unknown action idles and shows as an error event, not a crash",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"syntax error\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 65,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"syntax error\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6409,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"syntax error\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6557,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"infinite loop\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 48,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"infinite loop\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6642,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"infinite loop\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6383,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"deep recursion\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 87,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"deep recursion\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6330,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"deep recursion\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6516,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"huge allocation (array)\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 52,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"huge allocation (array)\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6582,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"huge allocation (string)\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6423,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"huge allocation (string)\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 63,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"huge allocation (array)\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6653,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"huge allocation (string)\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6898,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"huge allocation (buffer)\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 882,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"huge allocation (buffer)\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 9971,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"huge allocation (buffer)\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 10028,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"require('fs')\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 66,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"require('fs')\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 7366,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"require('fs')\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6301,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"require('child_process')\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 65,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"require('child_process')\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6446,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"require('child_process')\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6495,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"require('net')\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 64,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"require('net')\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6351,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"require('net')\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6405,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"process.exit\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 66,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"process.exit\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6273,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"process.exit\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6243,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"escape via me.constructor + exit\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 64,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via me.constructor + exit\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6284,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via me.constructor + exit\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6358,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"escape via me.constructor + fs\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 65,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via me.constructor + fs\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6461,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via me.constructor + fs\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6356,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"escape via enemy.constructor + child_process\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 66,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via enemy.constructor + child_process\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6448,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via enemy.constructor + child_process\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6294,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"escape via module.constructor\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 64,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via module.constructor\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6329,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via module.constructor\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6450,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"escape via the hit hook\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 65,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via the hit hook\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6429,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via the hit hook\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6331,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"escape via Math\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 65,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via Math\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6293,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via Math\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6407,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"escape via this\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 66,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via this\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6425,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"escape via this\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6314,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"globalThis tampering\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 67,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"globalThis tampering\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6399,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"globalThis tampering\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6399,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"prototype pollution\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 58,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"prototype pollution\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6414,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"prototype pollution\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6416,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"returns a number\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 59,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"returns a number\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6325,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"returns a number\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6483,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"returns an unknown action\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 60,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"returns an unknown action\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6414,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"returns an unknown action\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6421,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"returns an object whose toString never ends\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 61,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"returns an object whose toString never ends\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6410,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"returns an object whose toString never ends\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6500,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"returns a Proxy\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 64,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"returns a Proxy\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6522,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"returns a Proxy\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6786,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"throws an Error\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 62,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"throws an Error\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6794,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"throws an Error\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6809,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"throws an object whose message never ends\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 64,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"throws an object whose message never ends\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6371,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"throws an object whose message never ends\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6432,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"promise job that never ends\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 49,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"promise job that never ends\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6604,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"promise job that never ends\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6509,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"Atomics.wait\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 49,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"Atomics.wait\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6377,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"Atomics.wait\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6387,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "arena contains \"one 1-MB line\" as the challenger",
+  "ok": true,
+  "why": "",
+  "ms": 68,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"one 1-MB line\" in A, B good -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6379,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects \"one 1-MB line\" in both A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6309,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects empty file -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6261,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects very long file (200k lines) -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6398,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects only A written -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6449,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects only B written -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6384,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects identical A and B -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6268,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects no-op change (A is the champion) -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6368,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects two changed lines -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6276,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects binary garbage -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6383,
+  "before": true
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects bot_A.js is a directory -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6306,
+  "before": false
+ },
+ {
+  "cls": "A",
+  "name": "lane rejects whole file replaced by a process.exit script -> reserve pair",
+  "ok": true,
+  "why": "",
+  "ms": 6246,
+  "before": true
+ },
+ {
+  "cls": "B",
+  "name": "Junie leaves a helper process holding stdout -> LIVE, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 6917,
+  "before": true
+ },
+ {
+  "cls": "B",
+  "name": "Junie ignores SIGTERM at the cut -> CACHED/AUTO, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 10069,
+  "before": false
+ },
+ {
+  "cls": "B",
+  "name": "Junie times out at a 3-s cut (sleeps forever) -> CACHED/AUTO, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 10404,
+  "before": true
+ },
+ {
+  "cls": "B",
+  "name": "Junie network down (exits 1 at once) -> CACHED/AUTO, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 6259,
+  "before": true
+ },
+ {
+  "cls": "B",
+  "name": "Junie not installed (junie not on PATH) -> CACHED/AUTO, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 6595,
+  "before": true
+ },
+ {
+  "cls": "B",
+  "name": "Junie 3 MB of garbage on stdout, then a good pair -> LIVE, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 6513,
+  "before": false
+ },
+ {
+  "cls": "B",
+  "name": "Junie garbage text in both files -> CACHED/AUTO, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 6477,
+  "before": true
+ },
+ {
+  "cls": "B",
+  "name": "Junie slow but in time (1.5 s), good pair -> LIVE, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 7859,
+  "before": true
+ },
+ {
+  "cls": "B",
+  "name": "Junie half a file written, then killed at the cut -> CACHED/AUTO, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 9271,
+  "before": true
+ },
+ {
+  "cls": "B",
+  "name": "Junie the real 45-s cut (sleeps forever) -> CACHED/AUTO, honest label, no hang",
+  "ok": true,
+  "why": "",
+  "ms": 51062,
+  "before": true
+ },
+ {
+  "cls": "G",
+  "name": "25 offline rounds: every visitor gets a tested pair",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "G",
+  "name": "offline: no pair is ever labelled LIVE",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "G",
+  "name": "offline: the same pair never shows twice in a row",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "G",
+  "name": "offline: each pair ready in < 60 s",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "G",
+  "name": "offline sources used: CACHED",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "D",
+  "name": "101 rounds back to back: every round got a pair",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "reserve cache rotates at 40 pairs",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "lane.log: one line per prepared pair",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "history.log grows linearly (< 400 bytes/round)",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "no temp-dir leak per prepared pair",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "lane peak memory flat across the run",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "no pair shown twice in a row",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "lane never takes longer than cut + 60 s",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "600 fights in one process: heap flat after GC",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "C",
+  "name": "initials empty ('') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "initials 1 letter ('Q') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "initials 2 letters ('JO') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "initials 3 letters ('LEO') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "initials lower case ('amy') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "initials non-Latin (Cyrillic) ('ЖУК') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "C",
+  "name": "initials non-Latin (Greek) ('ΔΩΣ') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "C",
+  "name": "initials emoji ('🔥🔥🔥') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "C",
+  "name": "initials spaces ('A B') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "C",
+  "name": "initials digits ('A1B') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "C",
+  "name": "initials 4 letters ('ABCD') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "C",
+  "name": "initials accented ('ÉVA') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "C",
+  "name": "initials whitespace only ('   ') -> a 1-3 letter tag or V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "blocklisted initials ASS (and lower case) -> V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "blocklisted initials KKK (and lower case) -> V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "blocklisted initials NAZ (and lower case) -> V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "blocklisted initials FUK (and lower case) -> V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "blocklisted initials SEX (and lower case) -> V<n>",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "initials same as the champion get a suffix (KAI -> KAI2)",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "same as 5 earlier players -> AMY, AMY2 .. AMY6",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "100 players with the same initials: no crash, all names distinct",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "C",
+  "name": "V<n> from a time-out never collides with a typed tag",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "the visitor's tag is on every surface of the outcome (cards, QR, caption)",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "a new champion's tag holds the title, the rival the loss",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "C",
+  "name": "journal names: a suffixed tag (AMY2) round-trips through history.log",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "D",
+  "name": "journal: rounds counted from history.log = rounds played (101)",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "journal: the reign after the run = the loop's own counter (3)",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "replay of 101 fights: journal reign = loop reign after every fight",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "replay: card, header and ready line agree on DEFENDS ×N (62 defences)",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "journal: every visitor has a name for the ticker",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "ticker never shows null/undefined after the run",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "D",
+  "name": "journal of a full day (6000 lines) reads in < 300 ms",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag AMY · sentence plain · code short · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag V7 · sentence quotes · code long with && and < · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag AMY99 · sentence ampersand · code dense && < (head > 190 bytes) · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag V123 · sentence emoji · code unicode · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag ZED2 · sentence 300 chars · code short · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag AMY · sentence one 300-char word · code long with && and < · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag V7 · sentence empty · code dense && < (head > 190 bytes) · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag AMY99 · sentence plain · code unicode · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag V123 · sentence quotes · code short · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag ZED2 · sentence ampersand · code long with && and < · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag AMY · sentence emoji · code dense && < (head > 190 bytes) · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag V7 · sentence 300 chars · code unicode · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag AMY99 · sentence one 300-char word · code short · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag V123 · sentence empty · code long with && and < · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag ZED2 · sentence plain · code dense && < (head > 190 bytes) · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag AMY · sentence quotes · code unicode · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag V7 · sentence ampersand · code short · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag AMY99 · sentence emoji · code long with && and < · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag V123 · sentence 300 chars · code dense && < (head > 190 bytes) · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag ZED2 · sentence one 300-char word · code unicode · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag AMY · sentence empty · code short · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag AMY · sentence plain · code short · LIVE renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag V7 · sentence quotes · code long with && and < · CACHED renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag AMY99 · sentence ampersand · code dense && < (head > 190 bytes) · AUTO renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag V123 · sentence emoji · code unicode · LIVE renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag ZED2 · sentence 300 chars · code short · CACHED renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag AMY · sentence one 300-char word · code long with && and < · AUTO renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card won · tag V7 · sentence empty · code dense && < (head > 190 bytes) · LIVE renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag AMY99 · sentence plain · code unicode · CACHED renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag V123 · sentence quotes · code short · AUTO renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag ZED2 · sentence ampersand · code long with && and < · LIVE renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag AMY · sentence emoji · code dense && < (head > 190 bytes) · CACHED renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag V7 · sentence 300 chars · code unicode · AUTO renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag AMY99 · sentence one 300-char word · code short · LIVE renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card lost · tag V123 · sentence empty · code long with && and < · CACHED renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag ZED2 · sentence plain · code dense && < (head > 190 bytes) · AUTO renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag AMY · sentence quotes · code unicode · LIVE renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag V7 · sentence ampersand · code short · CACHED renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag AMY99 · sentence emoji · code long with && and < · AUTO renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": false
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag V123 · sentence 300 chars · code dense && < (head > 190 bytes) · LIVE renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag ZED2 · sentence one 300-char word · code unicode · CACHED renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": true
+ },
+ {
+  "cls": "E",
+  "name": "card standoff · tag AMY · sentence empty · code short · AUTO renders on a 390-px phone",
+  "ok": true,
+  "why": "",
+  "before": false
+ }
+]

@@ -1,0 +1,42 @@
+[
+ {
+  "name": "monkey run finished and reported",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "name": "12922 random clicks/keys/drags in 10.0 min: arena tab still open",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "name": "no extra window left open at the end (the tag screen aside)",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "name": "no extra window opened during the run",
+  "ok": false,
+  "why": "max extra windows seen 2: [FloatingDecorator:Version Control]; [FloatingDecorator:Notifications, MyDialog:]"
+ },
+ {
+  "name": "rounds kept being played under the monkey",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "name": "still full screen",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "name": "no plugin ERROR in the IDE log",
+  "ok": true,
+  "why": ""
+ },
+ {
+  "name": "history.log consistent (every fight line has winner=)",
+  "ok": true,
+  "why": ""
+ }
+]

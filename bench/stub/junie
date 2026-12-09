@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// Stub of the Junie CLI for the break-it bench. Never calls the network. Reads its behaviour from the environment:
+//   AOR_STUB_MODE  write | sleep | ignore_term | grandchild | partial | garbage | netdown | slow_ok | synth
+//   AOR_STUB_A / AOR_STUB_B  files whose contents become bot_A.js / bot_B.js (a missing var = that file is not written)
+//   AOR_STUB_MS    delay for slow_ok
+// The cwd is the lane's work dir with bot.js (the champion), exactly like the real CLI.
+'use strict';
+const fs = require('fs'), path = require('path');
+const mode = process.env.AOR_STUB_MODE || 'write';
+const put = () => {
+  if (process.env.AOR_STUB_DIR_A) fs.mkdirSync('bot_A.js', { recursive: true });
+  for (const k of ['A', 'B']) { const f = process.env['AOR_STUB_' + k]; if (f) fs.writeFileSync(`bot_${k}.js`, fs.readFileSync(f)); }
+};
+const forever = () => setInterval(() => {}, 1 << 30);
+// a competent Junie: the arena's own winning/losing branches for THIS champion (a valid pair that matters)
+const synth = () => {
+  // the arena's helpers make temp dirs: keep them inside the work dir, which the lane removes (so the bench's leak check sees only the lane's own)
+  process.env.TMPDIR = path.resolve('.stubtmp'); fs.mkdirSync(process.env.TMPDIR, { recursive: true });
+  const lane = require(path.join(process.env.AOR_REPO, 'arena/lane.js'));
+  const out = fs.mkdtempSync(path.join(require('os').tmpdir(), 'stub-'));
+  const p = lane.synth(path.resolve('bot.js'), out);
+  if (p) { fs.copyFileSync(path.join(out, 'A.js'), 'bot_A.js'); fs.copyFileSync(path.join(out, 'B.js'), 'bot_B.js'); }
+  fs.rmSync(out, { recursive: true, force: true });
+};
+switch (mode) {
+  case 'write': put(); break;
+  case 'synth': synth(); break;
+  case 'slow_ok': setTimeout(put, +(process.env.AOR_STUB_MS || 1000)); break;
+  case 'sleep': forever(); break;
+  case 'ignore_term': process.on('SIGTERM', () => {}); forever(); break;
+  case 'grandchild': {   // a helper process that keeps our stdout/stderr open long after we are gone
+    require('child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 600000)'], { stdio: 'inherit', detached: true }).unref();
+    put(); break;
+  }
+  case 'partial': {      // half of bot_A.js, then hang until killed
+    const f = process.env.AOR_STUB_A; if (f) { const t = fs.readFileSync(f, 'utf8'); fs.writeFileSync('bot_A.js', t.slice(0, t.length >> 1)); }
+    forever(); break;
+  }
+  case 'garbage': {      // 3 MB of noise on stdout, then the files
+    const junk = Buffer.alloc(1 << 16, 'x\u0007\u001b[31m'); let n = 0;
+    const go = () => { while (n < 48) { n++; if (!process.stdout.write(junk)) return process.stdout.once('drain', go); } put(); };
+    go(); break;
+  }
+  case 'netdown': process.stderr.write('Error: getaddrinfo ENOTFOUND api.jetbrains.ai\n'); process.exitCode = 1; break;
+  default: process.exitCode = 2;
+}
