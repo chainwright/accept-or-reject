@@ -63,7 +63,7 @@ class Game(private val project: Project) : Disposable {
     /** Fan loop (review r2): the ready screen names the champion to beat; a fresh title is "BEAT KAI", not "YOUR TURN". */
     private fun beatLine() = "BEAT $champName"
     /** review r8 (B14): the game's name was never an action on screen. Say who wrote the two changes, then "accept one". */
-    private fun readySub() = when (next?.getNow(null)?.source) {
+    private fun readySub(source: String? = next?.getNow(null)?.source) = when (source) {
         "LIVE", "CACHED" -> "JUNIE WROTE TWO CHANGES · ACCEPT ONE: A OR B"
         null -> "NO CODING · PICK ONE · PRESS A OR B"
         else -> "THE ARENA TESTED TWO CHANGES · ACCEPT ONE: A OR B"
@@ -86,6 +86,9 @@ class Game(private val project: Project) : Disposable {
     private var editor: Editor? = null
     private var challEditor: Editor? = null          // in-memory: Junie's two hunks during the choice
     private var visitorEditor: Editor? = null        // a real file editor on visitors/visitor-N.js during the fight
+    private var sessionEditor: Editor? = null        // Junie's session for the next visitor, on the ready screen (JunieSession)
+    private var sessionOn = false
+    private var writingSince = 0L
     private val challHost = JPanel(BorderLayout())
     private var champTrace: LineTrace? = null
     private var challTrace: LineTrace? = null
@@ -116,6 +119,12 @@ class Game(private val project: Project) : Disposable {
         WriteCommandAction.runWriteCommandAction(project) { challDoc.setText("// your bot goes here\n// Junie writes two changes to the champion's code.\n// Press A or B: the one you pick fights for 20 s.\n") }
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ced) }
         Disposer.register(this) { visitorEditor?.let { EditorFactory.getInstance().releaseEditor(it) } }
+        // a read-only viewer for Junie's session: plain text, no gutter, as big as the code
+        val sed = EditorFactory.getInstance().createViewer(EditorFactory.getInstance().createDocument(""), project)
+        sed.settings.apply { isLineNumbersShown = false; isFoldingOutlineShown = false; additionalLinesCount = 0; isUseSoftWraps = false; isCaretRowShown = false; isLineMarkerAreaShown = false }
+        sed.colorsScheme.editorFontSize = 20
+        sessionEditor = sed
+        Disposer.register(this) { EditorFactory.getInstance().releaseEditor(sed) }
         foldHeader(ed, comments = true)
         champTrace = LineTrace(ed, Booth.GOLD, beam(0))
         challTrace = LineTrace(ced, Booth.CORAL, beam(1))
@@ -158,6 +167,48 @@ class Game(private val project: Project) : Disposable {
         prepareNext()
         arena.setBanner("GET READY", "Junie is writing the first pair…", Booth.MUTED)
         headerBetweenFights()
+        showSession()
+    }
+
+    /** The ready screen's right pane: Junie's real session for the next visitor, step by step as lane.js writes it
+     *  (review r8 ADV-01-3: "Junie is a status-bar sentence; nobody sees it work"). Off during the choice and the fight. */
+    private fun showSession() {
+        val sed = sessionEditor ?: return
+        if (fighting || choosing != null || crowning) return
+        sessionOn = true
+        champPane?.isVisible = true
+        host(sed)
+        challTab?.setText("junie · next pair")?.setTabColor(Color(0x22331F))
+        renderSession()
+    }
+
+    private fun renderSession() {
+        if (!sessionOn) return
+        val sed = sessionEditor ?: return
+        // only the newest rows that fit whole: a row cut in half at the top looked broken (09.12 frame 04, shorter pane after a result)
+        val fit = (sed.scrollingModel.visibleArea.height / sed.lineHeight).takeIf { it > 0 } ?: 8
+        val rows = JunieSession.read(File(work, "next/session.jsonl")).takeLast(fit)
+        val done = next?.isDone == true
+        challTitle.foreground = if (done) Booth.LIVE else Booth.TEXT
+        challTitle.text = if (done) "  JUNIE · the next pair is ready · press A or B"
+            else "  JUNIE · writing the next pair · ${(System.currentTimeMillis() - writingSince) / 1000} s"
+        val text = rows.joinToString("\n") { JunieSession.line(it) }
+        if (sed.document.text == text) return
+        ui {
+            if (!sessionOn) return@ui
+            WriteCommandAction.runWriteCommandAction(project) { sed.document.setText(text) }
+            sed.markupModel.removeAllHighlighters()
+            var at = 0
+            for (r in rows) {
+                val len = JunieSession.line(r).length
+                fun paint(from: Int, to: Int, c: Color, bold: Boolean = false) = sed.markupModel.addRangeHighlighter(at + from, at + to, HighlighterLayer.SELECTION - 1,
+                    TextAttributes().apply { foregroundColor = c; if (bold) fontType = Font.BOLD }, com.intellij.openapi.editor.markup.HighlighterTargetArea.EXACT_RANGE)
+                paint(0, JunieSession.TIME_COLS, Booth.DIM)
+                paint(JunieSession.TIME_COLS, len, if (r.good) Booth.LIVE else if (r.bad) Booth.CORAL else Booth.TEXT, r.ready)
+                at += len + 1
+            }
+            sed.scrollingModel.scrollVertically(0)
+        }
     }
 
     /** One line for the IDE status bar: Junie's state and the last results. */
@@ -199,8 +250,9 @@ class Game(private val project: Project) : Disposable {
         nextButton.isEnabled = false
         junieNote.text = "Junie is writing the next pair…"; liveChip.text = " JUNIE "
         val began = System.currentTimeMillis()
+        writingSince = began
         writing?.stop()
-        writing = javax.swing.Timer(1000) { junieNote.text = "Junie is writing the next pair… ${(System.currentTimeMillis() - began) / 1000} s" }.apply { start() }
+        writing = javax.swing.Timer(500) { junieNote.text = "Junie is writing the next pair… ${(System.currentTimeMillis() - began) / 1000} s"; renderSession() }.apply { start() }
         val out = File(work, "next")
         val champCopy = File(work, "champion_for_next.js").also { it.writeText(championText) }
         next = CompletableFuture.supplyAsync {
@@ -208,13 +260,16 @@ class Game(private val project: Project) : Disposable {
         }.whenComplete { offer, _ ->
             ui {
                 writing?.stop()
+                renderSession()
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
                        junieNote.text = when (offer.source) {   // say where the pair came from (review r5: CACHED pairs said "Junie took 8 s")
                            "LIVE" -> "Next pair ready · Junie wrote it live, written and tested in ${"%.0f".format(offer.secs)} s"
                            "CACHED" -> "Next pair ready · written by Junie earlier, tested here"
                            else -> "Next pair ready · tested by the arena" }
-                       if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), readySub(), keys = true); headerBetweenFights() }; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                       // the ready banner may have gone up while Junie was still writing ("NO CODING · PICK ONE"): say who wrote it now (09.12 frames)
+                       if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), readySub(offer.source), keys = true); headerBetweenFights() }
+                       else if (arena.bannerText == beatLine() && !fighting && choosing == null) arena.setSub(readySub(offer.source)); if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -243,6 +298,7 @@ class Game(private val project: Project) : Disposable {
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
         idle.stop(); arena.stopAttract(); arena.qr = null; arena.card = null; arena.pick = null; tallArena(false)
+        sessionOn = false
         showHunks(offer)
         val sub = when (offer.source) {
             "LIVE" -> "NO CODING · Junie just wrote two changes to $champName's code · accept one"
@@ -401,7 +457,7 @@ class Game(private val project: Project) : Disposable {
                     toReady = javax.swing.Timer(6000) {
                         if (gen != resultGen || fighting || arena.choice != null) return@Timer
                         if (crowning || System.currentTimeMillis() < resultUntil) { toReady.initialDelay = 300; toReady.restart(); return@Timer }
-                        headerBetweenFights(); arena.setBanner(beatLine(), readySub(), keys = true); arena.cardToCorner()
+                        headerBetweenFights(); arena.setBanner(beatLine(), readySub(), keys = true); arena.cardToCorner(); showSession()
                     }.apply { isRepeats = false; start() }
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)

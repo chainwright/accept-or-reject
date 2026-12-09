@@ -16,6 +16,16 @@ const temps = [];
 const tempDir = prefix => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); temps.push(d); return d; };
 const cleanTemps = () => { for (const d of temps.splice(0)) try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* best effort */ } };
 
+// Junie's session on the booth screen (review r8 ADV-01-3: "Junie is a status-bar sentence; nobody sees it work"). Every step
+// of a preparation, as it happens, goes to <out>/session.jsonl as {t: seconds since the start, say: one plain line}; the plugin
+// shows it on the ready screen. No A/B in these lines: the sides are shuffled at the end, and which one wins is not told.
+let SESSION = null;
+// the Junie runs still going; a run whose pair is ready stops the others (09.12 live: run 2 was done in 14.7 s, the booth
+// waited for run 1 to hit the 45-s cut and showed the pair at 50 s)
+const RUNS = new Set();
+const stopRuns = () => { for (const stop of [...RUNS]) stop(); };
+const say = text => { if (!SESSION) return; try { fs.appendFileSync(SESSION.file, JSON.stringify({ t: +((Date.now() - SESSION.t0) / 1000).toFixed(1), say: text }) + '\n'); } catch (e) { /* best effort */ } };
+
 const SEEDS = [11, 12, 13, 14, 15];
 const MATTERS = 0.4;
 const JUNIE_TIMEOUT_MS = +(process.env.JUNIE_TIMEOUT_MS || 45000);   // 07.12 bench 13–21 s; 08.12 the same task took 20–36 s (3/3 ok) and 25 s cut most runs → every pair CACHED. The pair is prepared during the fight + 6-s result, so 45 s rarely shows; the cache still covers a miss
@@ -47,6 +57,7 @@ function scout(champ) {
     for (const t of fight(champ, opp, { seed }).trace) { n++; acts[t.a.act] = (acts[t.a.act] || 0) + 1; if (t.a.line) { const l = t.a.line.split(':')[0]; lines[l] = (lines[l] || 0) + 1; } }
   }
   const top = Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, c]) => `${a} ${Math.round(100 * c / n)}%`).join(', ');
+  say(`scouted the champion: ${top}`);
   const src = fs.readFileSync(champ, 'utf8').split('\n');
   const [l] = Object.entries(lines).sort((a, b) => b[1] - a[1])[0] || [];
   // branch lines that never fired in these fights: dead code, so Junie does not waste its one change below them
@@ -55,7 +66,7 @@ function scout(champ) {
   return `it chooses ${top} of the time; its busiest line is line ${l}: ${(src[l - 1] || '').trim().replace(/\s*\/\/.*$/, '')}.${deadNote}`;
 }
 
-function askJunie(champ, last, report) {
+function askJunie(champ, last, report, run = 1) {
   // without a token Junie exits at once and every pair falls back to the cache, which looked like "missing file" (08.12 r5 runs)
   if (!process.env.JUNIE_TOKEN) console.error('AOR lane: JUNIE_TOKEN is not set; Junie cannot write live pairs');
   const work = tempDir('aor-');
@@ -68,14 +79,29 @@ function askJunie(champ, last, report) {
   // process Junie left behind (or a Junie that ignores SIGTERM at the cut) held the lane past the cut forever, and more than
   // 1 MB of output killed a run that had written a good pair. Now: no pipes, SIGKILL to Junie's whole group at the cut.
   return new Promise(done => {
-    let p, end = false;
-    const finish = () => { if (end) return; end = true; clearTimeout(timer); try { process.kill(-p.pid, 'SIGKILL'); } catch (e) {} done({ work, secs: (Date.now() - t0) / 1000 }); };
-    const timer = setTimeout(finish, JUNIE_TIMEOUT_MS);
+    let p, end = false, cut = false, missing = false, early = false;
+    // the two files as they appear in Junie's folder: the booth screen shows "wrote bot_A.js" the moment it exists
+    const seen = new Set();
+    const look = () => {
+      for (const f of ['bot_A.js', 'bot_B.js']) if (fs.existsSync(path.join(work, f))) seen.add(f);
+      if (seen.size === 2 && !seen.told) { seen.told = true; say(`run ${run} · wrote bot_A.js and bot_B.js`); }
+    };
+    const watch = setInterval(look, 250);
+    const finish = () => {
+      if (end) return; end = true; RUNS.delete(stopEarly); clearTimeout(timer); clearInterval(watch); try { process.kill(-p.pid, 'SIGKILL'); } catch (e) {}
+      look();
+      const secs = (Date.now() - t0) / 1000;
+      if (process.env.JUNIE_TOKEN) say(missing ? `run ${run} · Junie is not installed here` : early ? `run ${run} · stopped: a pair is ready` : cut ? `run ${run} · stopped at the ${JUNIE_TIMEOUT_MS / 1000}-s limit` : `run ${run} · Junie finished in ${secs.toFixed(1)} s`);
+      done({ work, secs });
+    };
+    const timer = setTimeout(() => { cut = true; finish(); }, JUNIE_TIMEOUT_MS);
+    const stopEarly = () => { early = true; finish(); };
+    RUNS.add(stopEarly);
     try {
       p = spawn('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, report)],
         { cwd: work, stdio: 'ignore', detached: true });
-      p.on('exit', finish); p.on('error', finish);   // error: not installed
-    } catch (e) { finish(); }
+      p.on('exit', finish); p.on('error', () => { missing = true; finish(); });   // error: not installed
+    } catch (e) { missing = true; finish(); }
   });
 }
 
@@ -169,6 +195,8 @@ const clean = (champ, l, prev) => !repeats(champ, l, prev);
 async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'cache'), parallel = +(process.env.AOR_PARALLEL || 2), defenses = 0) {
   RULES = { champHp: tiredHp(defenses) };
   fs.mkdirSync(out, { recursive: true });
+  SESSION = { file: path.join(out, 'session.jsonl'), t0: Date.now() };
+  try { fs.writeFileSync(SESSION.file, ''); } catch (e) { /* best effort */ }
   const attempts = [];
   const cands = candidates(champ);
   const prevOffer = lastOffer(out);
@@ -176,6 +204,8 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
   const report = scout(champ) + testHint(cands) +
     (prevOffer ? ` The last visitor was offered: ${codeOf(prevOffer.A)} / ${codeOf(prevOffer.B)}; do not offer either again.` : '');
   const prev = prevOffer;
+  const lively = cands.filter(c => !c.flat);
+  say(`test fights: ${lively.filter(c => c.w >= 0.6).length} of ${lively.length} simple one-line changes beat it`);
   // the last offer's pair.json goes now: if this preparation dies, the booth must not show that pair again as if it were new
   try { fs.unlinkSync(path.join(out, 'pair.json')); } catch (e) {}
   try { return await prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev); } finally { cleanTemps(); }
@@ -188,12 +218,20 @@ async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, 
   for (let k = 0; k < tries; k++) {
     if (k > 0 && total > RETRY_IF_UNDER_S) break;
     const t0 = Date.now();
-    const runs = await Promise.all(Array.from({ length: parallel }, () => askJunie(champ, last, report)));
-    total += (Date.now() - t0) / 1000;
-    for (const { work, secs } of runs) {
+    say(process.env.JUNIE_TOKEN ? `asked Junie for two one-line changes · ${parallel} run${parallel > 1 ? 's' : ''} at once` : 'Junie is offline at this booth (no token) · using the tested reserve');
+    // each run is checked the moment it ends, and the first pair that matters is taken: the other runs are stopped
+    const base = total, waiting = new Map();
+    for (let i = 0; i < parallel; i++) waiting.set(i, askJunie(champ, last, report, k * parallel + i + 1).then(r => ({ ...r, j: i })));
+    while (waiting.size) {
+      const { work, secs, j } = await Promise.race(waiting.values());
+      waiting.delete(j);
+      total = base + (Date.now() - t0) / 1000;
       const A = path.join(work, 'bot_A.js'), B = path.join(work, 'bot_B.js');
       const c = check(champ, A, B);
       const again = c.ok ? (repeats(champ, c.lines, prev) || flatWhy(c)) : '';
+      const n = k * parallel + j + 1, hi = Math.round(5 * Math.max(c.wa || 0, c.wb || 0)), lo = Math.round(5 * Math.min(c.wa || 0, c.wb || 0));
+      if (process.env.JUNIE_TOKEN) say(c.ok && !again ? `run ${n} · 5 test fights: one wins ${hi}/5, the other ${lo}/5 ✓`
+        : `run ${n} · not used: ${again || c.why}`);
       if (again) {
         c.ok = false; c.why = again;
         if (!rerun && fresh(champ, c.lines, prev)) { rerun = { A: path.join(out, '_rA.js'), B: path.join(out, '_rB.js'), c }; fs.copyFileSync(A, rerun.A); fs.copyFileSync(B, rerun.B); }
@@ -201,6 +239,7 @@ async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, 
       attempts.push({ secs, ...c });
       if (c.ok) {
         fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
+        stopRuns();
         toCache(out, cacheDir);
         return write(out, { source: 'LIVE', secs: total, tries: k + 1, winrate: { A: c.wa, B: c.wb }, matters: true, lines: c.lines, attempts });
       }
@@ -439,6 +478,10 @@ function shuffle(out, meta) {
 }
 
 function write(out, meta) {
+  say(meta.source === 'LIVE' ? `ready · LIVE pair, written and tested in ${meta.secs.toFixed(0)} s`
+    : meta.source === 'CACHED' ? 'ready · a pair Junie wrote earlier, tested again on this champion'
+    : meta.source === 'AUTO' ? "ready · the arena's own pair (no Junie pair decided the fight)" : 'no pair this time');
+  SESSION = null;
   meta = shuffle(out, meta); fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1));
   if (meta.lines) try { fs.writeFileSync(path.join(out, 'shown.json'), JSON.stringify({ lines: meta.lines, recent: [pairKey(meta.lines), ...RECENT.filter(k => k !== pairKey(meta.lines))].slice(0, 3) })); } catch (e) { /* best effort */ }
   // one line per prepared pair next to the booth's history.log, so every pair's story (tries, why rejected) survives the next one

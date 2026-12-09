@@ -223,6 +223,8 @@ class ArenaPanel : JPanel() {
     fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "", keys: Boolean = false) {
         banner = text; sub = subline; bannerColor = color; bannerLine = line; bannerAge = 0; bannerKeys = keys; repaint()
     }
+    /** New words under the banner without restarting its animation (the ready screen learns who wrote the pair). */
+    fun setSub(subline: String) { if (sub != subline) { sub = subline; repaint() } }
     /** Swap a name inside the current banner without restarting its animation. */
     fun renameInBanner(from: String, to: String) { sub = sub.replace(from, to); banner = banner.replace(from, to); repaint() }
 

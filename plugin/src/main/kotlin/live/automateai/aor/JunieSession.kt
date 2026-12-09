@@ -1,0 +1,44 @@
+package live.automateai.aor
+
+import java.io.File
+import java.util.Locale
+
+/**
+ * Junie's session for the next visitor, as the lane writes it (review r8 ADV-01-3: "Junie is a status-bar sentence; nobody
+ * sees it work"). lane.js appends one JSON line per step to next/session.jsonl: {"t": seconds since the start, "say": "…"}.
+ * The ready screen shows these rows in the challenger pane: scouting, Junie's runs, the files as they appear, the test fights.
+ */
+object JunieSession {
+    data class Row(val t: Double, val say: String) {
+        val good get() = say.endsWith("✓") || say.startsWith("ready · LIVE")
+        val bad get() = say.contains("not used") || say.contains("-s limit") || say.contains("not installed")
+        val ready get() = say.startsWith("ready")
+    }
+
+    private val re = Regex("\"t\":\\s*([\\d.]+),\\s*\"say\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
+
+    fun parse(lines: List<String>): List<Row> = lines.mapNotNull { l -> re.find(l)?.let { Row(it.groupValues[1].toDouble(), unescape(it.groupValues[2])) } }
+
+    fun read(f: File): List<Row> = if (f.exists()) runCatching { parse(f.readLines()) }.getOrDefault(emptyList()) else emptyList()
+
+    /** "  7.5 s   asked Junie for two one-line changes · 2 runs at once" */
+    fun line(r: Row): String = String.format(Locale.ROOT, "%5.1f s   %s", r.t, r.say)
+
+    /** the time column of [line], so the screen can draw it dimmer than the words */
+    const val TIME_COLS = 7
+
+    private fun unescape(s: String): String {
+        val b = StringBuilder(); var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c != '\\' || i + 1 >= s.length) { b.append(c); i++; continue }
+            when (val n = s[i + 1]) {
+                'n' -> b.append(' '); 't' -> b.append(' ')
+                'u' -> if (i + 5 < s.length) { s.substring(i + 2, i + 6).toIntOrNull(16)?.let { b.append(it.toChar()) }; i += 4 }
+                else -> b.append(n)
+            }
+            i += 2
+        }
+        return b.toString()
+    }
+}

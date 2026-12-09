@@ -1,0 +1,30 @@
+package live.automateai.aor
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class JunieSessionTest {
+    // the lines exactly as lane.js wrote them in the 09.12 live run (JSON.stringify keeps ✓ and · as they are)
+    private val log = listOf(
+        """{"t":7.5,"say":"asked Junie for two one-line changes · 2 runs at once"}""",
+        """{"t":15.8,"say":"run 1 · wrote bot_A.js"}""",
+        """{"t":22.9,"say":"run 1 · 5 test fights: one wins 5/5, the other 0/5 ✓"}""",
+        """{"t":22.9,"say":"run 2 · not used: same action (\"shield\")"}""",
+        "", "garbage",
+        """{"t":22.9,"say":"ready · LIVE pair, written and tested in 15 s"}""",
+    )
+
+    @Test fun readsEveryStepAndSkipsJunk() {
+        val rows = JunieSession.parse(log)
+        assertEquals(5, rows.size)
+        assertEquals("run 2 · not used: same action (\"shield\")", rows[3].say)
+        assertTrue(rows[2].good && rows[3].bad && rows[4].ready && rows[4].good)
+    }
+
+    @Test fun timeColumnIsFixedWidth() {
+        val rows = JunieSession.parse(log)
+        assertEquals("  7.5 s   asked Junie for two one-line changes · 2 runs at once", JunieSession.line(rows[0]))
+        assertEquals(" 15.8 s   run 1 · wrote bot_A.js", JunieSession.line(rows[1]))
+    }
+}
