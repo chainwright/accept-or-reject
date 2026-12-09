@@ -12,6 +12,14 @@ object Journal {
     /** Visitors who have fought. */
     fun rounds(lines: List<String>) = lines.count { winner.containsMatchIn(it) }
 
+    /** Today's fights and today's new titles, by the booth's own clock (review r8: "1 of N today" makes the card a collectible).
+     *  Counted from the fight lines, so the fight just appended is included. */
+    fun today(lines: List<String>, zone: java.time.ZoneId = java.time.ZoneId.systemDefault(), now: java.time.Instant = java.time.Instant.now()): Pair<Int, Int> {
+        val day = now.atZone(zone).toLocalDate()
+        val fights = lines.filter { winner.containsMatchIn(it) && runCatching { java.time.Instant.parse(it.substringBefore(' ')).atZone(zone).toLocalDate() == day }.getOrDefault(false) }
+        return fights.size to fights.count { winner.find(it)?.groupValues?.get(1) == "challenger" }
+    }
+
     /** Fights the current champion has won since it took the title. */
     fun reign(lines: List<String>): Int =
         lines.mapNotNull { winner.find(it)?.groupValues?.get(1) }.takeLastWhile { it == "champion" }.size
@@ -25,7 +33,7 @@ object Journal {
         val names = names(lines)
         return lines.filter { winner.containsMatchIn(it) }.takeLast(n).reversed().map {
             val v = visitor.find(it)?.groupValues?.get(1); val w = winner.find(it)?.groupValues?.get(1)
-            "#$v ${names[v]?.let { "$it " } ?: ""}${if (w == "challenger") "TOOK THE TITLE" else if (it.contains("reason=standoff")) "standoff" else "lost"}"
+            "#$v ${names[v]?.let { "$it " } ?: ""}${if (w == "challenger") "TOOK THE TITLE" else if (it.contains("reason=standoff")) "standoff" else "challenged"}"
         }
     }
 }

@@ -18,6 +18,16 @@ class JournalTest {
     @Test fun newChampionHasNoDefences() = assertEquals(0, Journal.reign(log.take(3)))
     @Test fun emptyLog() { assertEquals(0, Journal.reign(emptyList())); assertEquals(0, Journal.rounds(emptyList())) }
     @Test fun tickerNewestFirstWithNames() =
-        assertEquals(listOf("#4 lost", "#3 MAY standoff", "#2 JUN TOOK THE TITLE", "#1 lost"), Journal.ticker(log))
+        assertEquals(listOf("#4 challenged", "#3 MAY standoff", "#2 JUN TOOK THE TITLE", "#1 challenged"), Journal.ticker(log))
     @Test fun everyTagIsTaken() = assertEquals(mapOf("2" to "JUN", "3" to "MAY"), Journal.names(log))
+    @Test fun todayCountsOnlyTodaysFightsAndTitles() {
+        val utc = java.time.ZoneId.of("UTC"); val now = java.time.Instant.parse("2026-12-09T15:00:00Z")
+        val day = listOf(
+            "2026-12-08T23:59:00Z visitor=1 pick=A winner=challenger reason=ko",
+            "2026-12-09T10:00:00Z visitor=2 pick=B winner=champion reason=ko",
+            "2026-12-09T10:01:00Z visitor=2 name=JUN tagged",
+            "2026-12-09T11:00:00Z visitor=3 pick=A winner=challenger reason=ko",
+            "garbage winner=challenger")
+        assertEquals(2 to 1, Journal.today(day, utc, now))
+    }
 }

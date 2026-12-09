@@ -366,9 +366,11 @@ class Game(private val project: Project) : Disposable {
                     // review r7: ONE outcome record for every line of the result and the next ready screen (cards, QR, caption, header)
                     val kind = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
                     val champLine = if (r.challengerWon) null else championLine(r, oldChampion)
+                    val day = Journal.today(history.readLines()) // this visitor's number today, which title of the day
                     val o = Outcome(round, "VISITOR $round", letter, why, Engine.changedLine(oldChampion, challenger), kind, r.champHp, r.challHp, champName,
                         reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty(), offer.source,
-                        fired = changed?.let { c -> r.ticks.count { it.bLine?.substringBefore(':') == "${c + 1}" } } ?: -1)
+                        fired = changed?.let { c -> r.ticks.count { it.bLine?.substringBefore(':') == "${c + 1}" } } ?: -1,
+                        today = day.first, titleToday = day.second)
                     outcome = o
                     showOutcome(o)
                     tallArena(true)   // room for the visitor's QR at 6 px per module (review r7 change 2)

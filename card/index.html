@@ -91,7 +91,10 @@ function draw() {
   ctx.fillStyle = C.gold; const ts = fit(ctx, tag, W - 2 * P, 260, 110, 800); ctx.fillText(tag, P, 150 + ts * 0.78);
   let y = 150 + ts * 0.78 + 86;
   // a loss is never framed as "you lost" (our user-first notes): the champion only held on, with what was left of its health
-  const verdict = won ? 'TOOK THE TITLE' : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS'
+  // review r8 collectible: which title of the day this is (t=), and the visitor's number today (x=) in the footer
+  const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
+  const tday = parseInt(get('t'), 10), xday = parseInt(get('x'), 10);
+  const verdict = won ? 'TOOK THE TITLE' + (tday > 0 ? ' · ' + nth(tday) + ' TODAY' : '') : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS'
     : (Number.isFinite(theirs) ? rival.toUpperCase() + ' HELD ON WITH ' + theirs + ' HP' : 'CHALLENGED ' + rival.toUpperCase());
   ctx.fillStyle = accent; fit(ctx, verdict, W - 2 * P, 56, 34, 800); ctx.fillText(verdict, P, y);
 
@@ -161,7 +164,7 @@ function draw() {
   // footer: where and when it was played (the date comes from the link; without it, no date rather than a wrong one)
   ctx.fillStyle = C.line; ctx.fillRect(P, H - 150, W - 2 * P, 2);
   ctx.fillStyle = C.muted; const d = playDate();
-  const foot = 'Played in IntelliJ IDEA · Cloud9 × JetBrains' + (d ? ' · ' + d : '');
+  const foot = (xday > 0 ? 'Visitor ' + xday + ' today · ' : '') + 'Played in IntelliJ IDEA · Cloud9 × JetBrains' + (d ? ' · ' + d : '');
   fit(ctx, foot, W - 2 * P, 30, 22, 400); ctx.fillText(foot, P, H - 90);
   return cv;
 }

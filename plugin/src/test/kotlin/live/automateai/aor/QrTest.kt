@@ -57,4 +57,11 @@ module.exports = { move };
         assertTrue("modules ${img.width}", img.width <= 45)   // ~ version 6-7: at 300 px on screen that is >= 6.5 px per module
         println("QR change ${img.width}x${img.height} for ${t.length} chars: $t")
     }
+
+    @Test fun cardKeepsTheBudgetWithTodayCounts() {   // review r8 collectible: x= visitor today, t= title of the day
+        val u = Qr.card(123, "VISITOR 123", "B", "Dodge when the nearby enemy is ready to attack.", "me.near && enemy.cooldown < 1 && me.dodgeCooldown < 1 ? 'dodge' :",
+            "won", 0, 148, "VISITOR 122", "LIVE", 31, "261209", today = 123, titleToday = 17)
+        assertTrue("bytes ${u.toByteArray().size}: $u", u.toByteArray().size <= Qr.MAX_URL)
+        assertTrue(u, u.contains("&x=123&t=17&c="))
+    }
 }

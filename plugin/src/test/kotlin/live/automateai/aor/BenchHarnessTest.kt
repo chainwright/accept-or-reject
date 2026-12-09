@@ -91,7 +91,7 @@ class BenchHarnessTest {
         }
         case("C", "journal names: a suffixed tag (AMY2) round-trips through history.log") {
             val log = listOf("t visitor=1 pick=A winner=champion reason=ko", "t visitor=1 name=AMY tagged", "t visitor=2 pick=B winner=champion reason=ko", "t visitor=2 name=AMY2 tagged")
-            Journal.ticker(log).takeIf { it != listOf("#2 AMY2 lost", "#1 AMY lost") }?.toString()
+            Journal.ticker(log).takeIf { it != listOf("#2 AMY2 challenged", "#1 AMY challenged") }?.toString()
         }
     }
 

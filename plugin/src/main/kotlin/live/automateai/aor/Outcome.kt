@@ -16,6 +16,8 @@ class Outcome(
     val source: String = "LIVE",
     /** how many times the visitor's own line fired in the fight, from the arena trace (review r8: the fan's own number on the card) */
     val fired: Int = -1,
+    /** this visitor's number today and, for a new title, which title of the day it is (Journal.today) */
+    val today: Int = -1, val titleToday: Int = -1,
 ) {
     /** The visitor's own line of code, comment dropped. */
     val pick = pickLine.substringBefore("//").trim()
@@ -40,7 +42,7 @@ class Outcome(
     fun caption() = "$tag · TAKE YOUR CARD"
 
     /** The QR payload: the visitor's card (tag, their pick, the outcome for them). */
-    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired,
+    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, date =
         java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")))
 
     /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */
