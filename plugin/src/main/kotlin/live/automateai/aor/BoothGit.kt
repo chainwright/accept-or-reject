@@ -52,9 +52,10 @@ object BoothGit {
 object BoothAnnotate {
     private val log = com.intellij.openapi.diagnostic.Logger.getInstance(BoothAnnotate::class.java)
 
-    fun refresh(project: com.intellij.openapi.project.Project, editor: com.intellij.openapi.editor.Editor, dir: File, file: File) {
+    fun refresh(project: com.intellij.openapi.project.Project, editor: com.intellij.openapi.editor.Editor, dir: File, file: File, attempt: Int = 0) {
         if (!File(dir, ".aor/git_ours").exists()) return   // only a history this booth wrote
         com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
+            if (attempt > 0) Thread.sleep(800L * attempt)
             runCatching {
                 val mgr = com.intellij.openapi.vcs.ProjectLevelVcsManager.getInstance(project)
                 if (mgr.directoryMappings.none { File(it.directory).canonicalPath == dir.canonicalPath && it.vcs == "Git" }) {
@@ -62,12 +63,24 @@ object BoothAnnotate {
                 }
                 val vf = com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(file) ?: return@runCatching
                 vf.refresh(false, false)
+                // the commit came from the git CLI: let IntelliJ see the new .git/HEAD and refs, so its Git repository (and the
+                // annotation cache keyed by the file's current revision) moves to the new commit (09.12 ide25: 10 lines for 11, 4 times)
+                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByIoFile(File(dir, ".git"))?.refresh(false, true)
+                com.intellij.openapi.vcs.changes.VcsDirtyScopeManager.getInstance(project).fileDirty(vf)
                 val vcs = mgr.getVcsFor(vf) ?: run { log.info("AOR annotate: no VCS for $file yet"); return@runCatching }
                 for (c in listOf(com.intellij.openapi.vcs.VcsConfiguration.StandardConfirmation.ADD, com.intellij.openapi.vcs.VcsConfiguration.StandardConfirmation.REMOVE))
                     mgr.getStandardConfirmation(c, vcs).value = com.intellij.openapi.vcs.VcsShowConfirmationOption.Value.DO_NOTHING_SILENTLY
-                val annotation = vcs.annotationProvider?.annotate(vf) ?: return@runCatching
+                // git4idea's annotate runs a cancellable coroutine: it needs a progress indicator on this thread (09.12 ide23: SEVERE "no ProgressIndicator")
+                val annotation = com.intellij.openapi.progress.ProgressManager.getInstance().runProcess(
+                    com.intellij.openapi.util.Computable { vcs.annotationProvider?.annotate(vf) }, com.intellij.openapi.progress.EmptyProgressIndicator()) ?: return@runCatching
+                // 09.12 ide24: on the second title git annotated the file before VFS saw the new bot.js (10 lines for 11), and the IDE
+                // dropped the stale column at once. Annotate again until the line counts agree.
+                val lines = com.intellij.openapi.application.ReadAction.compute<Int, RuntimeException> { editor.document.lineCount.let { n -> if (editor.document.text.endsWith("\n")) n - 1 else n } }
+                if (annotation.lineCount != lines && attempt < 4) {
+                    log.warn("AOR annotate: ${annotation.lineCount} lines for $lines, again"); annotation.dispose(); refresh(project, editor, dir, file, attempt + 1); return@runCatching
+                }
                 com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
-                    if (!editor.isDisposed) com.intellij.openapi.vcs.actions.AnnotateToggleAction.doAnnotate(editor, project, annotation, vcs)
+                    if (!editor.isDisposed) { com.intellij.openapi.vcs.actions.AnnotateToggleAction.doAnnotate(editor, project, annotation, vcs); log.warn("AOR annotate: on ${file.name}, ${annotation.lineCount} lines") }
                 }
             }.onFailure { log.warn("AOR annotate failed (booth goes on without it)", it) }
         }
