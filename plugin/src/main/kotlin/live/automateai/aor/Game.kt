@@ -464,7 +464,8 @@ class Game(private val project: Project) : Disposable {
                         reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty(), offer.source,
                         fired = changed?.let { c -> r.ticks.count { it.bLine?.substringBefore(':') == "${c + 1}" } } ?: -1,
                         today = day.first, titleToday = day.second, holdersBefore = listOf("KAI") + Journal.titles(journal),
-                        strip = changed?.let { c -> Outcome.strip(r.ticks.map { it.bLine?.substringBefore(':') == "${c + 1}" }) }.orEmpty())
+                        strip = changed?.let { c -> Outcome.strip(r.ticks.map { it.bLine?.substringBefore(':') == "${c + 1}" }) }.orEmpty(),
+                        replaced = if (!r.challengerWon) "" else Engine.change(oldChampion.readLines(), challenger.readLines())?.replaces?.let { oldChampion.readLines().getOrNull(it) }.orEmpty())
                     outcome = o
                     showOutcome(o)
                     tallArena(true)   // room for the visitor's QR at 6 px per module (review r7 change 2)

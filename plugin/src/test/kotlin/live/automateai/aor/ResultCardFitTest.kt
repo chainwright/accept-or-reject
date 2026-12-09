@@ -34,7 +34,8 @@ class ResultCardFitTest {
     }
 
     private val longWin = Outcome(12, "AMY2", "A", "Dodge when the nearby enemy is ready to attack and your dodge is ready, unless its guard is already broken.",
-        "    me.near && enemy.cooldown < 1 && me.dodgeCooldown < 1 && !enemy.guardBroken ? 'dodge' : // Dodge when …", "won", 0, 118, "IVY", 0, 0, "14.3")
+        "    me.near && enemy.cooldown < 1 && me.dodgeCooldown < 1 && !enemy.guardBroken ? 'dodge' : // Dodge when …", "won", 0, 118, "IVY", 0, 0, "14.3",
+        replaced = "    me.near && enemy.cooldown < 1 ? 'attack' : // Hit when close")
     private val lost = Outcome(7, "MAY", "B", "Raise shield when close and the enemy cannot dodge.", "me.near && enemy.dodgeCooldown > 0 ? 'shield' :", "lost", 96, 0, "IVY", 3, 24, "9.8",
         "    me.near && me.cooldown < 1 ? 'attack' : // Attack up close when the attack is ready.", "Attack up close when the attack is ready.")
     private val standoff = Outcome(9, "DOT", "A", "Press forward into the ready foe.", "enemy.cooldown < 1 ? 'forward' :", "standoff", 150, 150, "LEO", 2, 16, "5.1",

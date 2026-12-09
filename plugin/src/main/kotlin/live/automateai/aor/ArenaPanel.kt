@@ -207,12 +207,13 @@ class ArenaPanel : JPanel() {
 
     /** The champion card (review r6 §14 "OUR TOP SOLUTION"): for 6 s the result is a card you photograph or scan, then it
      *  shrinks to the top-right corner of the ready screen for 10 s. Every field comes from the fight result. */
-    class ResultCard(var tag: String, val outcome: String, val line: String, val sentence: String, val tail: String)
+    /** [struck]: [line] is code that left the champion (drawn muted with a line through it) */
+    class ResultCard(var tag: String, val outcome: String, val line: String, val sentence: String, val tail: String, val struck: Boolean = false)
     var card: ResultCard? = null
         set(v) { field = v; cornerAt = 0L; cornerTimer?.stop(); repaint() }
     /** The visitor's own "YOUR PICK" card beside the champion card (review r7 change 1): their tag, the line they picked,
      *  WON / LOST / STANDOFF and the score, with their QR, so what the TV labels is what the phone opens. */
-    class PickCard(val tag: String, val verdict: String, val letter: String, val rival: String, val line: String, val score: String)
+    class PickCard(val tag: String, val verdict: String, val letter: String, val rival: String, val line: String, val score: String, val struck: Boolean = false)
     var pick: PickCard? = null
         set(v) { field = v; repaint() }
     private var cornerAt = 0L
@@ -432,8 +433,9 @@ class ArenaPanel : JPanel() {
             val bandH = capHeightOf(g) + (rows.code.size - 1) * rows.codeLead + 2 * rows.bandPad
             g.color = Color(0x3A3220); g.fillRoundRect(x0, y, iw, bandH, px(10), px(10))
             g.color = Booth.GOLD; g.fillRect(x0, y, px(6), bandH)
-            g.color = Booth.TEXT
-            rows.code.forEachIndexed { n, l -> val b = y + rows.bandPad + capHeightOf(g) + n * rows.codeLead; g.drawString(l, x0 + rows.bandPad + px(6), b); box(texts, l, x0 + rows.bandPad + px(6), b) }
+            g.color = if (c.struck) Booth.MUTED else Booth.TEXT
+            rows.code.forEachIndexed { n, l -> val b = y + rows.bandPad + capHeightOf(g) + n * rows.codeLead; g.drawString(l, x0 + rows.bandPad + px(6), b); box(texts, l, x0 + rows.bandPad + px(6), b)
+                if (c.struck) strike(g, l, x0 + rows.bandPad + px(6), b) }
             y += bandH + rows.gap + px(4)
         }
         if (rows.sent.isNotEmpty()) {
@@ -500,8 +502,9 @@ class ArenaPanel : JPanel() {
                     val bandH = capHeightOf(g) + (pr.code.size - 1) * pr.lead + 2 * pr.bandPad
                     g.color = Color(0x3E2226); g.fillRoundRect(tx, py, tw, bandH, px(8), px(8))
                     g.color = Booth.CORAL; g.fillRect(tx, py, px(5), bandH)
-                    g.color = Booth.TEXT
-                    pr.code.forEachIndexed { n, l -> val b = py + pr.bandPad + capHeightOf(g) + n * pr.lead; g.drawString(l, tx + pr.bandPad + px(6), b); box(pickTexts, l, tx + pr.bandPad + px(6), b) }
+                    g.color = if (p.struck) Booth.MUTED else Booth.TEXT
+                    pr.code.forEachIndexed { n, l -> val b = py + pr.bandPad + capHeightOf(g) + n * pr.lead; g.drawString(l, tx + pr.bandPad + px(6), b); box(pickTexts, l, tx + pr.bandPad + px(6), b)
+                        if (p.struck) strike(g, l, tx + pr.bandPad + px(6), b) }
                     py += bandH
                 }
                 g.font = pr.scoreF; g.color = Booth.MUTED; py += pr.gap + capHeightOf(g); caps["pick.score"] = capPx(g)
@@ -511,6 +514,12 @@ class ArenaPanel : JPanel() {
         g.composite = AlphaComposite.SrcOver
         lastCardLayout = CardLayout(java.awt.Rectangle(ax, ay, aw, ah), java.awt.Rectangle(cx, cy, cw, chh), qrBox, texts + pickTexts,
             pickCard = pickBox, pickTexts = pickTexts, qrModule = m, qrModules = img?.width ?: 0, caps = caps)
+    }
+
+    /** A line through [text] drawn at ([x], baseline [base]) in the current font and colour, at half the cap height. */
+    private fun strike(g: Graphics2D, text: String, x: Int, base: Int) {
+        val y = base - capHeightOf(g) / 2; val old = g.stroke
+        g.stroke = BasicStroke(maxOf(2f, capHeightOf(g) / 9f)); g.drawLine(x, y, x + g.fontMetrics.stringWidth(text), y); g.stroke = old
     }
 
     /** Left edge of the corner card, measured the same way [paintCorner] lays it out. */

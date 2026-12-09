@@ -22,6 +22,8 @@ class Outcome(
     val holdersBefore: List<String> = emptyList(),
     /** 20 bits as 5 hex digits: in which twentieth of the fight the visitor's line fired (the card's proof strip); "" = none */
     val strip: String = "",
+    /** the old champion's line the visitor's line replaced on a new title ("" for an insert or a defence): the left card strikes it */
+    replaced: String = "",
 ) {
     companion object {
         /** [hits] = for each tick, did the visitor's line fire. The fight is cut into 20 equal parts; a part is lit if it fired once. */
@@ -38,6 +40,7 @@ class Outcome(
     val pick = pickLine.substringBefore("//").trim()
     private val holderCode = holderLine.substringBefore("//").trim()
     private val holderSentence = holderWhy.trim()
+    private val replacedCode = replaced.substringBefore("//").trim()
     val won get() = kind == "won"
     /** review r8: on a loss the card's big number is the damage the visitor's line dealt. The champion started this fight at
      *  150 − tired(defences before it); [reign] already counts this defence. -1 when it does not apply. */
@@ -47,8 +50,10 @@ class Outcome(
 
     /** Left: the title holder's card. */
     fun championCard(): ArenaPanel.ResultCard = when (kind) {
-        // review r8 ADV-01-7: the right card already says WON with the same line; the left one tells the title's story
-        "won" -> ArenaPanel.ResultCard(tag, "TOOK THE TITLE", pick, why, "${lineage()} · $challHp – $champHp · $secs s")
+        // review r8 ADV-01-7: the right card already shows the visitor's line; the left one tells the title's story,
+        // the old champion's line struck out (the right card holds the line that replaced it) and the line of champions
+        "won" -> ArenaPanel.ResultCard(tag, "TOOK THE TITLE", replacedCode, if (replacedCode.isEmpty()) why else "Out: $rival's line. In: $why",
+            "${lineage()} · $challHp – $champHp · $secs s", struck = true)
         "standoff" -> ArenaPanel.ResultCard(rival, "HOLDS", holderCode, holderSentence, "vs $tag · $champHp – $challHp · $secs s")
         else -> ArenaPanel.ResultCard(rival, "DEFENDS ×$reign", holderCode, holderSentence, "beat $tag · $champHp – $challHp · $secs s")
     }
@@ -60,7 +65,8 @@ class Outcome(
     }
 
     /** Right: the visitor's own card, the one their QR opens. */
-    fun pickCard(): ArenaPanel.PickCard = ArenaPanel.PickCard(tag, verdict(), letter, (if (won) "beat " else "vs ") + rival, pick, "$challHp – $champHp · $secs s")
+    /** ADV-01-7: on a defence or a standoff the visitor's line did not go into the code, so it is struck out. */
+    fun pickCard(): ArenaPanel.PickCard = ArenaPanel.PickCard(tag, verdict(), letter, (if (won) "beat " else "vs ") + rival, pick, "$challHp – $champHp · $secs s", struck = !won)
 
     fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> "CHALLENGED" }
 
