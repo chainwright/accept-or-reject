@@ -124,6 +124,15 @@ function draw() {
     const r = theirs + ' ' + rival; ctx.fillStyle = C.muted; ctx.fillText(r, W - P - ctx.measureText(r).width, y + bh + 50);
     y += bh + 50;
   }
+  // review r8 ADV-TWIN-7: the proof strip, 20 cells across the fight, lit where the visitor's line drove their bot
+  const lasted0 = parseFloat(get('l'));
+  const pbits = /^[0-9a-f]{5}$/.test(get('p') || '') ? parseInt(get('p'), 16) : -1;
+  if (pbits >= 0) {
+    y += 44; ctx.font = '800 22px JBM, monospace'; ctx.fillStyle = C.muted; ctx.fillText('WHEN YOUR LINE FIRED · 0 → ' + (lasted0 > 0 ? lasted0.toFixed(1) + ' S' : 'END'), P, y);
+    y += 14; const gap = 6, cw = (W - 2 * P - 19 * gap) / 20;
+    for (let k = 0; k < 20; k++) { ctx.fillStyle = (pbits >> (19 - k)) & 1 ? accent : '#2A2D35'; rr(ctx, P + k * (cw + gap), y, cw, 18, 4); ctx.fill(); }
+    y += 18;
+  }
 
   // the line of code and Junie's sentence
   if (get('c')) {

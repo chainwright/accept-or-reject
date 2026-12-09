@@ -20,7 +20,20 @@ class Outcome(
     val today: Int = -1, val titleToday: Int = -1,
     /** the title holders before this fight, oldest first, the starter included: a new title's card shows the line of champions */
     val holdersBefore: List<String> = emptyList(),
+    /** 20 bits as 5 hex digits: in which twentieth of the fight the visitor's line fired (the card's proof strip); "" = none */
+    val strip: String = "",
 ) {
+    companion object {
+        /** [hits] = for each tick, did the visitor's line fire. The fight is cut into 20 equal parts; a part is lit if it fired once. */
+        fun strip(hits: List<Boolean>): String {
+            if (hits.isEmpty()) return ""
+            var bits = 0
+            for (k in 0 until 20) { val from = k * hits.size / 20; val to = maxOf(from + 1, (k + 1) * hits.size / 20)
+                if ((from until minOf(to, hits.size)).any { hits[it] }) bits = bits or (1 shl (19 - k)) }
+            return "%05x".format(bits)
+        }
+    }
+
     /** The visitor's own line of code, comment dropped. */
     val pick = pickLine.substringBefore("//").trim()
     private val holderCode = holderLine.substringBefore("//").trim()
@@ -56,7 +69,7 @@ class Outcome(
     /** The QR payload: the visitor's card (tag, their pick, the outcome for them). */
     /** the title's commit in the booth's git (short hash), once BoothGit has made it; empty on a defence or with no git */
     var commit = ""
-    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, dealt = dealt, lasted = secs, commit = commit, date =
+    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, dealt = dealt, lasted = secs, commit = commit, strip = strip, date =
         java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")))
 
     /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */
