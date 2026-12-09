@@ -714,7 +714,7 @@ class ArenaPanel : JPanel() {
             g.composite = AlphaComposite.SrcOver
         }
         // what fired, under the track, in each fighter's colour
-        g.font = Booth.mono(Font.BOLD, px(36).toFloat())
+        g.font = Booth.mono(Font.BOLD, px(40).toFloat())   // review r8: 40 px to read it from 2 m
         g.color = Booth.GOLD; g.drawString("fired: line ${acts.aLine?.substringBefore(':') ?: "–"} · ${acts.aact}", ax + px(40), floorY + px(44))
         val fb = "fired: line ${acts.bLine?.substringBefore(':') ?: "–"} · ${acts.bact}"
         g.color = Booth.CORAL; g.drawString(fb, ax + aw - px(40) - g.fontMetrics.stringWidth(fb), floorY + px(44))

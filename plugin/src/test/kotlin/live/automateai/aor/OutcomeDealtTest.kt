@@ -12,7 +12,7 @@ class OutcomeDealtTest {
     @Test fun dealtCountsFromTheTiredStart() {
         assertEquals(38, lost(3, 96).dealt)
         assertEquals(150 - 2, lost(1, 2).dealt)          // first defence: started at full 150
-        assertTrue(lost(3, 96).cardUrl().contains("&g=38&"))
+        assertTrue(lost(3, 96).cardUrl().contains("&g=38&l=9.8&"))
     }
 
     @Test fun noDamageNumberOnAWinOrAStandoff() {

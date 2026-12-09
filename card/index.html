@@ -164,7 +164,8 @@ function draw() {
     ctx.fillStyle = C.muted; ctx.font = '400 32px JBM, monospace';
     // the visitor's own number (f=): how many times their line drove a move in the fight
     const f = parseInt(get('f'), 10);
-    const sub = Number.isFinite(f) && f >= 0 ? 'Your line fired ×' + f + ' in the fight.' : (byArena ? 'The arena wrote it.' : 'Junie wrote it.');
+    const lasted = parseFloat(get('l'));   // review r8 collectible: how long the fight lasted
+    const sub = Number.isFinite(f) && f >= 0 ? 'Your line fired ×' + f + (lasted > 0 ? ' in ' + lasted.toFixed(1) + ' s.' : ' in the fight.') : (byArena ? 'The arena wrote it.' : 'Junie wrote it.');
     ctx.fillText(clip(ctx, sub, W - P - (kx + s + 48)), kx + s + 48, ky + 116);
   }
 
