@@ -151,6 +151,8 @@ class ArenaPanel : JPanel() {
     fun renameChallenger(name: String) { challLabel = name; repaint() }
     /** Result screen: 1 champion side won, 2 challenger side won; the bars stay frozen at the final hp. */
     var winnerSide = 0
+    /** tick where sudden death began (-1: none); from then on the clock says SUDDEN DEATH, not a 0.2-s pop word (09.12 autoplay) */
+    private var sdAt = -1
         set(v) { field = v; repaint() }
     /** The result header from the fight's outcome record: both sub-lines verbatim, the winning side's drawn big. */
     fun setResult(champSubline: String, challSubline: String, side: Int) { champSub = champSubline; challSub = challSubline; winnerSide = side }
@@ -222,7 +224,7 @@ class ArenaPanel : JPanel() {
              ticksPerSecond: Int = 10, onTick: (Tick) -> Unit = {}, onDone: () -> Unit) {
         timer?.stop(); stopAttract()
         ticks = fight.ticks; i = 0; banner = ""; sub = ""; bannerLine = ""; pop = null; sparks.clear(); trailA = 150.0; trailB = 150.0
-        winnerSide = 0
+        winnerSide = 0; sdAt = ticks.indexOfFirst { "suddendeath" in it.events }
         champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline
         ticks.firstOrNull()?.let(onTick)
         timer = Timer(1000 / ticksPerSecond) {
@@ -246,6 +248,7 @@ class ArenaPanel : JPanel() {
         val w = eventWord(t) ?: return
         pop = w; popFrames = 0; popTick = i
         val big = w.first.startsWith("COUNTER") || w.first.startsWith("HIT")
+        if (w.first.startsWith("SUDDEN")) hold = 8   // 0.8 s: the rule change has to be read, not flashed
         if (big) { hold = 1; shake = if (w.first.startsWith("COUNTER")) 14.0 else 8.0 }
         // sparks fly from the one who got hit, in the attacker's colour
         // BLOCKED is coloured by the blocker, who took the (cut) blow: the sparks fly from them
@@ -609,8 +612,8 @@ class ArenaPanel : JPanel() {
         val secs = if (ht == null) "20.0" else String.format("%.1f", maxOf(0.0, 20.0 - (i + 1) / 10.0))   // counts down (review r3)
         g.font = Booth.mono(Font.BOLD, (px(72) * pulse).toFloat()); g.color = if (late) Booth.CORAL else Booth.TEXT
         center(secs, px(86))
-        g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM
-        center("OF 20 S", px(116))
+        if (sdAt in 0..i) { g.font = Booth.mono(Font.BOLD, px(16).toFloat()); g.color = Booth.CORAL; center("SUDDEN DEATH", px(116)) }
+        else { g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM; center("OF 20 S", px(116)) }
         }
         val barY = px(112); val barH = px(30); val barW = boxX - pad - px(80)
         val rightBarX = boxX + boxW + px(80)
