@@ -673,6 +673,22 @@ class ArenaPanel : JPanel() {
             val subW = if (rightLeft < ax + aw) 2 * (rightLeft - px(24) - width / 2) else aw - px(48)
             subFont(g, sub, subW, px(38), px(22)); g.color = Booth.MUTED
             center(sub, ay + ah / 2 + px(if (bannerLine.isEmpty()) 64 else 10))
+            if (bannerKeys && bannerLine.isEmpty()) {   // review r8 ADV-02-2/03-5 + team brief: how a round goes, in three steps, before anyone presses
+                val steps = listOf("1" to "JUNIE WRITES 2 CHANGES", "2" to "YOU ACCEPT ONE", "3" to "THE BOTS FIGHT · HANDS OFF")
+                var size = 28
+                fun stripW(): Int { g.font = Booth.mono(Font.BOLD, px(size).toFloat()); val fm = g.fontMetrics
+                    return steps.sumOf { fm.stringWidth(it.first) + px(14) + fm.stringWidth(it.second) } + 2 * fm.stringWidth("   →   ") }
+                // centred when it fits beside the corner card, else from the island's left edge up to the card (09.12: HANDS OFF ran under it)
+                val leftW = (if (rightLeft < ax + aw) rightLeft else ax + aw) - px(24) - (ax + px(40))
+                while (size > 18 && stripW() > maxOf(subW, leftW)) size -= 2
+                var sx = if (stripW() <= subW) width / 2 - stripW() / 2 else ax + px(40); val sy = ay + ah - px(34)
+                g.font = Booth.mono(Font.BOLD, px(size).toFloat()); val fm = g.fontMetrics
+                steps.forEachIndexed { n, (k, t) ->
+                    g.color = Booth.GOLD; g.drawString(k, sx, sy); sx += fm.stringWidth(k) + px(14)
+                    g.color = Booth.TEXT; g.drawString(t, sx, sy); sx += fm.stringWidth(t)
+                    if (n < steps.size - 1) { g.color = Booth.DIM; g.drawString("   →   ", sx, sy); sx += fm.stringWidth("   →   ") }
+                }
+            }
             if (bannerLine.isNotEmpty()) {   // the winning line of code lifts out of the editor into the banner
                 g.font = Booth.mono(Font.BOLD, px(40).toFloat())
                 val lw = g.fontMetrics.stringWidth(bannerLine) + px(48)
