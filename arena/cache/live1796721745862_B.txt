@@ -1,1 +1,0 @@
-Dodge while enemy guard is broken to power up next strike.

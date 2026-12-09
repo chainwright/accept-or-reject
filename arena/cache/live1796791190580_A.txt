@@ -1,0 +1,1 @@
+Attack when near and your own attack is ready.

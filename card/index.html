@@ -31,14 +31,21 @@
   <button id="save" type="button">Save image</button>
   <button id="share" type="button">Share</button>
 </div>
-<p class="hint" id="hint">On iPhone you can also press and hold the picture to save it. Nothing about you is stored: the card is drawn on your phone from the link itself.</p>
+<p class="hint" id="hint">On iPhone you can also press and hold the picture to save it. Nothing about you leaves the booth: your 3 letters stay on its laptop, and this page draws the card from the link itself.</p>
 <p class="what"><b>Accept or Reject</b> is a fighting game played inside IntelliJ IDEA. Junie writes two changes to the champion bot's code, you pick one with A or B, and the IDE runs the fight, marking the line that fired on every hit.</p>
 <script>
 // data lives in the URL fragment (#v=..&n=..), which browsers never send to the server
 const q = new URLSearchParams(location.hash.slice(1));
 const get = k => (q.get(k) || '').slice(0, 120);
-const C = { bg:'#0E0F13', card:'#1A1C22', gold:'#F5C451', coral:'#FF6A5C', ink:'#F2F4F6', muted:'#A2A8B4', band:'#2A2410', line:'#2A2D35' };
-const W = 1080, H = 1350, P = 84;
+const C = { bg:'#0E0F13', card:'#1A1C22', gold:'#F5C451', coral:'#FF6A5C', ink:'#F2F4F6', muted:'#A2A8B4', band:'#2A2410', line:'#2A2D35',
+  keyA:'#4CC38A', keyB:'#8B7CF6' };   // the booth's own A/B keycap colours (ArenaPanel A_KEY / B_KEY), review r8: they changed TV → phone
+// d=yyMMdd: the day it was played (review r8: the card printed the phone's date, false on any later day)
+function playDate() {
+  const m = /^(\d\d)(\d\d)(\d\d)$/.exec(get('d')); if (!m) return '';
+  const dt = new Date(Date.UTC(2000 + +m[1], +m[2] - 1, +m[3]));
+  return isNaN(dt) ? '' : dt.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' });
+}
+const W = 1080, H = 1350, P = 84, KEY = 150, KEY_TOP = H - 150 - 40 - KEY;   // keycap row (review r8: smaller, so 2 sentence lines fit)
 
 function wrap(ctx, text, maxW) {
   const words = text.split(/\s+/).filter(Boolean), out = []; let cur = '';
@@ -72,7 +79,7 @@ function draw() {
   // header
   ctx.font = '800 30px JBM, monospace'; ctx.fillStyle = C.muted;
   ctx.fillText('ACCEPT OR REJECT', P, 96);
-  if (q.has('v')) { const s = 'VISITOR ' + get('v') + (q.has('k') ? ' · CHANGE ' + get('k') : ''); ctx.fillText(s, W - P - ctx.measureText(s).width, 96); }
+  if (q.has('k')) { const s = 'CHANGE ' + get('k').slice(0, 1).toUpperCase(); ctx.fillText(s, W - P - ctx.measureText(s).width, 96); }
 
   if (!has) {
     ctx.fillStyle = C.gold; fit(ctx, 'Scan the QR', W - 2 * P, 120, 60, 800); ctx.fillText('Scan the QR', P, 420);
@@ -83,7 +90,9 @@ function draw() {
   // the tag, big, and the verdict
   ctx.fillStyle = C.gold; const ts = fit(ctx, tag, W - 2 * P, 260, 110, 800); ctx.fillText(tag, P, 150 + ts * 0.78);
   let y = 150 + ts * 0.78 + 86;
-  const verdict = won ? 'TOOK THE TITLE' : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS' : 'CHALLENGED ' + rival.toUpperCase();
+  // a loss is never framed as "you lost" (our user-first notes): the champion only held on, with what was left of its health
+  const verdict = won ? 'TOOK THE TITLE' : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS'
+    : (Number.isFinite(theirs) ? rival.toUpperCase() + ' HELD ON WITH ' + theirs + ' HP' : 'CHALLENGED ' + rival.toUpperCase());
   ctx.fillStyle = accent; fit(ctx, verdict, W - 2 * P, 56, 34, 800); ctx.fillText(verdict, P, y);
 
   // the fight strip: both bars at the final hp, from the score in the link
@@ -106,7 +115,7 @@ function draw() {
   if (get('c')) {
     y += 70;
     ctx.font = '800 26px JBM, monospace'; ctx.fillStyle = C.muted;
-    ctx.fillText(won ? 'THE LINE THAT WON' : 'THE CHANGE YOU PICKED', P, y);
+    ctx.fillText(won ? 'THE CHANGE YOU ACCEPTED WON' : 'THE CHANGE YOU ACCEPTED', P, y);
     y += 26;
     ctx.font = '800 36px JBM, monospace';
     const lines = wrap(ctx, get('c'), W - 2 * P - 60).slice(0, 3);
@@ -116,29 +125,44 @@ function draw() {
     ctx.fillStyle = C.gold; lines.forEach((l, i) => ctx.fillText(l, P + 36, y + 58 + i * 50));
     y += bandH + 30;
     if (get('w')) {
-      ctx.font = '400 38px JBM, monospace'; ctx.fillStyle = C.ink;
-      const ws = wrap(ctx, (byArena ? 'Arena: ' : 'Junie: ') + get('w'), W - 2 * P).slice(0, 3);
-      ws.forEach((l, i) => ctx.fillText(i === 2 ? clip(ctx, l, W - 2 * P) : l, P, y + 44 + i * 54));
+      // review r8: line 2 of the sentence ran under the A/B tile. Shrink until it ends 40 px above the keycap row.
+      const keyTop = KEY_TOP, text = (byArena ? 'Arena: ' : 'Junie: ') + get('w');
+      let fs = 38, lh = 54, ws;
+      for (;;) {
+        ctx.font = `400 ${fs}px JBM, monospace`;
+        ws = wrap(ctx, text, W - 2 * P).slice(0, 3);
+        if (y + 44 + (ws.length - 1) * lh + 40 <= keyTop || fs <= 28) break;
+        fs -= 2; lh = Math.round(fs * 1.4);
+      }
+      const all = ws.length;
+      while (ws.length > 1 && y + 44 + (ws.length - 1) * lh + 40 > keyTop) ws = ws.slice(0, -1);
+      if (ws.length < all) ws[ws.length - 1] = clip(ctx, ws[ws.length - 1] + ' …', W - 2 * P);   // say it was cut
+      ctx.fillStyle = C.ink;
+      ws.forEach((l, i) => ctx.fillText(i === ws.length - 1 ? clip(ctx, l, W - 2 * P) : l, P, y + 44 + i * lh));
+      y += 44 + (ws.length - 1) * lh;
     }
   }
 
   // the key the visitor pressed, as the booth's big A/B keycaps
   if (q.has('k')) {
-    const k = get('k').slice(0, 1).toUpperCase(), s = 190, kx = P, ky = H - 150 - 60 - s;
+    const k = get('k').slice(0, 1).toUpperCase(), s = KEY, kx = P, ky = KEY_TOP;
     ctx.fillStyle = '#0B0C10'; rr(ctx, kx, ky + 14, s, s, 28); ctx.fill();
-    ctx.fillStyle = k === 'B' ? C.coral : C.gold; rr(ctx, kx, ky, s, s, 28); ctx.fill();
-    ctx.fillStyle = '#14120A'; ctx.font = '800 130px JBM, monospace';
-    ctx.fillText(k, kx + (s - ctx.measureText(k).width) / 2, ky + s / 2 + 46);
-    ctx.fillStyle = C.ink; ctx.font = '800 44px JBM, monospace'; ctx.fillText('YOU PRESSED ' + k, kx + s + 48, ky + 82);
+    ctx.fillStyle = k === 'B' ? C.keyB : C.keyA; rr(ctx, kx, ky, s, s, 28); ctx.fill();
+    ctx.fillStyle = '#14120A'; ctx.font = '800 104px JBM, monospace';
+    ctx.fillText(k, kx + (s - ctx.measureText(k).width) / 2, ky + s / 2 + 37);
+    ctx.fillStyle = C.ink; ctx.font = '800 44px JBM, monospace'; ctx.fillText('YOU PRESSED ' + k, kx + s + 48, ky + 64);
     ctx.fillStyle = C.muted; ctx.font = '400 32px JBM, monospace';
-    ctx.fillText(byArena ? 'The arena wrote it. The IDE ran it.' : 'Junie wrote it. The IDE ran it.', kx + s + 48, ky + 138);
+    // the visitor's own number (f=): how many times their line drove a move in the fight
+    const f = parseInt(get('f'), 10);
+    const sub = Number.isFinite(f) && f >= 0 ? 'Your line fired ×' + f + ' in the fight.' : (byArena ? 'The arena wrote it.' : 'Junie wrote it.');
+    ctx.fillText(clip(ctx, sub, W - P - (kx + s + 48)), kx + s + 48, ky + 116);
   }
 
-  // footer: date (this phone's day, the card is opened at the booth) and where it comes from
+  // footer: where and when it was played (the date comes from the link; without it, no date rather than a wrong one)
   ctx.fillStyle = C.line; ctx.fillRect(P, H - 150, W - 2 * P, 2);
-  ctx.font = '400 30px JBM, monospace'; ctx.fillStyle = C.muted;
-  const d = new Date().toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' });
-  ctx.fillText('Played inside IntelliJ IDEA · ' + d, P, H - 90);
+  ctx.fillStyle = C.muted; const d = playDate();
+  const foot = 'Played in IntelliJ IDEA · Cloud9 × JetBrains' + (d ? ' · ' + d : '');
+  fit(ctx, foot, W - 2 * P, 30, 22, 400); ctx.fillText(foot, P, H - 90);
   return cv;
 }
 
@@ -155,10 +179,13 @@ async function main() {
   document.getElementById('save').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
   const file = new File([blob], name, { type:'image/png' });
   const sh = document.getElementById('share');
+  // review r8: what reached the group chat had no Cloud9, no event and no link
+  const o = get('o'), r = get('r') || 'the champion';
+  const shareText = get('n') + (o === 'won' ? ' took the title from ' + r : ' took on ' + r) + ' in Accept or Reject, a fighting game inside IntelliJ IDEA at the Cloud9 × JetBrains booth.';
   if (navigator.canShare && navigator.canShare({ files:[file] })) {
-    sh.onclick = () => navigator.share({ files:[file], title:'Accept or Reject', text:get('n') + ' at Accept or Reject' }).catch(() => {});
+    sh.onclick = () => navigator.share({ files:[file], title:'Accept or Reject', text:shareText, url:location.href }).catch(() => {});
   } else if (navigator.share) {
-    sh.onclick = () => navigator.share({ title:'Accept or Reject', text:get('n') + ' at Accept or Reject', url:location.href }).catch(() => {});
+    sh.onclick = () => navigator.share({ title:'Accept or Reject', text:shareText, url:location.href }).catch(() => {});
   } else { sh.hidden = true; }
 }
 main();

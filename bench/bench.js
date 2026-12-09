@@ -57,6 +57,9 @@ function lane(h, { mode = 'write', A, B, timeoutMs, budgetMs = 150000, path: PAT
   if (B) env.AOR_STUB_B = B;
   if (timeoutMs) env.JUNIE_TIMEOUT_MS = String(timeoutMs);
   const envAll = { ...process.env, ...env }; if (!A) delete envAll.AOR_STUB_A; if (!B) delete envAll.AOR_STUB_B; if (!timeoutMs) delete envAll.JUNIE_TIMEOUT_MS;
+  // as Engine.preparePair: the plugin deletes the last pair.json before every prepare (08.12 live run: lane then lost the last
+  // offer and showed the same option four times; the bench, which kept pair.json, could not see it)
+  try { fs.unlinkSync(path.join(h, 'out', 'pair.json')); } catch (e) {}
   const t0 = Date.now();
   return run(NODE, [path.join(BENCH, 'run_lane.js'), REPO, path.join(h, 'champ.js'), path.join(h, 'out'), path.join(h, 'cache'), String(defenses), last], { env: envAll, cwd: h, budgetMs, replaceEnv: true })
     .then(r => { const m = r.out.match(/LANE_JSON (.*)/); r.json = m ? JSON.parse(m[1]) : null; r.t0 = t0; return r; });
@@ -242,7 +245,7 @@ function classF() {
 async function classD(rounds = +(process.env.AOR_BENCH_ROUNDS || 101)) {
   const h = home('D-long-run');
   const hist = path.join(h, 'history.log'); fs.writeFileSync(hist, '');
-  let reign = 0, champName = 'KAI'; const tags = {}; let prevLines = null, repeats = 0, none = 0, laneFail = 0, live = 0, maxMs = 0;
+  let reign = 0, champName = 'KAI'; const tags = {}; let recentKeys = [], recentRepeats = 0, prevLines = null, repeats = 0, optRepeats = 0, silentRepeats = 0, standoffs = 0, silentFlat = 0, none = 0, laneFail = 0, live = 0, maxMs = 0;
   const rss = [], tmpCount = [], cacheBad = [];
   const modes = ['synth', 'synth', 'netdown', 'synth', 'write'];   // write = hostile files (an infinite loop in both)
   const hostileA = path.join(h, 'hA.js'), hostileB = path.join(h, 'hB.js');
@@ -260,11 +263,17 @@ async function classD(rounds = +(process.env.AOR_BENCH_ROUNDS || 101)) {
     if (r.json.source === 'NONE') { none++; continue; }
     if (r.json.source === 'LIVE') live++;
     const key = r.json.lines ? [r.json.lines.A, r.json.lines.B].map(l => String(l).split('//')[0].trim()).sort().join('|') : '';
-    if (key && key === prevLines) repeats++; prevLines = key;
+    if (key && key === prevLines) repeats++;
+    if (key && recentKeys.includes(key) && !r.json.repeat) recentRepeats++;
+    if (key) recentKeys = [key, ...recentKeys].slice(0, 3);
+    const codes = key ? key.split('|') : [];
+    if (prevLines && codes.some(c => prevLines.split('|').includes(c))) { optRepeats++; if (!r.json.repeat) silentRepeats++; }
+    prevLines = key;
     const pick = k % 3 === 0 ? 'B' : 'A';
     const chall = path.join(h, 'challenger.js'); fs.copyFileSync(path.join(h, 'out', `${pick}.js`), chall);
     const a = await arenaLines(path.join(h, 'champ.js'), chall, h, { seed: k, tired: reign });   // as Engine.fight: seed = visitor, tired = defences
     const [, winner, reason, chp, clp] = (a.head || 'RESULT champion error 0 0 0').split(' ');
+    if (reason === 'standoff') { standoffs++; if (!r.json.flat) silentFlat++; }
     // the same line Game.kt appends, then the tag line, as the plugin writes them
     fs.appendFileSync(hist, `${new Date().toISOString()} visitor=${k} pick=${pick} timed_out=false decide_ms=900 source=${r.json.source} matters=${r.json.matters} wa=- wb=- winner=${winner} reason=${reason} hp=${chp}/${clp} ticks=${a.ticks.length}\n`);
     const typed = names[k % names.length];
@@ -288,6 +297,13 @@ async function classD(rounds = +(process.env.AOR_BENCH_ROUNDS || 101)) {
   const half = Math.floor(rss.length / 2), avg = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
   record('D', 'lane peak memory flat across the run', avg(rss.slice(half)) < 1.5 * avg(rss.slice(0, half)), `maxRSS first half ${(avg(rss.slice(0, half)) / 1024).toFixed(0)} MB, second ${(avg(rss.slice(half)) / 1024).toFixed(0)} MB`);
   record('D', 'no pair shown twice in a row', repeats === 0, `${repeats} repeats`);
+  record('D', 'no pair comes back within 3 rounds (A/B swapped counts)', recentRepeats === 0, `${recentRepeats} repeats`);
+  // review r7: an option from the previous round again. Allowed only as the last resort, when lane knows it repeats (offline the
+  // reserve runs out of lines the champion does not already have); a repeat lane did not flag is the 08.12 bug back
+  record('D', 'an option from the previous round comes back only as a flagged last resort', silentRepeats === 0, `${silentRepeats} unflagged of ${optRepeats} repeats in ${rounds} rounds`);
+  // review r8: 4 of 6 fights stood still 5 s at full hp. A visitor's fight may end in a standoff only when lane knew that option
+  // is empty and had nothing lively to offer instead
+  record('D', 'a standoff only comes from a pair lane flagged as empty (nothing lively left)', silentFlat === 0, `${silentFlat} unflagged of ${standoffs} standoffs in ${rounds} rounds`);
   record('D', 'lane never takes longer than cut + 60 s', maxMs < 68000, `slowest ${maxMs} ms`);
   // in-process engine heap: 600 fights back to back must not grow the heap
   const hp = spawnSync(NODE, ['--expose-gc', '-e', `const {fight}=require(${JSON.stringify(path.join(REPO, 'arena/arena.js'))});const fs=require('fs');const c=fs.readdirSync(${JSON.stringify(path.join(h, 'cache'))}).filter(f=>f.endsWith('_A.js')).map(f=>${JSON.stringify(path.join(h, 'cache'))}+'/'+f);

@@ -1,1 +1,0 @@
-Dodge incoming strikes when the enemy is ready.

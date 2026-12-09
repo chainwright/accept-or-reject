@@ -14,6 +14,8 @@ class Outcome(
     holderLine: String = "", holderWhy: String = "",
     /** where the pair came from (LIVE / CACHED / AUTO): an AUTO card must not say Junie wrote it */
     val source: String = "LIVE",
+    /** how many times the visitor's own line fired in the fight, from the arena trace (review r8: the fan's own number on the card) */
+    val fired: Int = -1,
 ) {
     /** The visitor's own line of code, comment dropped. */
     val pick = pickLine.substringBefore("//").trim()
@@ -33,12 +35,13 @@ class Outcome(
     /** Right: the visitor's own card, the one their QR opens. */
     fun pickCard(): ArenaPanel.PickCard = ArenaPanel.PickCard(tag, verdict(), letter, (if (won) "beat " else "vs ") + rival, pick, "$challHp – $champHp · $secs s")
 
-    fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> "LOST" }
+    fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> "CHALLENGED" }
 
     fun caption() = "$tag · TAKE YOUR CARD"
 
     /** The QR payload: the visitor's card (tag, their pick, the outcome for them). */
-    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source)
+    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired,
+        java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")))
 
     /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */
     fun headerSubs(): Pair<String, String> = when (kind) {

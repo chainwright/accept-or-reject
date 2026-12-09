@@ -1,1 +1,0 @@
-Dodge whenever enemy can attack to evade hits and counter.

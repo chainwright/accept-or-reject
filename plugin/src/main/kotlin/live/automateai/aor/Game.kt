@@ -51,9 +51,15 @@ class Game(private val project: Project) : Disposable {
     private var lastResult: FightResult? = null
     private val nameFile = File(work, "champion_name")
     private var champName = nameFile.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null } ?: "KAI"   // a name from the first visitor on (review r3: "Beat CHAMPION." read as a placeholder)
-    private val idle = javax.swing.Timer(30_000) { if (!fighting) { headerBetweenFights(); arena.startAttract(lastResult, beatLine(), "NO CODING · PICK ONE · PRESS A OR B") } }.apply { isRepeats = false }
+    private val idle = javax.swing.Timer(30_000) { if (!fighting) { headerBetweenFights(); arena.startAttract(lastResult, beatLine(), readySub()) } }.apply { isRepeats = false }
     /** Fan loop (review r2): the ready screen names the champion to beat; a fresh title is "BEAT KAI", not "YOUR TURN". */
     private fun beatLine() = "BEAT $champName"
+    /** review r8 (B14): the game's name was never an action on screen. Say who wrote the two changes, then "accept one". */
+    private fun readySub() = when (next?.getNow(null)?.source) {
+        "LIVE", "CACHED" -> "JUNIE WROTE TWO CHANGES · ACCEPT ONE: A OR B"
+        null -> "NO CODING · PICK ONE · PRESS A OR B"
+        else -> "THE ARENA TESTED TWO CHANGES · ACCEPT ONE: A OR B"
+    }
     private fun reignLine() = if (reign == 0 && journal.none { it.contains("crowned") }) "STARTER BOT · 0 DEFENDED" else if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
     /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
     private var resultUntil = 0L
@@ -185,10 +191,10 @@ class Game(private val project: Project) : Disposable {
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
                        junieNote.text = when (offer.source) {   // say where the pair came from (review r5: CACHED pairs said "Junie took 8 s")
-                           "LIVE" -> "Next pair ready · Junie wrote it in ${"%.0f".format(offer.secs)} s"
+                           "LIVE" -> "Next pair ready · Junie wrote it live, written and tested in ${"%.0f".format(offer.secs)} s"
                            "CACHED" -> "Next pair ready · written by Junie earlier, tested here"
                            else -> "Next pair ready · tested by the arena" }
-                       if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true); headerBetweenFights() }; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                       if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), readySub(), keys = true); headerBetweenFights() }; if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -219,9 +225,9 @@ class Game(private val project: Project) : Disposable {
         idle.stop(); arena.stopAttract(); arena.qr = null; arena.card = null; arena.pick = null; tallArena(false)
         showHunks(offer)
         val sub = when (offer.source) {
-            "LIVE" -> "NO CODING · Junie just wrote two changes to $champName's code · yours fights for 20 s"
-            "CACHED" -> "NO CODING · two changes Junie wrote earlier · yours fights $champName for 20 s"
-            else -> "NO CODING · two changes the arena tested · yours fights $champName for 20 s"
+            "LIVE" -> "NO CODING · Junie just wrote two changes to $champName's code · accept one"
+            "CACHED" -> "NO CODING · two changes Junie wrote earlier · accept one, it fights $champName"
+            else -> "NO CODING · two changes the arena tested · accept one, it fights $champName"
         }
         val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100)
         arena.choice = c
@@ -360,7 +366,8 @@ class Game(private val project: Project) : Disposable {
                     val kind = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
                     val champLine = if (r.challengerWon) null else championLine(r, oldChampion)
                     val o = Outcome(round, "VISITOR $round", letter, why, Engine.changedLine(oldChampion, challenger), kind, r.champHp, r.challHp, champName,
-                        reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty(), offer.source)
+                        reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty(), offer.source,
+                        fired = changed?.let { c -> r.ticks.count { it.bLine?.substringBefore(':') == "${c + 1}" } } ?: -1)
                     outcome = o
                     showOutcome(o)
                     tallArena(true)   // room for the visitor's QR at 6 px per module (review r7 change 2)
@@ -370,7 +377,7 @@ class Game(private val project: Project) : Disposable {
                     toReady = javax.swing.Timer(6000) {
                         if (gen != resultGen || fighting || arena.choice != null) return@Timer
                         if (crowning || System.currentTimeMillis() < resultUntil) { toReady.initialDelay = 300; toReady.restart(); return@Timer }
-                        headerBetweenFights(); arena.setBanner(beatLine(), "NO CODING · PICK ONE · PRESS A OR B", keys = true); arena.cardToCorner()
+                        headerBetweenFights(); arena.setBanner(beatLine(), readySub(), keys = true); arena.cardToCorner()
                     }.apply { isRepeats = false; start() }
                     // the fight ends inside a Swing timer, which is not a write-safe context: write the new code through the IDE queue,
                     // then light up its line (07.12 runs 12–13: "Write-unsafe context" on New Champion)

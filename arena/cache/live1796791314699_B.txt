@@ -1,0 +1,1 @@
+Retreat when near and our health is higher than enemy health.

@@ -1,1 +1,0 @@
-Strike when enemy guard is broken to punish their shield.

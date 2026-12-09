@@ -602,6 +602,7 @@ class ArenaPanel : JPanel() {
         val late = t != null && i >= 150 && banner.isEmpty() && attractText == null
         val pulse = if (late) 1.0 + 0.06 * Math.sin(frame / 3.0) else 1.0
         val boxW = px(200); val boxX = width / 2 - boxW / 2
+        if (ht != null) {
         g.color = if (late) Color(0x3E2226) else Booth.ISLAND
         g.fill(RoundRectangle2D.Double(boxX.toDouble(), px(8).toDouble(), boxW.toDouble(), px(120).toDouble(), px(20).toDouble(), px(20).toDouble()))
         val secs = if (ht == null) "20.0" else String.format("%.1f", maxOf(0.0, 20.0 - (i + 1) / 10.0))   // counts down (review r3)
@@ -609,6 +610,7 @@ class ArenaPanel : JPanel() {
         center(secs, px(86))
         g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM
         center("OF 20 S", px(116))
+        }
         val barY = px(112); val barH = px(30); val barW = boxX - pad - px(80)
         val rightBarX = boxX + boxW + px(80)
         g.color = Booth.ISLAND2; g.fillRect(pad, barY, barW, barH); g.fillRect(rightBarX, barY, barW, barH)
@@ -707,7 +709,7 @@ class ArenaPanel : JPanel() {
             g.composite = AlphaComposite.SrcOver
         }
         // what fired, under the track, in each fighter's colour
-        g.font = Booth.mono(Font.BOLD, px(24).toFloat())
+        g.font = Booth.mono(Font.BOLD, px(36).toFloat())
         g.color = Booth.GOLD; g.drawString("fired: line ${acts.aLine?.substringBefore(':') ?: "–"} · ${acts.aact}", ax + px(40), floorY + px(44))
         val fb = "fired: line ${acts.bLine?.substringBefore(':') ?: "–"} · ${acts.bact}"
         g.color = Booth.CORAL; g.drawString(fb, ax + aw - px(40) - g.fontMetrics.stringWidth(fb), floorY + px(44))
