@@ -68,11 +68,13 @@ class ArenaPanel : JPanel() {
     private var frame = 0
     private data class Spark(var x: Double, var y: Double, var vx: Double, var vy: Double, var life: Int, val c: Color)
     private val sparks = ArrayList<Spark>()
-    private var lastXa = 0; private var lastXb = 0; private var lastFloor = 0; private var lastBlock = 0
+    private var lastXa = 0; private var lastXb = 0; private var lastFloor = 0; private var lastBlock = 0; private var lastSc = 1.0
+    /** the challenger's jersey during the fight: the change the visitor accepted ("A" or "B"), then their tag */
+    var challJersey = "?"
     /** Top centre of a fighter (0 champion, 1 challenger) in this panel's coordinates while a fight is on screen, else null (Beams). */
     fun fighterAnchor(side: Int): java.awt.Point? {
         if (ticks.getOrNull(i) == null || banner.isNotEmpty() || attractText != null || lastBlock == 0) return null
-        return java.awt.Point((if (side == 0) lastXa else lastXb) + lastBlock / 2, lastFloor - lastBlock)
+        return java.awt.Point((if (side == 0) lastXa else lastXb) + lastBlock / 2, lastFloor - (Brawler.chestY(side == 0) * lastSc).toInt())
     }
     fun scaleNow(): Float = (width / 1834f).coerceIn(0.5f, 1.5f)
     private val fx = Timer(16) { stepFx() }.apply { start() }
@@ -262,7 +264,7 @@ class ArenaPanel : JPanel() {
         // BLOCKED is coloured by the blocker, who took the (cut) blow: the sparks fly from them
         val hitRight = if (w.first.startsWith("BLOCKED")) w.second != Booth.GOLD else w.second == Booth.GOLD
         val x = if (hitRight) lastXb + lastBlock * 0.2 else lastXa + lastBlock * 0.8
-        val y = lastFloor - lastBlock * 0.5
+        val y = lastFloor - 140 * lastSc
         repeat(if (big) 26 else 12) {
             val ang = Math.random() * Math.PI * 2; val sp = 3 + Math.random() * 9
             sparks += Spark(x, y, Math.cos(ang) * sp, Math.sin(ang) * sp - 3, 22 + (Math.random() * 14).toInt(), w.second)
@@ -677,22 +679,29 @@ class ArenaPanel : JPanel() {
             drawFlash(g, ax, ay, aw, ah)
             g.dispose(); return
         }
-        val block = px(120); val inner = aw - px(80) - block
+        // the brawlers (Brawler, direction B): as tall as the island allows, at most the mockup's 0.86 of 1920
+        // 72 % of the island's height, so the event word fits above the heads (09.12 frames: HIT −10 sat on both faces)
+        val fsc = minOf(0.86 * s, 0.72 * (floorY - ay - px(16)) / Brawler.HEIGHT)
+        val block = (190 * fsc).toInt(); val inner = aw - px(80) - block   // close enough to trade blows, bodies never on top of each other
         fun xOf(x: Double) = ax + px(40) + (x / 10.0 * inner).toInt()
         val xa = xOf(t.ax); val xb = xOf(t.bx).coerceAtLeast(xa + block + px(8))
-        lastXa = xa; lastXb = xb; lastFloor = floorY; lastBlock = block
+        lastXa = xa; lastXb = xb; lastFloor = floorY; lastBlock = block; lastSc = fsc
         // while an event word is up, both action labels come from the tick it belongs to (review r5: DODGED over ATTACK/ATTACK,
         // because the word stays one tick longer than its actions)
         val popOn = pop != null && popFrames < 24 && i - popTick in 0..1 && attractText == null
         val acts = if (popOn) ticks.getOrNull(popTick) ?: t else t
-        fighter(g, xa, floorY - block, block, Booth.GOLD, acts.aact, left = true, s = s)
-        fighter(g, xb, floorY - block, block, Booth.CORAL, acts.bact, left = false, s = s)
+        fun hurt(side: Char) = acts.events.any { it.startsWith("${if (side == '0') '1' else '0'}:hit") } && acts.events.none { it.startsWith("$side:parry") }
+        val poseA = if (acts.ahp <= 0) "ko" else if (hurt('0')) "hit" else Brawler.pose(acts.aact)
+        val poseB = if (acts.bhp <= 0) "ko" else if (hurt('1')) "hit" else Brawler.pose(acts.bact)
+        fighter(g, xa, floorY, block, fsc, Booth.GOLD, acts.aact, poseA, left = true, s = s)
+        fighter(g, xb, floorY, block, fsc, Booth.CORAL, acts.bact, poseB, left = false, s = s)
         // hp lost with no blow landed = the stall rule bleeding a bot that has not swung: say so under that bot (review r4)
         ticks.getOrNull(i - 1)?.let { prev ->
             g.font = Booth.mono(Font.BOLD, px(26).toFloat()); g.color = Booth.MUTED
             val la = prev.ahp - t.ahp; val lb = prev.bhp - t.bhp
-            if (la > 0 && t.events.none { it.startsWith("1:hit") }) g.drawString("STALL −$la", xa, floorY - block - px(14))
-            if (lb > 0 && t.events.none { it.startsWith("0:hit") }) g.drawString("STALL −$lb", xb, floorY - block - px(14))
+            val sy = maxOf(ay + px(34), floorY - (Brawler.HEIGHT * fsc).toInt() - px(6))
+            if (la > 0 && t.events.none { it.startsWith("1:hit") }) g.drawString("STALL −$la", xa, sy)
+            if (lb > 0 && t.events.none { it.startsWith("0:hit") }) g.drawString("STALL −$lb", xb, sy)
         }
 
         // sparks
@@ -708,7 +717,7 @@ class ArenaPanel : JPanel() {
             val scale = 1.7 - 0.7 * (1 - (1 - k) * (1 - k))
             val alpha = if (popFrames < 16) 1f else (1f - (popFrames - 16) / 8f).coerceIn(0f, 1f)
             g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha)
-            val wy = floorY - block - px(24)
+            val wy = floorY - (Brawler.HEIGHT * fsc).toInt() + px(6)   // just above the heads, never on the faces
             // never over the hp bars: in the real IDE frame (-Daor.frame=ide) the arena is lower and PARRY covered the hp numbers (08.12 run30)
             val room = (wy - px(150)).coerceAtLeast(px(48))   // up to just under the hp bars (barY 112 + barH 30), never smaller than 48 px
             g.font = Booth.mono(Font.BOLD, (px(76) * scale).toFloat())
@@ -765,23 +774,14 @@ class ArenaPanel : JPanel() {
         g.color = Color(255, 255, 255, (230 * flash).toInt().coerceIn(0, 255)); g.fillRect(x, y, w, h)
     }
 
-    private fun fighter(g: Graphics2D, x: Int, y: Int, size: Int, c: Color, act: String, left: Boolean, s: Double) {
-        // soft glow: a few widening translucent rings
-        for (k in 3 downTo 1) {
-            val grow = (k * 9 * s).toInt()
-            g.color = Color(c.red, c.green, c.blue, 22)
-            g.fill(RoundRectangle2D.Double((x - grow).toDouble(), (y - grow).toDouble(), (size + 2 * grow).toDouble(), (size + 2 * grow).toDouble(), 24 * s, 24 * s))
-        }
-        g.color = if (act == "dodge") Color(c.red, c.green, c.blue, 120) else c
-        val lean = when (act) { "attack" -> if (left) 10 else -10; "retreat" -> if (left) -8 else 8; else -> 0 }
-        g.fill(RoundRectangle2D.Double((x + lean * s), y.toDouble(), size.toDouble(), size.toDouble(), 14 * s, 14 * s))
-        if (act == "shield") {
-            g.stroke = BasicStroke((6 * s).toFloat()); g.color = c
-            g.drawRoundRect(x - (12 * s).toInt(), y - (12 * s).toInt(), size + (24 * s).toInt(), size + (24 * s).toInt(), (20 * s).toInt(), (20 * s).toInt())
-        }
+    /** One brawler with its action word beside it. [x] is the left of its [block]-wide slot, [floor] its feet. */
+    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double) {
+        val feet = x + block / 2.0
+        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left)
+        if (pose == "ko") return
         val word = act.uppercase()
         g.font = Booth.mono(Font.BOLD, (48 * s).toFloat()); g.color = c
-        val w = g.fontMetrics.stringWidth(word)
-        g.drawString(word, if (left) x - w - (20 * s).toInt() else x + size + (20 * s).toInt(), y + size / 2 + (16 * s).toInt())
+        val w = g.fontMetrics.stringWidth(word); val reach = (178 * fsc).toInt()   // past the glove of an attack
+        g.drawString(word, if (left) (feet - reach - w).toInt() else (feet + reach).toInt(), floor - (110 * fsc).toInt())
     }
 }

@@ -434,6 +434,8 @@ class Game(private val project: Project) : Disposable {
                 visitorEditor?.let { ve -> changed?.takeIf { it < ve.document.lineCount }?.let { c ->
                     ve.inlayModel.addAfterLineEndElement(ve.document.getLineEndOffset(c), true, NameTag("← YOU")) } }
                 champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
+                arena.challJersey = letter   // the coral brawler wears the change it fights with, then the visitor's tag
+                fightArena()
                 arena.play(r, champName, reignLine(), "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
@@ -490,6 +492,19 @@ class Game(private val project: Project) : Disposable {
         arena.renameChallenger(o.tag)
     }
 
+    /** During the fight the brawlers get the height the code does not need: the editors keep every line of the longer
+     *  file plus one, the arena takes the rest (09.12: at the usual split the fighters were 110 px tall and the event word
+     *  sat on their faces; the editors had ~150 px of empty space under the code). */
+    private fun fightArena() {
+        val sp = vsplit ?: return
+        val eds = listOfNotNull(editor, visitorEditor)
+        if (eds.isEmpty() || sp.height <= 0) return
+        val lines = eds.maxOf { it.document.lineCount } + 1
+        val need = lines * eds.first().lineHeight + 110   // tab row, name plate, margins
+        val h = sp.height - sp.dividerWidth
+        sp.proportion = (1f - need.toFloat() / h).coerceIn(baseSplit, 0.66f)
+    }
+
     /** The 6-s result gets a taller arena so the visitor's QR is drawn at 6 px per module (review r7 change 2). It stays tall
      *  on the ready screen while that QR is still up (corner card, then the plain QR), so the code stays big enough to scan;
      *  the choice and the fight go back to the usual split, where the code below matters. */
@@ -515,6 +530,7 @@ class Game(private val project: Project) : Disposable {
         dlg.show()
         val tag = Tags.unique(Tags.clean(dlg.initials, o.visitor), taken)
         o.tag = tag
+        arena.challJersey = tag
         // one name on every surface: header, both cards, the QR and its caption, the challenger editor's title, the banner
         showOutcome(o)
         challTitle.text = challTitle.text.replace("visitor ${o.visitor}", tag)
