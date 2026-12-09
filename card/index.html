@@ -160,7 +160,7 @@ function draw() {
     ctx.fillStyle = k === 'B' ? C.keyB : C.keyA; rr(ctx, kx, ky, s, s, 28); ctx.fill();
     ctx.fillStyle = '#14120A'; ctx.font = '800 104px JBM, monospace';
     ctx.fillText(k, kx + (s - ctx.measureText(k).width) / 2, ky + s / 2 + 37);
-    ctx.fillStyle = C.ink; ctx.font = '800 44px JBM, monospace'; ctx.fillText('YOU PRESSED ' + k, kx + s + 48, ky + 64);
+    ctx.fillStyle = C.ink; ctx.font = '800 44px JBM, monospace'; ctx.fillText('YOU ACCEPTED ' + k, kx + s + 48, ky + 64);
     ctx.fillStyle = C.muted; ctx.font = '400 32px JBM, monospace';
     // the visitor's own number (f=): how many times their line drove a move in the fight
     const f = parseInt(get('f'), 10);

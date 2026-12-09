@@ -112,8 +112,10 @@ class ArenaPanel : JPanel() {
         val n = "$lit"
         g.font = Booth.mono(Font.BOLD, px(170).toFloat()); g.color = if (c.left <= 30) Booth.CORAL else Booth.TEXT
         g.drawString(n, width - pad - g.fontMetrics.stringWidth(n), px(160))
-        g.font = Booth.mono(Font.BOLD, px(84).toFloat()); g.color = Booth.TEXT
-        g.drawString("BEAT ${if (c.name == "CHAMPION") "THE CHAMPION" else c.name}. PICK ONE.", pad, px(118))
+        // review r8 ADV-01-4: the game's name as the action. Who wrote the two changes, then "accept one"; the stake is in the sub-line
+        val head = if (c.sub.contains("Junie")) "JUNIE WROTE TWO CHANGES. ACCEPT ONE." else "TWO TESTED CHANGES. ACCEPT ONE."
+        subFont(g, head, width - 2 * pad - numW - px(24), px(84), px(56)); g.color = Booth.TEXT
+        g.drawString(head, pad, px(118))
         subFont(g, c.sub, width - 2 * pad - numW, px(36), px(24)); g.color = Booth.MUTED   // review r4: 24 px was too small for 2 m
         g.drawString(c.sub, pad + px(4), px(164))
         // two cards: keycap + the plain-English sentence; the picked one lights up, the other fades
@@ -372,10 +374,12 @@ class ArenaPanel : JPanel() {
             h += tailCap + px(6)   // descenders of the last row
             return Rows(tagF, outF, outBelow, codeF, code, codeLead, sentF, sent, tailF, tail, gap, bandPad, headGap, h)
         }
+        // review r8 ADV-02-7: the sentence is the half a non-coder reads, so it keeps 2 lines down to 0.75 of the size before it is
+        // cut to one line with "…" ("Dodge when in striking distance an…" on 09.12 frames)
         var rows = measure(1.0, 2)
-        if (rows.h > ih) rows = measure(1.0, 1)                 // Junie's sentence to one line before anything shrinks
         var k = 1.0
-        while (rows.h > ih && k > 0.5) { k -= 0.05; rows = measure(k, 1) }
+        while (rows.h > ih && k > 0.75) { k -= 0.05; rows = measure(k, 2) }
+        if (rows.h > ih) { k = 1.0; rows = measure(1.0, 1); while (rows.h > ih && k > 0.5) { k -= 0.05; rows = measure(k, 1) } }
 
         caps["lines.code"] = rows.code.size; caps["lines.sentence"] = rows.sent.size; caps["k%"] = (k * 100).toInt()
         fun box(list: MutableList<Pair<String, java.awt.Rectangle>>, text: String, x: Int, base: Int) { val fm = g.fontMetrics; list += text to java.awt.Rectangle(x, base - capHeightOf(g), fm.stringWidth(text), capHeightOf(g) + fm.descent) }

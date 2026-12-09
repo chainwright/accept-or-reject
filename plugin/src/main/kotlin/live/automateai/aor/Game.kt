@@ -300,10 +300,11 @@ class Game(private val project: Project) : Disposable {
         idle.stop(); arena.stopAttract(); arena.qr = null; arena.card = null; arena.pick = null; tallArena(false)
         sessionOn = false
         showHunks(offer)
+        // review r8 ADV-13-2: say the pair was tested (the lane fought both in 5 test fights before showing them)
         val sub = when (offer.source) {
-            "LIVE" -> "NO CODING · Junie just wrote two changes to $champName's code · accept one"
-            "CACHED" -> "NO CODING · two changes Junie wrote earlier · accept one, it fights $champName"
-            else -> "NO CODING · two changes the arena tested · accept one, it fights $champName"
+            "LIVE" -> "NO CODING · Junie wrote both just now · both tested in 5 fights ✓ · yours fights $champName"
+            "CACHED" -> "NO CODING · Junie wrote both earlier · both tested on $champName ✓ · yours fights $champName"
+            else -> "NO CODING · the arena's own changes · both tested ✓ · yours fights $champName"
         }
         val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100)
         arena.choice = c

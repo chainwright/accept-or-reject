@@ -34,6 +34,13 @@ CanvasRenderingContext2D.prototype.fillText = function (t, x, y, ...a) {
   } catch (e) {}
   return f.call(this, t, x, y, ...a);
 };
+// the A/B keycap tiles (square round rects, 100-200 px): no text may cross their edge (review r8 ADV-05-4)
+window.__keys = [];
+const rrc = CanvasRenderingContext2D.prototype.roundRect;
+CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, ...a) {
+  try { const tr = this.getTransform(); if (w === h && w >= 100 && w <= 200 && this.canvas.width === 1080) window.__keys.push({ x0: tr.a * x + tr.e, x1: tr.a * (x + w) + tr.e, y0: tr.d * y + tr.f, y1: tr.d * (y + h) + tr.f }); } catch (e) {}
+  return rrc.call(this, x, y, w, h, ...a);
+};
 """
 BAD = re.compile(r"%[0-9A-Fa-f]{2}|\bundefined\b|\bNaN\b|\bnull\b|�")
 out = []
@@ -65,6 +72,12 @@ with sync_playwright() as p:
                         clash = (a["t"][:40], bb["t"][:40], round(ox), round(oy)); break
                 if clash:
                     break
+            for k in pg.evaluate("window.__keys"):
+                for bx in boxes:
+                    inside = bx["x0"] >= k["x0"] and bx["x1"] <= k["x1"] and bx["y0"] >= k["y0"] and bx["y1"] <= k["y1"]
+                    ox = min(bx["x1"], k["x1"]) - max(bx["x0"], k["x0"]); oy = min(bx["y1"], k["y1"]) - max(bx["y0"], k["y0"])
+                    if not inside and ox > 2 and oy > 2 and not clash:
+                        clash = (bx["t"][:40], "the keycap tile", round(ox), round(oy))
             bad = [t for t in texts if BAD.search(t)]
             tag = c.get("expect", {}).get("tag")
             if errors:
