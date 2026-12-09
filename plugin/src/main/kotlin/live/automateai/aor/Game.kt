@@ -428,6 +428,11 @@ class Game(private val project: Project) : Disposable {
                 openVisitor(round, chText)
                 challTab?.setText("visitor-$round.js")?.setTabColor(Color(0x3E2226))
                 challTitle.text = "CHALLENGER · visitor $round · change $letter · ${offer.source}"
+                // team brief: "so the fight is pressing the same line many times?" The footer still said PRESS A OR B during the fight
+                // and the ×N counters read as presses. During the fight: hands off, the bots fight by their code; the visitor's line wears a pill.
+                recent.text = "HANDS OFF · THE BOTS FIGHT ON THEIR OWN · ×N = HOW OFTEN A LINE MOVED ITS BOT"
+                visitorEditor?.let { ve -> changed?.takeIf { it < ve.document.lineCount }?.let { c ->
+                    ve.inlayModel.addAfterLineEndElement(ve.document.getLineEndOffset(c), true, NameTag("← YOU")) } }
                 champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
                 arena.play(r, champName, reignLine(), "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
