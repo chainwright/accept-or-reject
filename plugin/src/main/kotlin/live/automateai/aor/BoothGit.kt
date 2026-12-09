@@ -20,6 +20,13 @@ object BoothGit {
         p.waitFor(10, TimeUnit.SECONDS) && p.exitValue() == 0
     }.getOrDefault(false)
 
+    /** The short hash of HEAD, or null (no git, not our folder, any failure). */
+    fun head(dir: File): String? = if (!File(dir, MARK).exists()) null else runCatching {
+        val p = ProcessBuilder("git", "rev-parse", "--short=7", "HEAD").directory(dir).redirectErrorStream(true).start()
+        val out = p.inputStream.readAllBytes().toString(Charsets.UTF_8).trim()
+        out.takeIf { p.waitFor(10, TimeUnit.SECONDS) && p.exitValue() == 0 && Regex("[0-9a-f]{7}").matches(it) }
+    }.getOrNull()
+
     private fun ours(dir: File): Boolean {
         if (File(dir, MARK).exists()) return File(dir, ".git").isDirectory
         if (File(dir, ".git").exists()) return false

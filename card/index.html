@@ -130,6 +130,9 @@ function draw() {
     y += 70;
     ctx.font = '800 26px JBM, monospace'; ctx.fillStyle = C.muted;
     ctx.fillText(won ? 'THE CHANGE YOU ACCEPTED WON' : 'THE CHANGE YOU ACCEPTED', P, y);
+    // review r8 ADV-WOW-5: a title is a real git commit by the fan in the booth's repo; its short hash, right of the label
+    const h = (get('h') || '').replace(/[^0-9a-f]/g, '').slice(0, 7);
+    if (won && h) { const hs = 'commit ' + h; ctx.fillStyle = C.gold; ctx.fillText(hs, W - P - ctx.measureText(hs).width, y); }
     y += 26;
     ctx.font = '800 36px JBM, monospace';
     const lines = wrap(ctx, get('c'), W - 2 * P - 60).slice(0, 3);

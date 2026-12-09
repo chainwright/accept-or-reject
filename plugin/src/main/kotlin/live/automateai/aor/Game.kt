@@ -554,7 +554,11 @@ class Game(private val project: Project) : Disposable {
                 val code = new.split("\n").getOrNull(line ?: -1)?.let(Lineage::key).orEmpty()
                 ApplicationManager.getApplication().executeOnPooledThread {
                     // then IntelliJ's own Annotate gutter on the champion's code shows every fan's commit (ADV-TWIN-1)
-                    if (BoothGit.commit(dir, "bot.js", tag, "$tag took the title (visitor ${o.visitor}): $code", STARTER)) editor?.let { BoothAnnotate.refresh(project, it, dir, champion) }
+                    if (BoothGit.commit(dir, "bot.js", tag, "$tag took the title (visitor ${o.visitor}): $code", STARTER)) {
+                        editor?.let { BoothAnnotate.refresh(project, it, dir, champion) }
+                        // the visitor's card names the commit (ADV-WOW-5): the QR on screen is redrawn with it
+                        BoothGit.head(dir)?.let { h -> ui { o.commit = h; if (outcome === o && arena.qr != null) arena.qr = Qr.of(o.cardUrl()) } }
+                    }
                 }
             }
             pendingCrown = null
