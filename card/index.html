@@ -164,8 +164,12 @@ function draw() {
   // footer: where and when it was played (the date comes from the link; without it, no date rather than a wrong one)
   ctx.fillStyle = C.line; ctx.fillRect(P, H - 150, W - 2 * P, 2);
   ctx.fillStyle = C.muted; const d = playDate();
-  const foot = (xday > 0 ? 'Visitor ' + xday + ' today · ' : '') + 'Played in IntelliJ IDEA · Cloud9 × JetBrains' + (d ? ' · ' + d : '');
-  fit(ctx, foot, W - 2 * P, 30, 22, 400); ctx.fillText(foot, P, H - 90);
+  const where = 'Played in IntelliJ IDEA · Cloud9 × JetBrains';
+  const when = [xday > 0 ? 'Visitor ' + xday + ' today' : '', d].filter(Boolean).join(' · ');
+  const foot = [when, where].filter(Boolean).join(' · ');
+  // one line while it fits at 26 px; else two lines (when / where), never cut at the card edge (09.12: "9 Dec 20" was clipped)
+  if (fit(ctx, foot, W - 2 * P, 30, 26, 400) >= 26 && ctx.measureText(foot).width <= W - 2 * P) ctx.fillText(foot, P, H - 90);
+  else { fit(ctx, where, W - 2 * P, 28, 20, 400); ctx.fillText(when, P, H - 106); ctx.fillText(where, P, H - 68); }
   return cv;
 }
 
