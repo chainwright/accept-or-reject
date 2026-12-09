@@ -478,6 +478,9 @@ function shuffle(out, meta) {
 }
 
 function write(out, meta) {
+  // review r8 ADV-01-3 / TWIN-2: the two diffs themselves, not only "wrote bot_A.js and bot_B.js". Code only (the plain sentence
+  // is on the offer screen), no A/B (the sides are shuffled below), so the pane never tells which one wins.
+  if (meta.lines) for (const l of [meta.lines.A, meta.lines.B]) if (l) say(`+ ${l.split('//')[0].trim().slice(0, 60)}`);
   say(meta.source === 'LIVE' ? `ready · LIVE pair, written and tested in ${meta.secs.toFixed(0)} s`
     : meta.source === 'CACHED' ? 'ready · a pair Junie wrote earlier, tested again on this champion'
     : meta.source === 'AUTO' ? "ready · the arena's own pair (no Junie pair decided the fight)" : 'no pair this time');

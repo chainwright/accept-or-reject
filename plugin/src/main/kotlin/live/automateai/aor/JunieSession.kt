@@ -13,6 +13,8 @@ object JunieSession {
         val good get() = say.endsWith("✓") || say.startsWith("ready · LIVE")
         val bad get() = say.contains("not used") || say.contains("-s limit") || say.contains("not installed")
         val ready get() = say.startsWith("ready")
+        /** one of the two changed lines, as a diff row: "+ me.near && enemy.cooldown < 1 ? 'shield' :" */
+        val diff get() = say.startsWith("+ ")
     }
 
     private val re = Regex("\"t\":\\s*([\\d.]+),\\s*\"say\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")

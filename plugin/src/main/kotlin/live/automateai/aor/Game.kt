@@ -204,7 +204,12 @@ class Game(private val project: Project) : Disposable {
                 fun paint(from: Int, to: Int, c: Color, bold: Boolean = false) = sed.markupModel.addRangeHighlighter(at + from, at + to, HighlighterLayer.SELECTION - 1,
                     TextAttributes().apply { foregroundColor = c; if (bold) fontType = Font.BOLD }, com.intellij.openapi.editor.markup.HighlighterTargetArea.EXACT_RANGE)
                 paint(0, JunieSession.TIME_COLS, Booth.DIM)
-                paint(JunieSession.TIME_COLS, len, if (r.good) Booth.LIVE else if (r.bad) Booth.CORAL else Booth.TEXT, r.ready)
+                if (r.diff) {   // a diff row: green "+" on a green band, the code in the editor's own colours
+                    sed.markupModel.addRangeHighlighter(at + JunieSession.TIME_COLS, at + len, HighlighterLayer.SELECTION - 2,
+                        TextAttributes().apply { backgroundColor = Color(0x1E3A28) }, com.intellij.openapi.editor.markup.HighlighterTargetArea.EXACT_RANGE)
+                    paint(JunieSession.TIME_COLS, JunieSession.TIME_COLS + 1, Booth.LIVE, true)
+                    paint(JunieSession.TIME_COLS + 2, len, Booth.TEXT)
+                } else paint(JunieSession.TIME_COLS, len, if (r.good) Booth.LIVE else if (r.bad) Booth.CORAL else Booth.TEXT, r.ready)
                 at += len + 1
             }
             sed.scrollingModel.scrollVertically(0)
