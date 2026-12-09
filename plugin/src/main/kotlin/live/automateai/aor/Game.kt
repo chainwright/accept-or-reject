@@ -162,6 +162,9 @@ class Game(private val project: Project) : Disposable {
         // at the booth there is no button to find: A, B or Space starts the next round
         for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
             root.registerKeyboardAction({ press(k) }, javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+        // staff key M: fight sounds off / on for the day (ADV-WOW-8)
+        root.registerKeyboardAction({ val m = Sfx.toggle(); status.text = if (m) "  Sound off (M turns it back on)." else "  Sound on." },
+            javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_M, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
         idle.start()
         showChampion(null)
         prepareNext()

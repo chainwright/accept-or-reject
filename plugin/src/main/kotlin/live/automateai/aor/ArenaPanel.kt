@@ -171,7 +171,7 @@ class ArenaPanel : JPanel() {
             if (i < ticks.size - 1) { i++; tickAt = System.currentTimeMillis(); react(ticks[i]); repaint(); return@Timer }
             replay?.stop()
             val done = { if (replay != null) { replay = null; glideMs = 100.0; i = -1; then() } }   // i = -1: the old fight must not lend its hp and clock to the ready header (shots22/15: 72/57, 0.0 OF 20 S)
-            if (fight.reason == "ko") { flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis()
+            if (fight.reason == "ko") { flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis(); Sfx.play(Sfx.Kind.KO)
                 Timer(KO_MS.toInt()) { koAt = 0L; done() }.apply { isRepeats = false; start() } }
             else done()
         }.also { it.start() }
@@ -280,7 +280,7 @@ class ArenaPanel : JPanel() {
             } else {
                 timer?.stop()
                 if (fight.reason == "ko") {
-                    flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis()
+                    flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis(); Sfx.play(Sfx.Kind.KO)
                     Timer(KO_MS.toInt()) { koAt = 0L; onDone() }.apply { isRepeats = false; start() }
                 } else onDone()
             }
@@ -295,6 +295,8 @@ class ArenaPanel : JPanel() {
         val big = w.first.startsWith("COUNTER") || w.first.startsWith("HIT")
         if (w.first.startsWith("SUDDEN")) hold = 8   // 0.8 s: the rule change has to be read, not flashed
         if (big) { hold = 1; shake = if (w.first.startsWith("COUNTER")) 14.0 else 8.0 }
+        // ADV-WOW-8: a thump on a hit, a clang on a block; not in the 30-s idle loop (it would sound every half minute)
+        if (attract == null) { if (big) Sfx.play(Sfx.Kind.HIT) else if (w.first.startsWith("BLOCKED")) Sfx.play(Sfx.Kind.CLANG) }
         // sparks fly from the one who got hit, in the attacker's colour
         // BLOCKED is coloured by the blocker, who took the (cut) blow: the sparks fly from them
         val hitRight = if (w.first.startsWith("BLOCKED")) w.second != Booth.GOLD else w.second == Booth.GOLD
