@@ -278,7 +278,10 @@ class Game(private val project: Project) : Disposable {
                     gutterIconRenderer = KeyCapIcon(if (k == 1) "A" else "B", if (k == 1) Booth.A_KEY else Booth.B_KEY) }
                 k > 0 -> ced.markupModel.addLineHighlighter(i, HighlighterLayer.SELECTION + 3, TextAttributes().apply {
                     foregroundColor = Booth.DIM; effectType = com.intellij.openapi.editor.markup.EffectType.STRIKEOUT; effectColor = Booth.CORAL })
+                // the champion line a change would replace: struck in its owner's colour on the owner's hunk tint, so it reads as
+                // part of that change, not as a grey line between A and B (review r6 ADV-03-8, still open in r7 21_offer)
                 k < 0 && (picked == 0 || -k == picked) -> ced.markupModel.addLineHighlighter(i, HighlighterLayer.SELECTION + 3, TextAttributes().apply {
+                    backgroundColor = if (-k == 1) Booth.A_HUNK else Booth.B_HUNK
                     foregroundColor = Booth.DIM; effectType = com.intellij.openapi.editor.markup.EffectType.STRIKEOUT; effectColor = if (-k == 1) Booth.A_KEY else Booth.B_KEY })
             }
         }

@@ -21,7 +21,7 @@ const MATTERS = 0.4;
 const JUNIE_TIMEOUT_MS = +(process.env.JUNIE_TIMEOUT_MS || 45000);   // 07.12 bench 13–21 s; 08.12 the same task took 20–36 s (3/3 ok) and 25 s cut most runs → every pair CACHED. The pair is prepared during the fight + 6-s result, so 45 s rarely shows; the cache still covers a miss
 const RETRY_IF_UNDER_S = 25;       // a second try only if the first one came back quickly
 
-const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting report on the champion: ${scout} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code: only the action and its condition, never a purpose or result such as 'to counterattack harder' or 'to overwhelm'>. Offer two DIFFERENT tactics that return DIFFERENT actions in their changed line (e.g. one shield, the other dodge); both bots must keep trading blows, never a plan that only runs away or only blocks; at least one must directly counter what the scouting report says the champion does most, and at least one must answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, guardBroken (true when that bot has held its shield too long and it no longer blocks), distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Do not modify bot.js. Do not run anything. Be fast.`;
+const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting report on the champion: ${scout} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code: only the action and its condition, never a purpose or result such as 'to counterattack harder' or 'to overwhelm'>. Offer two DIFFERENT tactics that return DIFFERENT actions in their changed line (e.g. one shield, the other dodge); both bots must keep trading blows, never a plan that only runs away or only blocks; at least one must directly counter what the scouting report says the champion does most, and at least one must answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, guardBroken (true when that bot has held its shield too long and it no longer blocks), distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Never offer a line whose code is already in bot.js (moving or copying an existing line is not a new idea). Do not modify bot.js. Do not run anything. Be fast.`;
 
 const winrate = (champ, f) => SEEDS.filter(seed => fight(champ, f, { seed }).winner === 'challenger').length / SEEDS.length;
 
@@ -84,6 +84,11 @@ function check(champ, A, B) {
   try { return checkPair(champ, A, B); } catch (e) { return { ok: false, why: `unreadable variant: ${String(e && e.message).slice(0, 60)}` }; }
 }
 
+// A bot that dodges, shields or steps back while still far away never closes in. Once it holds the title no fight starts:
+// every change ends in a standoff and the booth has nothing to offer (08.12 bench D: the arena's own "Dodge while still far
+// away." won, then NONE for 83 of 101 rounds). Neither the arena nor Junie may offer such a line.
+const farPassive = l => /\b(me\.)?distance\s*>=?\s*\d+[^?]*\?\s*(['"])(dodge|shield|retreat)\2/.test(codeOf(l)) && !/near/.test(codeOf(l).split('?')[0]);
+
 function checkPair(champ, A, B) {
   if (!fs.existsSync(A) || !fs.existsSync(B)) return { ok: false, why: 'missing file' };
   if (![A, B].every(f => fs.statSync(f).isFile() && fs.statSync(f).size < 1e6)) return { ok: false, why: 'not a bot file' };
@@ -92,6 +97,7 @@ function checkPair(champ, A, B) {
   if (ca.line === cb.line) return { ok: false, why: 'same change' };
   const act = l => (l.match(/(['"])(forward|retreat|attack|dodge|shield)\1/) || [])[2];
   if (act(ca.line) && act(ca.line) === act(cb.line)) return { ok: false, why: `same action (${act(ca.line)})`, lines: { A: ca.line, B: cb.line }, wa: 0, wb: 0 };
+  if (farPassive(ca.line) || farPassive(cb.line)) return { ok: false, why: 'a side never closes in (passive while far)' };
   if (!legal(A) || !legal(B)) return { ok: false, why: 'illegal variant' };
   const wa = winrate(champ, A), wb = winrate(champ, B);
   // a passive side may be the losing one (it ends in a 5-s standoff); both passive is no fight at all. Requiring both sides
@@ -112,14 +118,32 @@ const lastOffer = out => { try { return JSON.parse(fs.readFileSync(path.join(out
 // not rejected: an option whose code already stands lower in the champion's file. Junie moves it up, which changes
 // priority and the result (08.12 run54: rejecting those cut LIVE pairs from 6/7 to 2/6)
 const fresh = (champ, l, prev) => !(prev && pairKey(l) === pairKey(prev));
+// review r7 ADV-02-5 / §4d: 3 of 12 options were lines the champion already has, and two B options repeated the previous B.
+// Such a pair is not thrown away (see run54 above) but ranked below every clean pair: the visitor sees it only when the
+// arena has nothing new. repeats() names what repeats, '' when the pair is clean.
+const champCodes = champ => { try { return new Set(fs.readFileSync(champ, 'utf8').split('\n').map(codeOf).filter(c => /\?/.test(c))); } catch (e) { return new Set(); } };
+function repeats(champ, l, prev) {
+  if (!l) return '';
+  if (!fresh(champ, l, prev)) return 'repeats the last pair';
+  const have = champCodes(champ), last = prev ? [codeOf(prev.A), codeOf(prev.B)] : [];
+  for (const k of ['A', 'B']) {
+    const c = codeOf(l[k]);
+    if (have.has(c)) return `${k} is already in the champion's code`;
+    if (last.includes(c)) return `${k} was offered last round`;
+  }
+  return '';
+}
+const clean = (champ, l, prev) => !repeats(champ, l, prev);
 
 async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirname, 'cache'), parallel = +(process.env.AOR_PARALLEL || 2), defenses = 0) {
   RULES = { champHp: tiredHp(defenses) };
   fs.mkdirSync(out, { recursive: true });
   const attempts = [];
   const cands = candidates(champ);
-  const report = scout(champ) + testHint(cands);
-  const prev = lastOffer(out);
+  const prevOffer = lastOffer(out);
+  const report = scout(champ) + testHint(cands) +
+    (prevOffer ? ` The last visitor was offered: ${codeOf(prevOffer.A)} / ${codeOf(prevOffer.B)}; do not offer either again.` : '');
+  const prev = prevOffer;
   // the last offer's pair.json goes now: if this preparation dies, the booth must not show that pair again as if it were new
   try { fs.unlinkSync(path.join(out, 'pair.json')); } catch (e) {}
   try { return await prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev); } finally { cleanTemps(); }
@@ -128,6 +152,7 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
 async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev) {
   let total = 0;
   let usable = null; // a clean pair whose choice did not change the result
+  let rerun = null;  // a pair that matters but repeats a champion line or last round's option (ranked below clean pairs)
   for (let k = 0; k < tries; k++) {
     if (k > 0 && total > RETRY_IF_UNDER_S) break;
     const t0 = Date.now();
@@ -136,23 +161,35 @@ async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, 
     for (const { work, secs } of runs) {
       const A = path.join(work, 'bot_A.js'), B = path.join(work, 'bot_B.js');
       const c = check(champ, A, B);
-      if (c.ok && !fresh(champ, c.lines, prev)) { c.ok = false; c.why = 'repeats the last pair'; }
+      const again = c.ok ? repeats(champ, c.lines, prev) : '';
+      if (again) {
+        c.ok = false; c.why = again;
+        if (!rerun && fresh(champ, c.lines, prev)) { rerun = { A: path.join(out, '_rA.js'), B: path.join(out, '_rB.js'), c }; fs.copyFileSync(A, rerun.A); fs.copyFileSync(B, rerun.B); }
+      }
       attempts.push({ secs, ...c });
       if (c.ok) {
         fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
         toCache(out, cacheDir);
         return write(out, { source: 'LIVE', secs: total, tries: k + 1, winrate: { A: c.wa, B: c.wb }, matters: true, lines: c.lines, attempts });
       }
-      if (c.lines && !c.dull && !usable && fresh(champ, c.lines, prev)) {
-        usable = { A: path.join(out, '_A.js'), B: path.join(out, '_B.js'), c };
+      // a clean one replaces a repeating one (live run 08.12: 1 of 3 champion repeats came through this tier)
+      if (c.lines && !c.dull && fresh(champ, c.lines, prev) && (!usable || (usable.dup && clean(champ, c.lines, prev)))) {
+        usable = { A: path.join(out, '_A.js'), B: path.join(out, '_B.js'), c, dup: !clean(champ, c.lines, prev) };
         fs.copyFileSync(A, usable.A); fs.copyFileSync(B, usable.B);
       }
     }
   }
-  const moved = transplant(champ, out, cacheDir, prev);
-  if (moved) return write(out, { source: 'CACHED', secs: total, tries, winrate: moved.winrate, matters: true, lines: moved.lines, attempts });
-  const auto = synth(champ, out, cands, prev);
-  if (auto) return write(out, { source: 'AUTO', secs: total, tries, winrate: auto.winrate, matters: true, lines: auto.lines, attempts });
+  // clean pairs first (no option the champion already has, none from last round), then the same sources with repeats allowed
+  for (const strict of [true, false]) {
+    const moved = transplant(champ, out, cacheDir, prev, strict);
+    if (moved) return write(out, { source: 'CACHED', secs: total, tries, winrate: moved.winrate, matters: true, lines: moved.lines, attempts, repeat: strict ? undefined : repeats(champ, moved.lines, prev) });
+    const auto = synth(champ, out, cands, prev, strict);
+    if (auto) return write(out, { source: 'AUTO', secs: total, tries, winrate: auto.winrate, matters: true, lines: auto.lines, attempts, repeat: strict ? undefined : repeats(champ, auto.lines, prev) });
+    if (strict && rerun) {
+      fs.renameSync(rerun.A, path.join(out, 'A.js')); fs.renameSync(rerun.B, path.join(out, 'B.js')); whyFromLines(rerun.c.lines, out);
+      return write(out, { source: 'LIVE', secs: total, tries, winrate: { A: rerun.c.wa, B: rerun.c.wb }, matters: true, lines: rerun.c.lines, attempts, repeat: rerun.c.why });
+    }
+  }
   if (usable) {
     fs.renameSync(usable.A, path.join(out, 'A.js')); fs.renameSync(usable.B, path.join(out, 'B.js')); whyFromLines(usable.c.lines, out);
     return write(out, { source: 'LIVE', secs: total, tries, winrate: { A: usable.c.wa, B: usable.c.wb }, matters: false, lines: usable.c.lines, attempts });
@@ -212,6 +249,7 @@ function candidates(champ) {
   const tmp = tempDir('aor-s-');
   const cands = [];
   for (const [c, say] of Object.entries(COND)) for (const a of ['attack', 'dodge', 'shield', 'forward']) {
+    if (farPassive(`${c} ? '${a}'`)) continue;
     const line = `${c} ? '${a}' : // ${ACT[a]} ${say}.`;
     const text = insertBranch(champ, line); if (!text) continue;
     const f = path.join(tmp, `${cands.length}.js`); fs.writeFileSync(f, text);
@@ -223,10 +261,11 @@ function candidates(champ) {
 
 // [prev]: the last offer's lines; the arena's own pairs skip it too (08.12 bench, long run: the same AUTO pair twice in a row
 // while the champion kept defending)
-function synth(champ, out, cands = candidates(champ), prev = null) {
+function synth(champ, out, cands = candidates(champ), prev = null, strict = false) {
+  const ok2 = strict ? clean : fresh;
   const win = cands.filter(x => x.w >= 0.6).sort((x, y) => y.w - x.w);
   for (const w of win) {
-    const ok = x => w.w - x.w >= MATTERS && fresh(champ, { A: w.line, B: x.line }, prev);
+    const ok = x => w.w - x.w >= MATTERS && ok2(champ, { A: w.line, B: x.line }, prev);
     const lose = cands.find(x => x.a !== w.a && ok(x)) || cands.find(x => x.line !== w.line && ok(x));
     if (!lose) continue;
     fs.copyFileSync(w.f, path.join(out, 'A.js')); fs.copyFileSync(lose.f, path.join(out, 'B.js'));
@@ -246,7 +285,7 @@ function synthAny(champ, out, cands, prev = null) {
   return { winrate: { A: a.w, B: b.w }, lines };
 }
 
-function transplant(champ, out, cacheDir = path.join(__dirname, 'cache'), lastOut = lastOffer(out)) {
+function transplant(champ, out, cacheDir = path.join(__dirname, 'cache'), lastOut = lastOffer(out), strict = false) {
   const cached = fs.existsSync(cacheDir) ? fs.readdirSync(cacheDir).filter(f => /^live\d+_A\.js$/.test(f)).sort().reverse() : [];
   const tmp = tempDir('aor-t-');
   // the crowd must not see the same pair twice in a row (review r5: visitor 2 got visitor 1's pair with A/B swapped):
@@ -266,7 +305,7 @@ function transplant(champ, out, cacheDir = path.join(__dirname, 'cache'), lastOu
     fs.writeFileSync(A, ta); fs.writeFileSync(B, tb);
     const c = check(champ, A, B);
     if (!c.ok) continue;
-    if (!fresh(champ, c.lines, lastOut)) continue;
+    if (!(strict ? clean : fresh)(champ, c.lines, lastOut)) continue;
     try { fs.writeFileSync(seenFile, JSON.stringify({ ids: [id, ...seen.ids].slice(0, 5) })); } catch (e) {}
     fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
     return { winrate: { A: c.wa, B: c.wb }, lines: c.lines };
@@ -354,7 +393,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);
