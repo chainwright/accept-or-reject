@@ -69,6 +69,12 @@ class ArenaPanel : JPanel() {
     private data class Spark(var x: Double, var y: Double, var vx: Double, var vy: Double, var life: Int, val c: Color)
     private val sparks = ArrayList<Spark>()
     private var lastXa = 0; private var lastXb = 0; private var lastFloor = 0; private var lastBlock = 0
+    /** Top centre of a fighter (0 champion, 1 challenger) in this panel's coordinates while a fight is on screen, else null (Beams). */
+    fun fighterAnchor(side: Int): java.awt.Point? {
+        if (ticks.getOrNull(i) == null || banner.isNotEmpty() || attractText != null || lastBlock == 0) return null
+        return java.awt.Point((if (side == 0) lastXa else lastXb) + lastBlock / 2, lastFloor - lastBlock)
+    }
+    fun scaleNow(): Float = (width / 1834f).coerceIn(0.5f, 1.5f)
     private val fx = Timer(16) { stepFx() }.apply { start() }
 
     init { preferredSize = Dimension(1200, 430); isOpaque = true; background = Booth.STAGE }

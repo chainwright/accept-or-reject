@@ -17,7 +17,8 @@ import javax.swing.Icon
  * Lights up, in a real IDE editor, the line of the bot that drove the current move, and keeps a ×N count per line
  * in the gutter. Fed with "line:col" from the arena (the exact branch that was evaluated).
  */
-class LineTrace(private val editor: Editor, private val color: Color) {
+class LineTrace(private val editor: Editor, private val color: Color, private val onNewLine: (Editor, Int) -> Unit = { _, _ -> }) {
+    private var lastLine = -1; private var lastBeam = 0L
     private val counts = HashMap<Int, Int>()
     private val gutter = HashMap<Int, RangeHighlighter>()
     private var band: RangeHighlighter? = null
@@ -56,7 +57,7 @@ class LineTrace(private val editor: Editor, private val color: Color) {
     }
 
     fun reset() {
-        flashTimer?.stop()
+        flashTimer?.stop(); lastLine = -1
         dim.values.forEach { editor.markupModel.removeHighlighter(it) }; dim.clear()
         band?.let { editor.markupModel.removeHighlighter(it) }; band = null
         gutter.values.forEach { editor.markupModel.removeHighlighter(it) }; gutter.clear(); counts.clear()
@@ -66,6 +67,9 @@ class LineTrace(private val editor: Editor, private val color: Color) {
     fun fired(lineCol: String?) {
         val line = lineCol?.substringBefore(':')?.toIntOrNull()?.minus(1) ?: return
         if (line !in 0 until editor.document.lineCount) return
+        // a beam on a new line, and again every 1.5 s on the same one, so a champion that runs one line all fight still shows it
+        val now = System.currentTimeMillis()
+        if (line != lastLine || now - lastBeam > 1500) { lastLine = line; lastBeam = now; onNewLine(editor, line) }
         dim.remove(line)?.let { editor.markupModel.removeHighlighter(it) }
         band?.let { editor.markupModel.removeHighlighter(it) }
         band = editor.markupModel.addLineHighlighter(line, HighlighterLayer.SELECTION + 1, bandAttrs)

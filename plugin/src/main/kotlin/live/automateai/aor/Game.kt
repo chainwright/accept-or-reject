@@ -52,6 +52,8 @@ class Game(private val project: Project) : Disposable {
     private val nameFile = File(work, "champion_name")
     /** who wrote each line of the champion, and the graveyard (review r8 direction 1, the Living Champion) */
     private val lineage = Lineage(File(work, "lineage.tsv"))
+    private val beams by lazy { Beams(arena) }
+    private fun beam(side: Int): (Editor, Int) -> Unit = { e, l -> beams.fire(e, l, side, if (side == 0) Booth.GOLD else Booth.CORAL) }
     /** the graveyard strip under the champion's code: lines that were knocked out, newest first, with how long they lived */
     private val grave = JBLabel().apply { font = Booth.mono(Font.BOLD, 18f); foreground = Booth.MUTED; isVisible = false }
     /** the champion's code before and after a new title, until the winner types their tag */
@@ -115,8 +117,8 @@ class Game(private val project: Project) : Disposable {
         Disposer.register(this) { EditorFactory.getInstance().releaseEditor(ced) }
         Disposer.register(this) { visitorEditor?.let { EditorFactory.getInstance().releaseEditor(it) } }
         foldHeader(ed, comments = true)
-        champTrace = LineTrace(ed, Booth.GOLD)
-        challTrace = LineTrace(ced, Booth.CORAL)
+        champTrace = LineTrace(ed, Booth.GOLD, beam(0))
+        challTrace = LineTrace(ced, Booth.CORAL, beam(1))
         // layout (the art direction notes): fight band on top, the two real editors under it, a ticker at the bottom
         // each code pane: a real IDE editor-tab row (JBEditorTabs, file-type icon, tinted by role; review r3: "no file tabs on the code panes"),
         // then the name plate as a banner, then the real editor
@@ -142,7 +144,8 @@ class Game(private val project: Project) : Disposable {
         }
         root.background = Booth.STAGE
         // in the real IDE frame the toolbar, tab row and status bar take ~120 px: the arena gets a larger share so the pop words keep their size (08.12 run31)
-        root.add(JBSplitter(true, baseSplit).apply { firstComponent = arena; secondComponent = editors }.also { vsplit = it }, BorderLayout.CENTER)
+        // a layer over arena + editors draws the beam from the fired line to its fighter (Beams)
+        root.add(javax.swing.JLayer(JBSplitter(true, baseSplit).apply { firstComponent = arena; secondComponent = editors }.also { vsplit = it }, beams), BorderLayout.CENTER)
         // the IDE status bar keeps its native height (08.12 run36: a 64-px ticker was clipped to ~20 px), so the big ticker stays at the bottom
         // of the arena tab and a native-height mirror goes into the status bar (TickerWidget, AD_R2 §6 fallback). The staff-only button leaves the visitor's view.
         if (System.getProperty("aor.frame") == "ide") nextButton.isVisible = false
@@ -338,7 +341,7 @@ class Game(private val project: Project) : Disposable {
         visitorEditor = ed
         host(ed)
         foldHeader(ed, comments = true)
-        challTrace = LineTrace(ed, Booth.CORAL)
+        challTrace = LineTrace(ed, Booth.CORAL, beam(1))
         return ed
     }
 
