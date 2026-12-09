@@ -29,6 +29,8 @@
   .hint { max-width:440px; font-size:12px; color:var(--muted); text-align:center; line-height:1.6; }
   .what { max-width:440px; font-size:13px; color:var(--muted); line-height:1.6; }
   .what b { color:var(--ink); }
+  .links { max-width:440px; width:100%; font-size:14px; line-height:1.6; }
+  .links a { color:var(--gold); text-decoration:none; font-weight:800; }
 </style>
 </head>
 <body>
@@ -39,6 +41,8 @@
 </div>
 <p class="hint" id="hint">On iPhone you can also press and hold the picture to save it. Nothing about you leaves the booth: your 3 letters stay on its laptop, and this page draws the card from the link itself.</p>
 <p class="what"><b>Accept or Reject</b> is a fighting game played inside IntelliJ IDEA. Junie writes two changes to the champion bot's code, you pick one with A or B, and the IDE runs the fight, marking the line that fired on every hit.</p>
+<!-- review r8 ADV-02-6 / ADV-DISC-4: one next step after the booth -->
+<p class="links"><a href="https://www.jetbrains.com/junie/" rel="noopener">Try Junie, the coding agent that wrote your two changes →</a></p>
 <script>
 // data lives in the URL fragment (#v=..&n=..), which browsers never send to the server
 const q = new URLSearchParams(location.hash.slice(1));
@@ -84,7 +88,7 @@ function draw() {
 
   // header
   ctx.font = '800 30px JBM, monospace'; ctx.fillStyle = C.muted;
-  ctx.fillText('ACCEPT OR REJECT', P, 96);
+  ctx.fillText('ACCEPT OR REJECT · CLOUD9 × JETBRAINS', P, 96);   // review r8 ADV-02-3: the event band at the top, not only in the footer
   if (q.has('k')) { const s = 'CHANGE ' + get('k').slice(0, 1).toUpperCase(); ctx.fillText(s, W - P - ctx.measureText(s).width, 96); }
 
   if (!has) {
