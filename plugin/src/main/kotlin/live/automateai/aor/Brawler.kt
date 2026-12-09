@@ -40,7 +40,7 @@ object Brawler {
      * Draws one fighter with its feet centre at ([x], [floor]), [sc] pixels per unit, facing right unless [mirror].
      * The tag on the challenger's jersey is never mirrored.
      */
-    fun draw(g0: Graphics2D, pose: String, champ: Boolean, tag: String, x: Double, floor: Double, sc: Double, mirror: Boolean) {
+    fun draw(g0: Graphics2D, pose: String, champ: Boolean, tag: String, x: Double, floor: Double, sc: Double, mirror: Boolean, squash: Double = 0.0) {
         val p = if (champ) GOLD else CORAL
         val g = g0.create() as Graphics2D
         try {
@@ -53,6 +53,7 @@ object Brawler {
             g.fill(Ellipse2D.Double(-190 * sc, -190 * sc, 380 * sc, 380 * sc)); g.transform = sy
             g.color = Color(0, 0, 0, 128); g.fill(Ellipse2D.Double(-80 * sc, -11 * sc, 160 * sc, 22 * sc))
             g.scale(if (mirror) -sc else sc, sc)
+            if (squash > 0) g.scale(1 + 0.10 * squash, 1 - 0.10 * squash)   // a blow lands: the body squashes and springs back over the tick
             if (pose == "ko") ko(g, p, champ, tag, mirror) else stand(g, pose, p, champ, tag, mirror)
         } finally { g.dispose() }
     }

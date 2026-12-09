@@ -66,6 +66,8 @@ class ArenaPanel : JPanel() {
     private var trailA = 150.0; private var trailB = 150.0
     private var restHpA = 150
     private var frame = 0
+    /** when the current tick came in: positions glide from the last tick to this one over its 100 ms (no 10-Hz jumps) */
+    private var tickAt = 0L
     private data class Spark(var x: Double, var y: Double, var vx: Double, var vy: Double, var life: Int, val c: Color)
     private val sparks = ArrayList<Spark>()
     private var lastXa = 0; private var lastXb = 0; private var lastFloor = 0; private var lastBlock = 0; private var lastSc = 1.0
@@ -242,7 +244,7 @@ class ArenaPanel : JPanel() {
         timer = Timer(1000 / ticksPerSecond) {
             if (hold > 0) { hold--; return@Timer }
             if (i < ticks.size - 1) {
-                i++
+                i++; tickAt = System.currentTimeMillis()
                 val t = ticks[i]
                 react(t)
                 onTick(t); repaint()
@@ -556,7 +558,8 @@ class ArenaPanel : JPanel() {
         if (t != null) { trailA = max(t.ahp.toDouble(), trailA - 1.6); trailB = max(t.bhp.toDouble(), trailB - 1.6) }
         val it = sparks.iterator()
         while (it.hasNext()) { val s = it.next(); s.x += s.vx; s.y += s.vy; s.vy += 0.6; s.vx *= 0.96; s.life--; if (s.life <= 0) it.remove() }
-        if (shake > 0.3 || flash > 0.02 || sparks.isNotEmpty() || popFrames < 20 || bannerAge < 60 || (t != null && i >= 150)) repaint()
+        val gliding = t != null && banner.isEmpty() && System.currentTimeMillis() - tickAt < 140
+        if (gliding || shake > 0.3 || flash > 0.02 || sparks.isNotEmpty() || popFrames < 20 || bannerAge < 60 || (t != null && i >= 150)) repaint()
     }
 
     /** The word for what really happened this tick, with the damage (review r4: BLOCK / WHIFF / PARRY / HIT −10, no generic HIT). */
@@ -688,7 +691,9 @@ class ArenaPanel : JPanel() {
         val fsc = minOf(0.86 * s, 0.72 * (floorY - ay - px(16)) / Brawler.HEIGHT)
         val block = (190 * fsc).toInt(); val inner = aw - px(80) - block   // close enough to trade blows, bodies never on top of each other
         fun xOf(x: Double) = ax + px(40) + (x / 10.0 * inner).toInt()
-        val xa = xOf(t.ax); val xb = xOf(t.bx).coerceAtLeast(xa + block + px(8))
+        val glide = ((System.currentTimeMillis() - tickAt) / 100.0).coerceIn(0.0, 1.0).let { 1 - (1 - it) * (1 - it) }
+        val prevT = ticks.getOrNull(i - 1)?.takeIf { attractText == null } ?: t
+        val xa = xOf(prevT.ax + (t.ax - prevT.ax) * glide); val xb = xOf(prevT.bx + (t.bx - prevT.bx) * glide).coerceAtLeast(xa + block + px(8))
         lastXa = xa; lastXb = xb; lastFloor = floorY; lastBlock = block; lastSc = fsc
         // while an event word is up, both action labels come from the tick it belongs to (review r5: DODGED over ATTACK/ATTACK,
         // because the word stays one tick longer than its actions)
@@ -697,8 +702,8 @@ class ArenaPanel : JPanel() {
         fun hurt(side: Char) = acts.events.any { it.startsWith("${if (side == '0') '1' else '0'}:hit") } && acts.events.none { it.startsWith("$side:parry") }
         val poseA = if (acts.ahp <= 0) "ko" else if (hurt('0')) "hit" else Brawler.pose(acts.aact)
         val poseB = if (acts.bhp <= 0) "ko" else if (hurt('1')) "hit" else Brawler.pose(acts.bact)
-        fighter(g, xa, floorY, block, fsc, Booth.GOLD, acts.aact, poseA, left = true, s = s)
-        fighter(g, xb, floorY, block, fsc, Booth.CORAL, acts.bact, poseB, left = false, s = s)
+        fighter(g, xa, floorY, block, fsc, Booth.GOLD, acts.aact, poseA, left = true, s = s, squash = if (poseA == "hit") 1 - glide else 0.0)
+        fighter(g, xb, floorY, block, fsc, Booth.CORAL, acts.bact, poseB, left = false, s = s, squash = if (poseB == "hit") 1 - glide else 0.0)
         // hp lost with no blow landed = the stall rule bleeding a bot that has not swung: say so under that bot (review r4)
         ticks.getOrNull(i - 1)?.let { prev ->
             g.font = Booth.mono(Font.BOLD, px(26).toFloat()); g.color = Booth.MUTED
@@ -779,9 +784,9 @@ class ArenaPanel : JPanel() {
     }
 
     /** One brawler with its action word beside it. [x] is the left of its [block]-wide slot, [floor] its feet. */
-    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double) {
+    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double, squash: Double = 0.0) {
         val feet = x + block / 2.0
-        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left)
+        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left, squash = squash)
         if (pose == "ko") return
         val word = act.uppercase()
         g.font = Booth.mono(Font.BOLD, (48 * s).toFloat()); g.color = c

@@ -25,7 +25,7 @@ class DevAutoplay : ProjectActivity {
             if (System.getProperty("aor.kiosk") == "true") Kiosk.open(project)
             else ToolWindowManager.getInstance(project).getToolWindow("Accept or Reject")?.show()
         }
-        // -Daor.record=<dir>: the IDE paints its own top window into numbered JPEGs at 10 fps (ffmpeg makes the video)
+        // -Daor.record=<dir>: the IDE paints its own top window into numbered JPEGs at 10 fps, or every -Daor.recordMs ms (ffmpeg makes the video)
         System.getProperty("aor.record")?.let { dir ->
             val out = File(dir).apply { mkdirs() }
             Thread {
@@ -33,7 +33,7 @@ class DevAutoplay : ProjectActivity {
                 while (true) {
                     val t0 = System.currentTimeMillis()
                     runCatching { SwingUtilities.invokeAndWait { snap(File(out, "f%05d.jpg".format(n++)), "jpg") } }
-                    Thread.sleep(maxOf(1L, 100 - (System.currentTimeMillis() - t0)))
+                    Thread.sleep(maxOf(1L, (System.getProperty("aor.recordMs")?.toLongOrNull() ?: 100L) - (System.currentTimeMillis() - t0)))   // -PaorRecordMs=33 for smooth video
                 }
             }.apply { isDaemon = true }.start()
         }
