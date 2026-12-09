@@ -28,6 +28,9 @@ object Journal {
     fun names(lines: List<String>): Map<String, String> = lines.filter { it.contains(" crowned") || it.contains(" tagged") }
         .mapNotNull { l -> visitor.find(l)?.groupValues?.get(1)?.let { v -> name.find(l)?.groupValues?.get(1)?.let { v to it } } }.toMap()
 
+    /** Every tag that took the title here, oldest first (the starter KAI is not in the log). */
+    fun titles(lines: List<String>): List<String> = lines.filter { it.contains(" crowned") }.mapNotNull { name.find(it)?.groupValues?.get(1) }
+
     /** Newest first: "#7 KAI TOOK THE TITLE", "#6 MAY lost", "#5 standoff" (the result card says STANDOFF, so the ticker does too). */
     fun ticker(lines: List<String>, n: Int = 5): List<String> {
         val names = names(lines)

@@ -18,6 +18,8 @@ class Outcome(
     val fired: Int = -1,
     /** this visitor's number today and, for a new title, which title of the day it is (Journal.today) */
     val today: Int = -1, val titleToday: Int = -1,
+    /** the title holders before this fight, oldest first, the starter included: a new title's card shows the line of champions */
+    val holdersBefore: List<String> = emptyList(),
 ) {
     /** The visitor's own line of code, comment dropped. */
     val pick = pickLine.substringBefore("//").trim()
@@ -32,9 +34,16 @@ class Outcome(
 
     /** Left: the title holder's card. */
     fun championCard(): ArenaPanel.ResultCard = when (kind) {
-        "won" -> ArenaPanel.ResultCard(tag, "TOOK THE TITLE", pick, why, "beat $rival · $challHp – $champHp · $secs s")
+        // review r8 ADV-01-7: the right card already says WON with the same line; the left one tells the title's story
+        "won" -> ArenaPanel.ResultCard(tag, "TOOK THE TITLE", pick, why, "${lineage()} · $challHp – $champHp · $secs s")
         "standoff" -> ArenaPanel.ResultCard(rival, "HOLDS", holderCode, holderSentence, "vs $tag · $champHp – $challHp · $secs s")
         else -> ArenaPanel.ResultCard(rival, "DEFENDS ×$reign", holderCode, holderSentence, "beat $tag · $champHp – $challHp · $secs s")
+    }
+
+    /** "KAI → DOT → RAY": the last three holders before this title and the new one; "beat KAI" when there is no history. */
+    fun lineage(): String {
+        val before = holdersBefore.ifEmpty { listOf(rival) }.let { if (it.last() != rival) it + rival else it }
+        return if (before.size <= 1) "beat $rival" else (before.takeLast(3) + tag).joinToString(" → ")
     }
 
     /** Right: the visitor's own card, the one their QR opens. */
