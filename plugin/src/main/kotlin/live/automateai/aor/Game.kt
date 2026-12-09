@@ -545,7 +545,10 @@ class Game(private val project: Project) : Disposable {
                 lineage.crown(old, new, line, tag, java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
                 // the same title as a git commit by the fan: IntelliJ's Annotate and `git log bot.js` show the crowd's history
                 val code = new.split("\n").getOrNull(line ?: -1)?.let(Lineage::key).orEmpty()
-                ApplicationManager.getApplication().executeOnPooledThread { BoothGit.commit(dir, "bot.js", tag, "$tag took the title (visitor ${o.visitor}): $code", STARTER) }
+                ApplicationManager.getApplication().executeOnPooledThread {
+                    // then IntelliJ's own Annotate gutter on the champion's code shows every fan's commit (ADV-TWIN-1)
+                    if (BoothGit.commit(dir, "bot.js", tag, "$tag took the title (visitor ${o.visitor}): $code", STARTER)) editor?.let { BoothAnnotate.refresh(project, it, dir, champion) }
+                }
             }
             pendingCrown = null
             showChampion(line)

@@ -54,7 +54,7 @@ When a new champion is crowned, branches that can never fire (a condition alread
 
 The crowd writes one bot all day. Every line a fan brings in keeps the fan's tag in the champion's code, and the header counts them ("4 lines by 4 fans"). A line that gets knocked out moves to the OUT strip under the code, with the time it entered and left.
 
-The booth folder is also a git repository the game sets up on the first title (only if the folder is not a repository already): each new title is a commit of `bot.js` with the fan's tag as the author. Open `bot.js` in IntelliJ and use Annotate, or run `git log bot.js`, to see who wrote which line.
+The booth folder is also a git repository the game sets up on the first title (only if the folder is not a repository already): each new title is a commit of `bot.js` with the fan's tag as the author. After every new title the champion editor turns on IntelliJ's Annotate column by itself, so the TV shows who wrote each line; `git log bot.js` shows the same history.
 
 ## What's in the repo
 

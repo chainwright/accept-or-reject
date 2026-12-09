@@ -13,6 +13,7 @@ dependencies {
     // IntelliJ Platform Gradle Plugin Dependencies Extension - read more: https://plugins.jetbrains.com/docs/intellij/tools-intellij-platform-gradle-plugin-dependencies-extension.html
     intellijPlatform {
         intellijIdea("2026.2.5")
+        bundledModule("intellij.platform.vcs.impl")   // AnnotateToggleAction: IntelliJ's own Annotate gutter on the champion's code (BoothAnnotate)
         testFramework(TestFrameworkType.Platform)
     }
 }
