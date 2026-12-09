@@ -16,9 +16,15 @@ ok(tiredHp(0) === 150 && tiredHp(1) === 142 && tiredHp(6) === 102 && tiredHp(60)
 const first = fight(starter, starter, { seed: 1, champHp: tiredHp(2) }).trace[0];
 ok(first.a.hp === 134 && first.b.hp === 150, 'tired hp applies to the champion only');
 
-// a fight where nobody lands a blow ends as a standoff at 10 s and the champion keeps the title, even when tired
+// review r8: two turtles (shield while the enemy is ready) used to stand still 5 s. Now sudden death at 5 s switches the
+// shields off, both fall through to their own attack lines and blows land; the tired champion fights on its lower hp
 const st = fight(turtle, turtle, { seed: 3, champHp: tiredHp(6) });
-ok(st.reason === 'standoff' && st.winner === 'champion' && st.ticks <= 51, `mirror turtles: standoff at 5 s, title stays (${st.reason}, ${st.ticks} ticks)`);
+const sdAt = st.trace.findIndex(t => t.ev.includes('suddendeath'));
+ok(sdAt === 50 && st.reason === 'ko' && st.landed[0] + st.landed[1] > 0, `mirror turtles: sudden death at 5 s, then a real fight (${st.reason} at ${st.ticks}, sudden death at ${sdAt})`);
+// two bots with no attack at all: still a standoff, 3 s into sudden death, before the 10-s stall bleed (run 13)
+const nr = bot('noreach', ["me.near ? 'shield' :", "'retreat'"]);
+const st2 = fight(nr, nr, { seed: 3, champHp: tiredHp(6) });
+ok(st2.reason === 'standoff' && st2.winner === 'champion' && st2.ticks === 81, `no attack on either side: standoff at 8 s, title stays (${st2.reason}, ${st2.ticks})`);
 const dz = fight(turtle, dodger, { seed: 3, champHp: tiredHp(6) });
 ok(dz.winner === 'champion', `a bot that only dodges cannot win on bleed against a tired champion (${dz.reason})`);
 

@@ -26,12 +26,12 @@ ok('double KO: hp never below 0 and always whole', hpSane(r), 'negative or fract
 r = fight(brawler, idler, { seed: 2 });
 ok('hp exactly 0 ends the fight that tick (KO)', r.reason === 'ko' && r.hp.challenger === 0 && r.trace[r.trace.length - 1].b.hp === 0 && r.trace.filter(t => t.b.hp === 0).length === 1, JSON.stringify([r.reason, r.hp, r.ticks]));
 ok('hp sane over a full brawl', hpSane(fight(brawler, poker, { seed: 3 })) && hpSane(fight(poker, dodger, { seed: 4 })), 'negative hp');
-// both stall: nobody comes close -> standoff at 5 s, title stays
+// both stall: nobody comes close -> sudden death at 5 s; with no attack anywhere, a standoff 3 s later, title stays
 r = fight(runner, runner, { seed: 1 });
-ok('both stall (run away): standoff at 5 s, champion keeps the title', r.reason === 'standoff' && r.winner === 'champion' && r.ticks === 51, JSON.stringify([r.winner, r.reason, r.ticks]));
-// both shield forever: no blow -> standoff
+ok('both stall (run away): sudden death, then a standoff at 8 s, champion keeps the title', r.reason === 'standoff' && r.winner === 'champion' && r.ticks === 81 && r.trace[50].ev.includes('suddendeath'), JSON.stringify([r.winner, r.reason, r.ticks]));
+// both shield forever: sudden death switches the shields off; whatever follows is decided by blows or a standoff, never bleed
 r = fight(turtle, turtle, { seed: 1 });
-ok('both shield forever: standoff, title stays', r.reason === 'standoff' && r.winner === 'champion', JSON.stringify([r.winner, r.reason, r.ticks]));
+ok('both shield forever: sudden death at 5 s, title decided by blows or kept in a standoff', r.trace[50].ev.includes('suddendeath') && (r.reason === 'standoff' ? r.winner === 'champion' : r.landed[0] + r.landed[1] > 0), JSON.stringify([r.winner, r.reason, r.ticks]));
 // a shield held forever against an attacker breaks (GUARD BREAK) and the attacker wins
 r = fight(wall, brawler, { seed: 5 });
 const gb = r.trace.findIndex(t => t.ev.includes('0:guardbreak'));
@@ -43,9 +43,9 @@ const hugger = bot('hugger', ["me.near && me.cooldown < 1 ? 'attack' :", "me.nea
 r = fight(hugger, hugger, { seed: 7, hp: 1000 });
 ok('20-s timeout: ends at tick 200 with a time/tiebreak/draw reason', r.ticks === TICKS && ['time', 'tiebreak', 'draw'].includes(r.reason), JSON.stringify([r.reason, r.ticks]));
 ok('20-s timeout: the higher hp wins, a true draw keeps the title', r.reason !== 'time' || (r.winner === (r.hp.challenger > r.hp.champion ? 'challenger' : 'champion')), JSON.stringify([r.winner, r.hp]));
-// standoff ends early and keeps the title even for a fully tired champion
+// a challenger that never lands a blow cannot take the title from a fully tired champion (no win on bleed, run 13)
 r = fight(turtle, dodger, { seed: 3, champHp: tiredHp(6) });
-ok('standoff with a tired champion: title stays', r.winner === 'champion', JSON.stringify([r.winner, r.reason]));
+ok('no blow from the challenger: a tired champion keeps the title', r.winner === 'champion' || r.landed[1] > 0, JSON.stringify([r.winner, r.reason, r.landed]));
 // champion with no reign: full 150 hp
 ok('champion with no reign has 150 hp', fight(brawler, brawler, { seed: 1, champHp: tiredHp(0) }).trace[0].a.hp === 150 && tiredHp(0) === 150, 'tiredHp(0) != 150');
 ok('tired hp is capped (6 defences) and never goes up for negative input', tiredHp(100) === 102 && tiredHp(-3) === 150 && tiredHp(NaN) === 150, `${tiredHp(100)} ${tiredHp(-3)} ${tiredHp(NaN)}`);

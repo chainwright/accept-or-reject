@@ -344,7 +344,8 @@ class Game(private val project: Project) : Disposable {
                 lastFight = Engine.describe(r)
                 history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=$timedOut decide_ms=$decideMs source=${offer.source} matters=${offer.matters} wa=${offer.winA ?: "-"} wb=${offer.winB ?: "-"} " +
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
-                val newChampion = if (r.challengerWon) challenger.readText() else oldChampion.readText()
+                // a new title drops the dead copies of a condition (DeadBranches); the visitor's line stays and may move up
+                val (newChampion, newLine) = if (r.challengerWon) DeadBranches.prune(challenger.readText(), changed) else oldChampion.readText() to null
                 prepareNext(newChampion, if (r.challengerWon) 0 else reign + 1) // Junie starts on the next pair while this fight plays
                 val chText = challenger.readText()
                 openVisitor(round, chText)
@@ -384,7 +385,7 @@ class Game(private val project: Project) : Disposable {
                     // the editor below scrolls to the winning line and flashes its band twice (the visitor's file for a new champion: bot.js is being rewritten)
                     // every visitor types a tag, winner or not, so no card says VISITOR n (review r7 change 4)
                     crowning = true; nextButton.isEnabled = false   // no next round until the tag is in
-                    if (r.challengerWon) { changed?.let { challTrace?.flash(it) }; writeChampion(newChampion) { showChampion(changed); tagPlayer(o, changed) } }
+                    if (r.challengerWon) { changed?.let { challTrace?.flash(it) }; writeChampion(newChampion) { showChampion(newLine); tagPlayer(o, newLine) } }
                     else { showChampion(null); champLine?.let { champTrace?.flash(it.first) }; ui { tagPlayer(o, null) } }
                     listeners.forEach { it() }
                 }

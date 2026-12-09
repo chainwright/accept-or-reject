@@ -1,0 +1,61 @@
+# Accept or Reject
+
+A booth game that runs inside IntelliJ IDEA. Junie writes two changes to the champion bot's code. The visitor accepts one with the A or B key, and the IDE plays the fight on the TV, lighting up the line of code behind every move. Win, and your line goes into the champion's code with your initials next to it. Every visitor walks away with a card on their phone through a QR code.
+
+No coding needed to play: each change comes with one plain sentence, like "Shield when near and the enemy is ready to attack."
+
+## Run it
+
+You need:
+
+- Node.js 20 or newer (the arena and the pair maker are plain Node, no packages)
+- a JDK 21 or newer for Gradle; Gradle downloads IntelliJ IDEA 2026.2.5 for the plugin by itself
+- optional: the Junie CLI and a Junie token, for live pairs (see below)
+
+```bash
+git clone https://github.com/chainwright/accept-or-reject
+cd accept-or-reject/plugin
+mkdir -p /tmp/booth            # an empty folder becomes the booth project; the starter bot.js is written into it
+./gradlew runIde -PaorHome=$PWD/../arena -PaorProject=/tmp/booth
+```
+
+IntelliJ opens with the booth tool window. Press Space (or the Next visitor button) to start a round, then A or B to accept a change.
+
+Add `-PaorKiosk=true` for the booth look (no tool window stripes or status bar) and `-PaorAutoplay=6` to watch it play six visitors by itself.
+
+## Live pairs need a Junie token
+
+The screen always says where the two changes came from:
+
+| Label | Where the pair came from | What it needs |
+|---|---|---|
+| LIVE | Junie wrote it just now for this champion | `junie` on the PATH and `JUNIE_TOKEN` set |
+| CACHED | Junie wrote it earlier today; the arena moved it onto this champion and tested it again | nothing |
+| AUTO | the arena tried small one-line changes and picked one that wins and one that loses | nothing |
+
+Without a token every pair is CACHED or AUTO, which is also what happens when the booth Wi-Fi drops. The game stays fully playable offline. To get live pairs:
+
+```bash
+export JUNIE_TOKEN=<your token>
+./gradlew runIde -PaorHome=$PWD/../arena -PaorProject=/tmp/booth
+```
+
+Every pair, live or not, is checked before a visitor sees it: each side changes exactly one line, the two changes do different things, and the pick decides the fight in at least 2 of 5 test fights. A change that would just stand still, or whose line barely fires, ranks below every livelier pair and is shown only when nothing better exists.
+
+## How a fight works
+
+Each bot is a chain of `condition ? 'action' :` lines, read top to bottom every tick, 10 ticks a second, 20 seconds at most. Actions: forward, retreat, attack, dodge, shield. A champion that keeps its title gets a little tired (8 hp per defence, up to 6), so no one reigns all day. If 5 seconds pass without a blow, sudden death starts: shields, dodges and retreats stop working, and each bot falls through to its own next line.
+
+When a new champion is crowned, branches that can never fire (a condition already handled higher up) are removed, so the code on the TV stays short.
+
+## What's in the repo
+
+- `plugin/`: the IntelliJ plugin (Kotlin): booth screen, editors, fight playback, result card, QR
+- `arena/arena.js`: the fight engine, one sandboxed call per bot per tick
+- `arena/lane.js`: asks Junie for two changes, tests them, falls back to the reserve or to the arena's own pairs
+- `card/`: the phone card the QR opens (one static page; the card is drawn from the link, nothing is stored)
+- `bench/`: the break-it bench, about 220 hostile and long-run cases (`node bench/bench.js`, results in `bench/RESULTS.md`)
+
+## License
+
+MIT, see [LICENSE](LICENSE). The JetBrains Mono font in `card/fonts/` is under the SIL Open Font License (`card/fonts/OFL.txt`).

@@ -242,10 +242,21 @@ function classF() {
 }
 
 // ---------- class D: a long run, engine level (no IDE): the plugin's loop with stub Junie ----------
+// mirror of DeadBranches.kt (plugin): a branch whose condition already stands higher never fires; keep the first copy
+function pruneDead(text, keep = -1) {
+  const seen = new Set();
+  return text.split('\n').filter((l, i) => {
+    const m = l.split('//')[0].match(/^\s*(.+?)\s*\?\s*(['"])(forward|retreat|attack|dodge|shield)\2\s*:/);
+    if (!m) return true;
+    const c = m[1].replace(/\s+/g, ' ');
+    if (seen.has(c) && i !== keep) return false; seen.add(c); return true;
+  }).join('\n');
+}
+
 async function classD(rounds = +(process.env.AOR_BENCH_ROUNDS || 101)) {
   const h = home('D-long-run');
   const hist = path.join(h, 'history.log'); fs.writeFileSync(hist, '');
-  let reign = 0, champName = 'KAI'; const tags = {}; let recentKeys = [], recentRepeats = 0, prevLines = null, repeats = 0, optRepeats = 0, silentRepeats = 0, standoffs = 0, silentFlat = 0, none = 0, laneFail = 0, live = 0, maxMs = 0;
+  let reign = 0, champName = 'KAI'; const tags = {}; let recentKeys = [], recentRepeats = 0, prevLines = null, repeats = 0, optRepeats = 0, silentRepeats = 0, standoffs = 0, silentFlat = 0, maxBranches = 0, none = 0, laneFail = 0, live = 0, maxMs = 0;
   const rss = [], tmpCount = [], cacheBad = [];
   const modes = ['synth', 'synth', 'netdown', 'synth', 'write'];   // write = hostile files (an infinite loop in both)
   const hostileA = path.join(h, 'hA.js'), hostileB = path.join(h, 'hB.js');
@@ -277,7 +288,9 @@ async function classD(rounds = +(process.env.AOR_BENCH_ROUNDS || 101)) {
     // the same line Game.kt appends, then the tag line, as the plugin writes them
     fs.appendFileSync(hist, `${new Date().toISOString()} visitor=${k} pick=${pick} timed_out=false decide_ms=900 source=${r.json.source} matters=${r.json.matters} wa=- wb=- winner=${winner} reason=${reason} hp=${chp}/${clp} ticks=${a.ticks.length}\n`);
     const typed = names[k % names.length];
-    if (winner === 'challenger') { fs.copyFileSync(chall, path.join(h, 'champ.js')); reign = 0; } else reign++;
+    // as Game.kt: a new title drops dead copies of a condition (DeadBranches.kt), so the champion stays readable all day
+    if (winner === 'challenger') { fs.writeFileSync(path.join(h, 'champ.js'), pruneDead(fs.readFileSync(chall, 'utf8'), (() => { const o = fs.readFileSync(path.join(h, 'champ.js'), 'utf8').split('\n'), n = fs.readFileSync(chall, 'utf8').split('\n'); return n.findIndex((l, i) => l !== o[i]); })())); reign = 0; } else reign++;
+    maxBranches = Math.max(maxBranches, fs.readFileSync(path.join(h, 'champ.js'), 'utf8').split('\n').filter(l => /\?\s*(['"])(forward|retreat|attack|dodge|shield)\1\s*:/.test(l.split('//')[0])).length);
     tags[k] = typed;
     fs.appendFileSync(hist, `${new Date().toISOString()} visitor=${k} name=${typed || 'V' + k} ${winner === 'challenger' ? 'crowned' : 'tagged'}\n`);
     last = `${winner === 'challenger' ? 'the challenger' : 'the champion'} won by ${reason} at tick ${a.ticks.length}; champion hp ${chp}, challenger hp ${clp}.`;
@@ -304,6 +317,8 @@ async function classD(rounds = +(process.env.AOR_BENCH_ROUNDS || 101)) {
   // review r8: 4 of 6 fights stood still 5 s at full hp. A visitor's fight may end in a standoff only when lane knew that option
   // is empty and had nothing lively to offer instead
   record('D', 'a standoff only comes from a pair lane flagged as empty (nothing lively left)', silentFlat === 0, `${silentFlat} unflagged of ${standoffs} standoffs in ${rounds} rounds`);
+  // 08.12: without pruning the champion reached 29-36 branches by round 78 (6 distinct conditions); the TV shows all of it
+  record('D', 'the champion stays readable: at most 12 branches all day', maxBranches <= 12, `largest champion ${maxBranches} branches`);
   record('D', 'lane never takes longer than cut + 60 s', maxMs < 68000, `slowest ${maxMs} ms`);
   // in-process engine heap: 600 fights back to back must not grow the heap
   const hp = spawnSync(NODE, ['--expose-gc', '-e', `const {fight}=require(${JSON.stringify(path.join(REPO, 'arena/arena.js'))});const fs=require('fs');const c=fs.readdirSync(${JSON.stringify(path.join(h, 'cache'))}).filter(f=>f.endsWith('_A.js')).map(f=>${JSON.stringify(path.join(h, 'cache'))}+'/'+f);

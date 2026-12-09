@@ -20,6 +20,18 @@ const ACTIONS = ['forward', 'retreat', 'attack', 'dodge', 'shield'];
 
 // Every action literal becomes (__aorHit(line, col), 'x'), so only the branch that was actually evaluated reports itself.
 // The booth uses this to light up the exact line (and column) that drove each move. Line numbers match the bot file.
+// Sudden death (review r8): after 5 s with no blow, defence stops working. In the sudden-death copy of a bot every dodge,
+// shield or retreat branch is switched off (its condition becomes false), so the bot falls through to its own next branch;
+// a defensive default becomes a charge. Line numbers stay, so the booth still lights the bot's own lines.
+const DEF = /^(\s*)(.+?)(\s*\?\s*)(['"])(dodge|shield|retreat)\4(\s*:)/;
+function suddenDeath(src) {
+  return src.split('\n').map(l => {
+    const code = l.split('//')[0];
+    if (DEF.test(code)) return l.replace(DEF, (m, sp, cond, q, k, act, colon) => `${sp}false${q}${k}${act}${k}${colon}`);
+    if (/^\s*(['"])(dodge|shield|retreat)\1\s*$/.test(code)) return l.replace(/(['"])(dodge|shield|retreat)\1/, "'forward'");
+    return l;
+  }).join('\n');
+}
 function instrument(src) {
   return src.split('\n').map((l, i) =>
     l.replace(/(['"])(forward|retreat|attack|dodge|shield)\1/g, (m, q, a, off) => `(__aorHit(${i + 1},${off}),${m})`)).join('\n');
@@ -30,8 +42,9 @@ function instrument(src) {
 // the host, `me.constructor.constructor('return process')()` reached the real process (process.exit killed the arena and
 // the lane); a returned or thrown object whose toString/message never returns hung the host outside the 25-ms budget; a
 // promise job ran after the budget and hung it too; and Math had no functions (Math's props are not enumerable).
-function compile(file) {
-  const src = instrument(fs.readFileSync(file, 'utf8'));
+function compile(file, sd = false) {
+  const raw = fs.readFileSync(file, 'utf8');
+  const src = instrument(sd ? suddenDeath(raw) : raw);
   // CommonJS shape: the bot does module.exports = { move }.
   try { return new vm.Script(wrap(src), { filename: file }); }
   catch (e) {   // a file that does not parse idles every tick with the reason, instead of crashing the arena (and the lane with it)
@@ -83,14 +96,14 @@ function decide(script, self, other) {
 // defenses). Without it an evolved champion beat 49–50 of 50 one-line changes (07.12 probe), and visitors lost 150/0.
 const TIRED_STEP = +(process.env.AOR_TIRED_STEP || 8), TIRED_MAX = 6;
 const tiredHp = (defenses, hp = 150) => hp - TIRED_STEP * Math.min(Math.max(0, defenses | 0), TIRED_MAX);
-const DEFAULT_RULES = { shrinkFrom: 120, shrinkRate: 0.04, parry: 2, counter: 15, tiebreak: true, hitChance: 0.8, seed: 1, hp: 150, shieldHit: SHIELDED_HIT, dodgeCd: DODGE_CD, shieldMax: 6, stallFrom: 100, stallWindow: 20, stallCost: 2, standoffAt: 50 };
+const DEFAULT_RULES = { shrinkFrom: 120, shrinkRate: 0.04, parry: 2, counter: 15, tiebreak: true, hitChance: 0.8, seed: 1, hp: 150, shieldHit: SHIELDED_HIT, dodgeCd: DODGE_CD, shieldMax: 6, stallFrom: 100, stallWindow: 20, stallCost: 2, standoffAt: 50, suddenDeath: process.env.AOR_SUDDEN !== '0' };
 
 // small seeded PRNG: the same seed replays the same fight exactly
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 function fight(champFile, challFile, rules = DEFAULT_RULES) {
   const R = { ...DEFAULT_RULES, ...rules };
-  const s = [compile(champFile), compile(challFile)];
+  let s = [compile(champFile), compile(challFile)], sd = false;
   const landed = [0, 0];
   const roll = rng(R.seed);
   let lo = 0, hi = TRACK;
@@ -150,7 +163,12 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
     ticks.push({ t, a: { x: b[0].x, hp: b[0].hp, act: d[0].act, line: d[0].line }, b: { x: b[1].x, hp: b[1].hp, act: d[1].act, line: d[1].line }, ev });
     // nobody has landed a blow after 5 s: a standoff, the title stays and the booth moves on. In 184 cached fights the first
     // blow came at tick 10 (p50/p90) and never after tick 34. Without this rule a tired champion lost no-contact fights on bleed (run 13).
-    if (R.standoffAt != null && t >= R.standoffAt && landed[0] + landed[1] === 0) { reason = 'standoff'; winner = 'champion'; break; }
+    if (R.standoffAt != null && t >= R.standoffAt && landed[0] + landed[1] === 0) {
+      // still no blow 3 s into sudden death: neither bot has any attack left, a true standoff (without this, two bots that
+      // never swing would reach the 10-s stall bleed and a tired champion would lose to doing nothing, run 13)
+      if (!R.suddenDeath || t >= R.standoffAt + 30) { reason = 'standoff'; winner = 'champion'; break; }
+      if (!sd) { sd = true; s = [compile(champFile, true), compile(challFile, true)]; ev.push('suddendeath'); }
+    }
     if (timeouts[0] || timeouts[1]) { // a bot that blows its time budget forfeits at once
       reason = 'forfeit'; winner = timeouts[1] ? 'champion' : 'challenger'; break;
     }

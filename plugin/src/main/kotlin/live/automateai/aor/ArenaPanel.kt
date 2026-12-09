@@ -545,6 +545,7 @@ class ArenaPanel : JPanel() {
     private fun eventWord(t: Tick): Pair<String, Color>? {
         fun col(side: Char) = if (side == '0') Booth.GOLD else Booth.CORAL
         fun dmg(side: Char) = t.events.firstOrNull { it.startsWith("$side:hit") }?.removePrefix("$side:hit")?.toIntOrNull()
+        if ("suddendeath" in t.events) return "SUDDEN DEATH · NO BLOCKING" to Booth.CORAL   // review r8: 5 s without a blow
         for (side in "01") if ("$side:counter" in t.events) return "COUNTER −${dmg(side) ?: ""}".trimEnd('−', ' ') to col(side)
         for (side in "01") if (t.events.any { it.startsWith("$side:parry") }) {   // side blocked; the other side's blow was cut
             val att = if (side == '0') '1' else '0'
