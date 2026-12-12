@@ -64,9 +64,10 @@ class Game(private val project: Project) : Disposable {
     private fun beatLine() = "BEAT $champName"
     /** review r8 (B14): the game's name was never an action on screen. Say who wrote the two changes, then "accept one". */
     private fun readySub(source: String? = next?.getNow(null)?.source) = when (source) {
-        "LIVE", "CACHED" -> "JUNIE WROTE TWO CHANGES · ACCEPT ONE: A OR B"
-        null -> "NO CODING · PICK ONE · PRESS A OR B"
-        else -> "THE ARENA TESTED TWO CHANGES · ACCEPT ONE: A OR B"
+        // playtest 12.12 (5 answers, q1 "what do you do when you walk up" right 60%): the verb leads, "press" was only in small text
+        "LIVE", "CACHED" -> "PRESS A OR B · ACCEPT ONE OF JUNIE'S TWO CHANGES"
+        null -> "PRESS A OR B · NO CODING · PICK ONE"
+        else -> "PRESS A OR B · ACCEPT ONE OF TWO TESTED CHANGES"
     }
     private fun reignLine() = if (reign == 0 && journal.none { it.contains("crowned") }) "STARTER BOT · 0 DEFENDED" else if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
     /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
