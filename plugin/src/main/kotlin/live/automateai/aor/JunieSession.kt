@@ -11,10 +11,26 @@ import java.util.Locale
 object JunieSession {
     data class Row(val t: Double, val say: String) {
         val good get() = say.endsWith("✓") || say.startsWith("ready · LIVE")
-        val bad get() = say.contains("not used") || say.contains("-s limit") || say.contains("not installed")
+        val bad get() = !say.endsWith(" not used") && (say.contains("not used") || say.contains("-s limit") || say.contains("not installed"))
         val ready get() = say.startsWith("ready")
         /** one of the two changed lines, as a diff row: "+ me.near && enemy.cooldown < 1 ? 'shield' :" */
         val diff get() = say.startsWith("+ ")
+        /** a quiet row, drawn grey: the folded failures ("2 drafts not used") or a missing Junie CLI */
+        val note get() = say.endsWith(" not used") || say.contains("not installed")
+    }
+
+    private val runRe = Regex("^run (\\d+) · ")
+
+    /** What the booth screen shows (review r9: red "stopped at the 45-s limit" / "not used: missing file" rows on the fan's first
+     *  screen read as "Junie is broken"). Every failed run's rows fold into one grey row where the first of them was:
+     *  "2 drafts not used". The rest stays as the lane wrote it. */
+    fun view(rows: List<Row>): List<Row> {
+        val failed = rows.filter { it.bad && !it.say.contains("not installed") }
+        if (failed.isEmpty()) return rows
+        val runs = failed.map { r -> runRe.find(r.say)?.groupValues?.get(1) ?: r.say }.toSet().size
+        val first = rows.indexOf(failed.first())
+        val note = Row(failed.last().t, "$runs draft${if (runs == 1) "" else "s"} not used")
+        return rows.filterIndexed { i, r -> i < first || r !in failed }.let { kept -> kept.take(first) + note + kept.drop(first) }
     }
 
     private val re = Regex("\"t\":\\s*([\\d.]+),\\s*\"say\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")

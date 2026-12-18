@@ -35,4 +35,24 @@ class JunieSessionTest {
         org.junit.Assert.assertEquals("bot_B.js: me.near && enemy.cooldown < 1 ? 'dodge' :", JunieSession.wrote(rows))
         org.junit.Assert.assertNull(JunieSession.wrote(rows.take(1)))
     }
+
+    /** review r9 00_ready: four red rows "run 1 · stopped at the 45-s limit / not used: missing file" on the fan's first screen */
+    @Test fun failedRunsFoldIntoOneGreyRow() {
+        val rows = JunieSession.parse(listOf(
+            """{"t": 9.1, "say": "asked Junie for two one-line changes · 2 runs at once"}""",
+            """{"t": 54.1, "say": "run 1 · stopped at the 45-s limit"}""",
+            """{"t": 54.1, "say": "run 1 · not used: missing file"}""",
+            """{"t": 54.1, "say": "run 2 · stopped at the 45-s limit"}""",
+            """{"t": 54.1, "say": "run 2 · not used: missing file"}""",
+            """{"t": 55.5, "say": "+ me.near && enemy.cooldown < 1 ? 'dodge' :"}""",
+            """{"t": 55.5, "say": "ready · a pair Junie wrote earlier, tested again on this champion"}"""))
+        val v = JunieSession.view(rows)
+        assertEquals(listOf("asked Junie for two one-line changes · 2 runs at once", "2 drafts not used",
+            "+ me.near && enemy.cooldown < 1 ? 'dodge' :", "ready · a pair Junie wrote earlier, tested again on this champion"), v.map { it.say })
+        assertTrue(v.none { it.bad })
+        assertTrue(v[1].note && !v[1].good)
+        // one failed run is one draft; a clean session is untouched
+        assertEquals("1 draft not used", JunieSession.view(rows.take(3)).last().say)
+        assertEquals(rows.take(1), JunieSession.view(rows.take(1)))
+    }
 }

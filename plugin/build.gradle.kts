@@ -22,6 +22,8 @@ dependencies {
 tasks.named<Test>("test") {
     providers.gradleProperty("aorBenchOut").orNull?.let { systemProperty("aor.bench.out", it) }
     providers.gradleProperty("aorBenchIn").orNull?.let { systemProperty("aor.bench.in", it) }
+    // offscreen frames for a human look go to AOR_TEST_SHOTS (the platform test task does not pass the shell's env on by itself)
+    providers.environmentVariable("AOR_TEST_SHOTS").orNull?.let { environment("AOR_TEST_SHOTS", it) }
 }
 
 // Spike 3 (07.12): headless check of the Accept path — open a project, auto-open the round, Robot-click a button.

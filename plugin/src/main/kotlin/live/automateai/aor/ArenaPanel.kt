@@ -78,7 +78,7 @@ class ArenaPanel : JPanel() {
     var challJersey = "?"
     /** Top centre of a fighter (0 champion, 1 challenger) in this panel's coordinates while a fight is on screen, else null (Beams). */
     fun fighterAnchor(side: Int): java.awt.Point? {
-        if (ticks.getOrNull(i) == null || banner.isNotEmpty() || attractText != null || replay != null || lastBlock == 0) return null
+        if (ticks.getOrNull(i) == null || banner.isNotEmpty() || replay != null || lastBlock == 0) return null
         return java.awt.Point((if (side == 0) lastXa else lastXb) + lastBlock / 2, lastFloor - (Brawler.chestY(side == 0) * lastSc).toInt())
     }
     fun scaleNow(): Float = (width / 1834f).coerceIn(0.5f, 1.5f)
@@ -86,27 +86,14 @@ class ArenaPanel : JPanel() {
 
     init { preferredSize = Dimension(1200, 430); isOpaque = true; background = Booth.STAGE }
 
-    /** Attract loop: replays [fight] under a dimmed "YOUR TURN" until [stopAttract] is called. */
-    private var attract: Timer? = null
-    private var attractText: Pair<String, String>? = null
-    fun startAttract(fight: FightResult?, text: String, subline: String) {
-        stopAttract()
-        if (fight == null || fight.ticks.isEmpty()) { setBanner(text, subline, keys = true); return }
-        var k = 0
-        attractText = text to subline
-        attract = Timer(100) {
-            ticks = fight.ticks; i = k; banner = ""
-            ticks.getOrNull(k)?.let { react(it) }
-            k = (k + 1) % fight.ticks.size
-            repaint()
-        }.also { it.start() }
-    }
     val bannerText get() = banner
+    /** the words under the banner as they are now (the ready test reads them) */
+    val subText get() = sub
 
     /** The 10-s choice drawn in the arena band (review r2: no separate dialog; the code below shows Junie's two hunks). */
     class Choice(val name: String, val whyA: String, val whyB: String, val sub: String, var left: Int, var picked: Int = 0)
     var choice: Choice? = null
-        set(v) { field = v; if (v != null) { timer?.stop(); stopAttract(); banner = "" }; repaint() }
+        set(v) { field = v; if (v != null) { timer?.stop(); stopReplay(); banner = "" }; repaint() }
 
     private fun paintChoice(g: Graphics2D, c: Choice, px: (Int) -> Int) {
         val pad = px(24)
@@ -155,7 +142,6 @@ class ArenaPanel : JPanel() {
         if (line.isNotEmpty()) out += line
         return out
     }
-    fun stopAttract() { attract?.stop(); attract = null; attractText = null; stopReplay() }
 
     /** review r8 ADV-WOW-7: straight after the result the fight's last 4 s replay at 2× (the KO is the thumbnail the crowd
      *  remembers), with the same pops, sparks and crown roll, then [then] (the ready title rises in). Not the 30-s idle loop. */
@@ -177,7 +163,7 @@ class ArenaPanel : JPanel() {
         }.also { it.start() }
         repaint()
     }
-    private fun stopReplay() { if (replay != null) i = -1; replay?.stop(); replay = null; glideMs = 100.0; koAt = 0L }
+    fun stopReplay() { if (replay != null) i = -1; replay?.stop(); replay = null; glideMs = 100.0; koAt = 0L }
     /** how long a position glides from one tick to the next: one tick (100 ms live, 50 ms in the 2× replay) */
     private var glideMs = 100.0
     /** who fought in the replay: the header already names the new champion (09.12 shots20/09: the crowned gold one was still KAI) */
@@ -240,6 +226,10 @@ class ArenaPanel : JPanel() {
     companion object {
         /** White quiet zone around the code, in modules. */
         const val QZ = 3
+        /** The ready screen's right rail, px at 1920 (review r9 ADV-03-7: a fixed rail, the hero centred left of it). */
+        const val RAIL_W = 540
+        /** The booth's event mark, top centre between fights (review r9 ADV-03-5). */
+        const val BRAND = "CLOUD9 × JETBRAINS · JUNIE"
         private fun scale(width: Int) = (width / 1920.0).coerceIn(0.5, 2.0)
         /** The result QR's px per module: 6 at 1920 (review r7: 4.7 px/module failed at 1280 in 14/18 frames), a whole number. */
         fun qrModule(width: Int) = maxOf(1, Math.round(6 * scale(width)).toInt())
@@ -266,7 +256,7 @@ class ArenaPanel : JPanel() {
 
     fun play(fight: FightResult, champ: String, champSubline: String, chall: String, challSubline: String,
              ticksPerSecond: Int = 10, onTick: (Tick) -> Unit = {}, onDone: () -> Unit) {
-        timer?.stop(); stopAttract()
+        timer?.stop(); stopReplay()
         ticks = fight.ticks; i = 0; banner = ""; sub = ""; bannerLine = ""; pop = null; sparks.clear(); trailA = 150.0; trailB = 150.0
         winnerSide = 0; sdAt = ticks.indexOfFirst { "suddendeath" in it.events }
         champLabel = champ; champSub = champSubline; challLabel = chall; challSub = challSubline
@@ -296,8 +286,8 @@ class ArenaPanel : JPanel() {
         val big = w.first.startsWith("COUNTER") || w.first.startsWith("HIT")
         if (w.first.startsWith("SUDDEN")) hold = 8   // 0.8 s: the rule change has to be read, not flashed
         if (big) { hold = 1; shake = if (w.first.startsWith("COUNTER")) 14.0 else 8.0 }
-        // ADV-WOW-8: a thump on a hit, a clang on a block; not in the 30-s idle loop (it would sound every half minute)
-        if (attract == null) { if (big) Sfx.play(Sfx.Kind.HIT) else if (w.first.startsWith("BLOCKED")) Sfx.play(Sfx.Kind.CLANG) }
+        // ADV-WOW-8: a thump on a hit, a clang on a block
+        if (big) Sfx.play(Sfx.Kind.HIT) else if (w.first.startsWith("BLOCKED")) Sfx.play(Sfx.Kind.CLANG)
         // sparks fly from the one who got hit, in the attacker's colour
         // BLOCKED is coloured by the blocker, who took the (cut) blow: the sparks fly from them
         val hitRight = if (w.first.startsWith("BLOCKED")) w.second != Booth.GOLD else w.second == Booth.GOLD
@@ -537,18 +527,104 @@ class ArenaPanel : JPanel() {
         return qrSide(img, fitModule(img, (innerH - px(12) - capH - px(12)).coerceAtLeast(px(80))))
     }
 
+    /** What the last ready screen drew, for the layout test: the title with its keys, the sub-line, the step strip, the right rail. */
+    class ReadyLayout(val title: java.awt.Rectangle, val sub: java.awt.Rectangle, val strip: java.awt.Rectangle, val rail: java.awt.Rectangle, val subText: String)
+    var lastReady: ReadyLayout? = null; private set
+    /** The brand mark's box on the last frame between fights (null during a fight, when the clock sits there). */
+    var lastBrand: java.awt.Rectangle? = null; private set
+
+    /** The ready screen, one layout for every state (review r9 ADV-03-7: 00 / 05 / 10 were three different screens). The title,
+     *  its A / B keys, the sub-line and the three steps are centred in the space left of a fixed right rail; the rail holds the
+     *  last fan's card (10 s), then their plain QR, and before the first fight a note that a card comes after the fight. */
+    private fun paintReady(g: Graphics2D, c: ResultCard?, ax: Int, ay: Int, aw: Int, ah: Int, ease: Double, px: (Int) -> Int) {
+        val railRight = ax + aw - px(16); val railLeft = railRight - px(RAIL_W)
+        // the rail runs almost the island's full height, so the plain QR keeps the px per module it had at the island's edge
+        val top = ay + px(8); val bottom = ay + ah - px(8)
+        val left = ax + px(32); val right = railLeft - px(24); val cx = (left + right) / 2; val room = right - left
+        g.composite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, ease.toFloat().coerceIn(0f, 1f))
+        // the title and its keys: as big as fits the left space (key 110 + ring + 48 gap on each side)
+        var size = (px(96) * (1.25 - 0.25 * ease)).toFloat()
+        g.font = Booth.mono(Font.BOLD, size)
+        while (size > px(40) && g.fontMetrics.stringWidth(banner) + 2 * (px(110) + px(54)) > room) { size -= 2f; g.font = Booth.mono(Font.BOLD, size) }
+        val base = ay + ah / 2
+        val bw = g.fontMetrics.stringWidth(banner)
+        g.color = bannerColor; g.drawString(banner, cx - bw / 2, base)
+        val titleBox = java.awt.Rectangle(cx - bw / 2 - px(110) - px(54), base - g.fontMetrics.ascent, bw + 2 * (px(110) + px(54)), g.fontMetrics.ascent + g.fontMetrics.descent)
+        drawKeys(g, banner, base, px, cx)
+        subFont(g, sub, room - px(16), px(38), px(22)); g.color = Booth.MUTED
+        val sw = g.fontMetrics.stringWidth(sub); val sy = base + px(64)
+        g.drawString(sub, cx - sw / 2, sy)
+        val subBox = java.awt.Rectangle(cx - sw / 2, sy - g.fontMetrics.ascent, sw, g.fontMetrics.ascent + g.fontMetrics.descent)
+        // review r8 ADV-02-2/03-5 + team brief: how a round goes, in three steps, before anyone presses
+        val steps = listOf("1" to "JUNIE WRITES 2 CHANGES", "2" to "YOU ACCEPT ONE", "3" to "THE BOTS FIGHT · HANDS OFF")
+        var ss = 28
+        fun stripW(): Int { g.font = Booth.mono(Font.BOLD, px(ss).toFloat()); val fm = g.fontMetrics
+            return steps.sumOf { fm.stringWidth(it.first) + px(14) + fm.stringWidth(it.second) } + 2 * fm.stringWidth("   →   ") }
+        while (ss > 14 && stripW() > room - px(16)) ss -= 2
+        val stw = stripW(); var x = cx - stw / 2; val y = ay + ah - px(34)
+        g.font = Booth.mono(Font.BOLD, px(ss).toFloat()); val fm = g.fontMetrics
+        val stripBox = java.awt.Rectangle(x, y - fm.ascent, stw, fm.ascent + fm.descent)
+        steps.forEachIndexed { n, (k, t) ->
+            g.color = Booth.GOLD; g.drawString(k, x, y); x += fm.stringWidth(k) + px(14)
+            g.color = Booth.TEXT; g.drawString(t, x, y); x += fm.stringWidth(t)
+            if (n < steps.size - 1) { g.color = Booth.DIM; g.drawString("   →   ", x, y); x += fm.stringWidth("   →   ") }
+        }
+        g.composite = AlphaComposite.SrcOver
+        val rail = java.awt.Rectangle(railLeft, top, railRight - railLeft, bottom - top)
+        if (c != null && cornerAt != 0L) paintCorner(g, c, ax, ay, aw, ah, titleBox.x + titleBox.width, px, railLeft) else paintRail(g, rail, ax, ay, aw, ah, px)
+        lastReady = ReadyLayout(titleBox, subBox, stripBox, rail, sub)
+    }
+
+    /** The right rail without a corner card: the last fan's QR under "<TAG> · TAKE YOUR CARD", or, before the first fight,
+     *  what every player gets (review r9 R02: "nothing promises a card" on the first screen). */
+    private fun paintRail(g: Graphics2D, r: java.awt.Rectangle, ax: Int, ay: Int, aw: Int, ah: Int, px: (Int) -> Int) {
+        g.color = Booth.ISLAND2; g.fillRoundRect(r.x, r.y, r.width, r.height, px(16), px(16))
+        g.color = Booth.DIM; g.stroke = BasicStroke(maxOf(1f, px(2).toFloat())); g.drawRoundRect(r.x, r.y, r.width, r.height, px(16), px(16))
+        val texts = ArrayList<Pair<String, java.awt.Rectangle>>()
+        val img = qr
+        var qrBox: java.awt.Rectangle? = null; var m = 0
+        if (img != null) {
+            val capH = capHeight(g, px)
+            m = fitModule(img, minOf(r.height - px(6) - capH - px(6), r.width - 2 * px(16)).coerceAtLeast(px(80)))
+            val side = qrSide(img, m)
+            val qy = r.y + px(6) + capH + ((r.height - px(6) - capH - px(6) - side) / 2).coerceAtLeast(0)
+            val qx = r.x + (r.width - side) / 2
+            drawQrModules(g, img, qx, qy, m); qrBox = java.awt.Rectangle(qx, qy, side, side)
+            texts += qrCaption to drawCaption(g, qrCaption, r.x + r.width / 2, qy - px(8) - g.fontMetrics.descent, r.x + px(12), r.x + r.width - px(12), px)
+        } else {
+            val head = "YOUR CARD"; val body = "After your fight, your card and its QR show up here."
+            g.font = Booth.mono(Font.BOLD, px(40).toFloat()); shrinkTo(g, head, r.width - 2 * px(24), px(20).toFloat())
+            val hh = capHeightOf(g)
+            val hf = g.font
+            g.font = Booth.mono(Font.BOLD, px(26).toFloat())
+            var lines = wrapMax(g, body, r.width - 2 * px(24), 4)
+            while (g.font.size > px(14) && hh + px(20) + lines.size * g.fontMetrics.height > r.height - 2 * px(20)) { g.font = g.font.deriveFont(g.font.size2D - 1f); lines = wrapMax(g, body, r.width - 2 * px(24), 4) }
+            val bf = g.font; val lh = g.fontMetrics.height
+            var y = r.y + (r.height - (hh + px(20) + lines.size * lh)) / 2 + hh
+            g.font = hf; g.color = Booth.MUTED; val hw = g.fontMetrics.stringWidth(head)
+            g.drawString(head, r.x + (r.width - hw) / 2, y); texts += head to java.awt.Rectangle(r.x + (r.width - hw) / 2, y - hh, hw, hh + g.fontMetrics.descent)
+            g.font = bf; g.color = Booth.DIM; y += px(20)
+            for (l in lines) { y += lh; val w = g.fontMetrics.stringWidth(l); g.drawString(l, r.x + (r.width - w) / 2, y - g.fontMetrics.descent)
+                texts += l to java.awt.Rectangle(r.x + (r.width - w) / 2, y - lh, w, lh) }
+        }
+        lastCardLayout = CardLayout(java.awt.Rectangle(ax, ay, aw, ah), r, qrBox, texts, qrModule = m, qrModules = img?.width ?: 0)
+    }
+
     /** Ready screen, 10 s: the card shrinks into the top-right corner, clear of the title. It shows the visitor's own card
      *  (tag, their verdict and pick, the score) beside their QR, so "TAKE YOUR CARD" names the card the phone opens (review r7). */
-    private fun paintCorner(g: Graphics2D, c: ResultCard, ax: Int, ay: Int, aw: Int, ah: Int, titleRight: Int, px: (Int) -> Int) {
+    private fun paintCorner(g: Graphics2D, c: ResultCard, ax: Int, ay: Int, aw: Int, ah: Int, titleRight: Int, px: (Int) -> Int, railLeft: Int? = null) {
         val img = qr
         val texts = ArrayList<Pair<String, java.awt.Rectangle>>()
-        val right = ax + aw - px(16); val top = ay + px(16); val bottom = ay + ah - px(16)
+        val inset = if (railLeft != null) px(8) else px(16)   // in the ready rail: the rail's own top and bottom
+        val right = ax + aw - px(16); val top = ay + inset; val bottom = ay + ah - inset
         val capH = capHeight(g, px)
-        val side = cornerSide(bottom - top, capH, px)
+        // in the ready rail the QR leaves the tag column at least 170 px (at 1920), at a whole number of px per module
+        val side = cornerSide(bottom - top, capH, px).let { s0 -> if (railLeft == null || img == null) s0 else
+            minOf(s0, qrSide(img, fitModule(img, (right - px(12) - (railLeft + px(40) + px(170))).coerceAtLeast(px(80))))) }
         val qrLeft = right - px(12) - side
-        val minLeft = maxOf(titleRight + px(28), ax + aw / 2)
-        val textW = minOf(px(340), qrLeft - px(20) - minLeft - px(20))
-        val left = if (textW >= px(150)) qrLeft - px(20) - textW - px(20) else qrLeft - px(12)
+        val minLeft = railLeft ?: maxOf(titleRight + px(28), ax + aw / 2)
+        val textW = if (railLeft != null) qrLeft - px(20) - railLeft - px(20) else minOf(px(340), qrLeft - px(20) - minLeft - px(20))
+        val left = if (railLeft != null) railLeft else if (textW >= px(150)) qrLeft - px(20) - textW - px(20) else qrLeft - px(12)
         // shrink in: the rectangle travels from the whole island to the corner in 0.3 s, then the contents fade in
         val k = min(1.0, bannerAge / 18.0); val e = 1 - (1 - k) * (1 - k) * (1 - k)
         fun lerp(a: Int, b: Int) = (a + (b - a) * e).toInt()
@@ -633,7 +709,7 @@ class ArenaPanel : JPanel() {
         fun center(text: String, y: Int) = g.drawString(text, width / 2 - g.fontMetrics.stringWidth(text) / 2, y)
         choice?.let { paintChoice(g, it, ::px); g.dispose(); return }
         val t = ticks.getOrNull(i)
-        val ht = if (attractText != null || replay != null) null else t   // the idle replay must not lend its hp and clock to the header (review r6: DOT over the old fight's 42/120 at 16.0)
+        val ht = if (replay != null) null else t   // the replay must not lend its hp and clock to the header (review r6: DOT over the old fight's 42/120 at 16.0)
         val pad = px(24)
 
         // header: names, sub-lines, boxed timer, mirrored hp bars with a white damage trail
@@ -663,7 +739,7 @@ class ArenaPanel : JPanel() {
         var body = challSub.trim('"'); var q = challSub
         while (body.length > 4 && g.fontMetrics.stringWidth(q) > maxW) { body = body.dropLast(1).trimEnd(' ', '.', ','); q = "\"$body…\"" }
         if (winnerSide == 2) big(challSub, Booth.CORAL, challNameL, right = true) else g.drawString(q, width - pad - g.fontMetrics.stringWidth(q), px(96))
-        val late = t != null && i >= 150 && banner.isEmpty() && attractText == null
+        val late = t != null && i >= 150 && banner.isEmpty()
         val pulse = if (late) 1.0 + 0.06 * Math.sin(frame / 3.0) else 1.0
         val boxW = px(200); val boxX = width / 2 - boxW / 2
         if (ht != null) {
@@ -675,6 +751,10 @@ class ArenaPanel : JPanel() {
         if (sdAt in 0..i) { g.font = Booth.mono(Font.BOLD, px(16).toFloat()); g.color = Booth.CORAL; center("SUDDEN DEATH", px(116)) }
         else { g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM; center("OF 20 S", px(116)) }
         }
+        if (ht == null && winnerSide == 0) {   // review r9 ADV-03-5 / ADV-13-9: whose booth this is, small, where the fight clock sits during a fight; not beside a result's winner line
+            g.font = Booth.mono(Font.BOLD, px(24).toFloat()); g.color = Booth.DIM
+            center(BRAND, px(56)); lastBrand = java.awt.Rectangle(width / 2 - g.fontMetrics.stringWidth(BRAND) / 2, px(56) - g.fontMetrics.ascent, g.fontMetrics.stringWidth(BRAND), g.fontMetrics.height)
+        } else lastBrand = null
         val barY = px(112); val barH = px(30); val barW = boxX - pad - px(80)
         val rightBarX = boxX + boxW + px(80)
         g.color = Booth.ISLAND2; g.fillRect(pad, barY, barW, barH); g.fillRect(rightBarX, barY, barW, barH)
@@ -701,6 +781,11 @@ class ArenaPanel : JPanel() {
             val c = card
             if (c != null && cornerAt == 0L) {   // the 6-s result: the champion card replaces the island content (review r6 §14)
                 paintCard(g, c, ax, ay, aw, ah, ease, ::px)
+                drawFlash(g, ax, ay, aw, ah)
+                g.dispose(); return
+            }
+            if (bannerKeys && bannerLine.isEmpty()) {   // the ready screen: one layout before the first fight and between fights
+                paintReady(g, c, ax, ay, aw, ah, ease, ::px)
                 drawFlash(g, ax, ay, aw, ah)
                 g.dispose(); return
             }
@@ -750,12 +835,12 @@ class ArenaPanel : JPanel() {
         val block = (190 * fsc).toInt(); val inner = aw - px(80) - block   // close enough to trade blows, bodies never on top of each other
         fun xOf(x: Double) = ax + px(40) + (x / 10.0 * inner).toInt()
         val glide = ((System.currentTimeMillis() - tickAt) / glideMs).coerceIn(0.0, 1.0).let { 1 - (1 - it) * (1 - it) }
-        val prevT = ticks.getOrNull(i - 1)?.takeIf { attractText == null } ?: t
+        val prevT = ticks.getOrNull(i - 1) ?: t
         val xa = xOf(prevT.ax + (t.ax - prevT.ax) * glide); val xb = xOf(prevT.bx + (t.bx - prevT.bx) * glide).coerceAtLeast(xa + block + px(8))
         lastXa = xa; lastXb = xb; lastFloor = floorY; lastBlock = block; lastSc = fsc
         // while an event word is up, both action labels come from the tick it belongs to (review r5: DODGED over ATTACK/ATTACK,
         // because the word stays one tick longer than its actions)
-        val popOn = pop != null && popFrames < 24 && i - popTick in 0..1 && attractText == null
+        val popOn = pop != null && popFrames < 24 && i - popTick in 0..1
         val acts = if (popOn) ticks.getOrNull(popTick) ?: t else t
         fun hurt(side: Char) = acts.events.any { it.startsWith("${if (side == '0') '1' else '0'}:hit") } && acts.events.none { it.startsWith("$side:parry") }
         val poseA = if (acts.ahp <= 0) "ko" else if (hurt('0')) "hit" else Brawler.pose(acts.aact)
@@ -780,7 +865,7 @@ class ArenaPanel : JPanel() {
         }
         // event word: punches in big, settles, fades
         val p = pop
-        if (p != null && popFrames < 24 && i - popTick in 0..1 && attractText == null) {   // 0.4 s: an old HIT must not hang over the next ticks' SHIELD/SHIELD (review r3)   // no event words under the idle title: they read as clutter
+        if (p != null && popFrames < 24 && i - popTick in 0..1) {   // 0.4 s: an old HIT must not hang over the next ticks' SHIELD/SHIELD (review r3)
             val k = min(1.0, popFrames / 8.0)
             val scale = 1.7 - 0.7 * (1 - (1 - k) * (1 - k))
             val alpha = if (popFrames < 16) 1f else (1f - (popFrames - 16) / 8f).coerceIn(0f, 1f)
@@ -808,26 +893,14 @@ class ArenaPanel : JPanel() {
             g.font = Booth.mono(Font.BOLD, px(40).toFloat()); g.color = Booth.GOLD
             g.drawString(replayLabel, ax + px(40), ay + px(60))
         }
-        attractText?.let { (a, b) ->
-            g.color = Color(14, 15, 19, 190); g.fillRect(ax, ay, aw, ah)
-            g.color = Color(14, 15, 19, 245); g.fillRect(ax, ay + ah / 2 - px(110), aw, px(190))   // solid band: the title never sits on the replay
-            val beat = 1.0 + 0.04 * Math.sin(frame / 6.0)
-            g.font = Booth.mono(Font.BOLD, (px(96) * beat).toFloat()); g.color = Booth.TEXT
-            center(a, ay + ah / 2)
-            drawKeys(g, a, ay + ah / 2, ::px)   // the idle screen says the same as the ready screen: two keys either side
-            val ql = drawQr(g, ax, ay, aw, ah, ::px, draw = false)
-            subFont(g, b, if (ql < ax + aw) 2 * (ql - px(24) - width / 2) else aw - px(48), px(38), px(26)); g.color = Booth.MUTED
-            center(b, ay + ah / 2 + px(64))
-            drawQr(g, ax, ay, aw, ah, ::px)   // the last pick stays scannable on the idle screen too (review r6: 06_ready had no QR)
-        }
         drawFlash(g, ax, ay, aw, ah)
         g.dispose()
     }
 
     /** The two keys, big, either side of the title: the one instruction a passer-by needs (review r3, 2-m test). */
-    private fun drawKeys(g: Graphics2D, title: String, baseline: Int, px: (Int) -> Int) {
+    private fun drawKeys(g: Graphics2D, title: String, baseline: Int, px: (Int) -> Int, cx: Int = width / 2) {
         val bw = g.fontMetrics.stringWidth(title); val key = px(110); val ky = baseline - g.fontMetrics.ascent / 2 - key / 2 - px(6)
-        for ((k, kx) in listOf("A" to width / 2 - bw / 2 - key - px(48), "B" to width / 2 + bw / 2 + px(48))) {
+        for ((k, kx) in listOf("A" to cx - bw / 2 - key - px(48), "B" to cx + bw / 2 + px(48))) {
             g.color = if (k == "A") Booth.A_KEY else Booth.B_KEY; g.fillRoundRect(kx - px(6), ky - px(6), key + px(12), key + px(12), px(18), px(18))
             g.color = Booth.TEXT; g.fillRoundRect(kx, ky, key, key, px(14), px(14))
             val f0 = g.font; g.font = Booth.mono(Font.BOLD, px(84).toFloat()); g.color = Booth.STAGE

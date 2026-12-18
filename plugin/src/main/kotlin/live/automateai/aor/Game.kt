@@ -48,7 +48,6 @@ class Game(private val project: Project) : Disposable {
     private var next: CompletableFuture<Offer?>? = null
     private var lastFight = "No fight yet: the bot walks forward and attacks when near."
     private var fighting = false
-    private var lastResult: FightResult? = null
     private val nameFile = File(work, "champion_name")
     /** who wrote each line of the champion, and the graveyard (review r8 direction 1, the Living Champion) */
     private val lineage = Lineage(File(work, "lineage.tsv"))
@@ -59,17 +58,15 @@ class Game(private val project: Project) : Disposable {
     /** the champion's code before and after a new title, until the winner types their tag */
     private var pendingCrown: Pair<String, String>? = null
     private var champName = nameFile.takeIf { it.exists() }?.readText()?.trim()?.ifBlank { null } ?: "KAI"   // a name from the first visitor on (review r3: "Beat CHAMPION." read as a placeholder)
-    private val idle = javax.swing.Timer(30_000) { if (!fighting) { headerBetweenFights(); arena.startAttract(lastResult, beatLine(), readySub()) } }.apply { isRepeats = false }
+    /** 30 s after a fight: make sure the ready screen is up with words that match the pair. It used to start an attract loop
+     *  (the last fight dimmed under the title) with a copy of the sub-line taken then; a pair that came in later never reached
+     *  it (review r9 05_ready: "NO CODING · PICK ONE" under a ready LIVE pair), and it was a third ready layout (ADV-03-7). */
+    private val idle = javax.swing.Timer(30_000) { if (!busy()) { headerBetweenFights(); ReadyCopy.refresh(arena, beatLine(), next?.getNow(null)?.source) } }.apply { isRepeats = false }
+    /** a choice, a fight, the result or its replay is on screen: the ready screen's words wait */
+    private fun busy() = fighting || choosing != null || crowning || arena.replaying || arena.cardOnResult
     /** Fan loop (review r2): the ready screen names the champion to beat; a fresh title is "BEAT KAI", not "YOUR TURN". */
     private fun beatLine() = "BEAT $champName"
-    /** review r8 (B14): the game's name was never an action on screen. Say who wrote the two changes, then "accept one". */
-    private fun readySub(source: String? = next?.getNow(null)?.source) = when (source) {
-        // playtest 12.12 (5 answers, q1 "what do you do when you walk up" right 60%): the verb leads, "press" was only in small text
-        // 18.12 playtest decision (12 answers: q2 "who wrote the changes" right 58%): name what Junie is, on the screen itself
-        "LIVE", "CACHED" -> "PRESS A OR B · AI AGENT JUNIE WROTE 2 CHANGES · ACCEPT ONE"
-        null -> "PRESS A OR B · NO CODING · PICK ONE"
-        else -> "PRESS A OR B · ACCEPT ONE OF TWO TESTED CHANGES"
-    }
+    private fun readySub(source: String? = next?.getNow(null)?.source) = ReadyCopy.sub(source)
     private fun reignLine() = if (reign == 0 && journal.none { it.contains("crowned") }) "STARTER BOT · 0 DEFENDED" else if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
     /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
     private var resultUntil = 0L
@@ -192,7 +189,9 @@ class Game(private val project: Project) : Disposable {
         val sed = sessionEditor ?: return
         // only the newest rows that fit whole: a row cut in half at the top looked broken (09.12 frame 04, shorter pane after a result)
         val fit = (sed.scrollingModel.visibleArea.height / sed.lineHeight).takeIf { it > 0 } ?: 8
-        val rows = JunieSession.read(File(work, "next/session.jsonl")).takeLast(fit)
+        // review r9: failed runs ("stopped at the 45-s limit", "not used: missing file") were red rows on the fan's first screen;
+        // they fold into one grey "N drafts not used" row (JunieSession.view)
+        val rows = JunieSession.view(JunieSession.read(File(work, "next/session.jsonl"))).takeLast(fit)
         val done = next?.isDone == true
         challTitle.foreground = if (done) Booth.LIVE else Booth.TEXT
         challTitle.text = if (done) "  JUNIE · the next pair is ready · press A or B"
@@ -214,7 +213,7 @@ class Game(private val project: Project) : Disposable {
                         TextAttributes().apply { backgroundColor = Color(0x1E3A28) }, com.intellij.openapi.editor.markup.HighlighterTargetArea.EXACT_RANGE)
                     paint(JunieSession.TIME_COLS, JunieSession.TIME_COLS + 1, Booth.LIVE, true)
                     paint(JunieSession.TIME_COLS + 2, len, Booth.TEXT)
-                } else paint(JunieSession.TIME_COLS, len, if (r.good) Booth.LIVE else if (r.bad) Booth.CORAL else Booth.TEXT, r.ready)
+                } else paint(JunieSession.TIME_COLS, len, if (r.good) Booth.LIVE else if (r.note) Booth.DIM else Booth.TEXT, r.ready)
                 at += len + 1
             }
             sed.scrollingModel.scrollVertically(0)
@@ -282,9 +281,9 @@ class Game(private val project: Project) : Disposable {
                            "LIVE" -> "Next pair ready · Junie wrote it live, written and tested in ${"%.0f".format(offer.secs)} s"
                            "CACHED" -> "Next pair ready · written by Junie earlier, tested here"
                            else -> "Next pair ready · tested by the arena" }
-                       // the ready banner may have gone up while Junie was still writing ("NO CODING · PICK ONE"): say who wrote it now (09.12 frames)
-                       if (arena.bannerText == "GET READY") { arena.setBanner(beatLine(), readySub(offer.source), keys = true); headerBetweenFights() }
-                       else if (arena.bannerText == beatLine() && !fighting && choosing == null) arena.setSub(readySub(offer.source)); if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                       // the ready banner may have gone up while Junie was still writing: say who wrote the pair now (09.12 frames, r9 05_ready)
+                       if (!busy() && ReadyCopy.refresh(arena, beatLine(), offer.source)) headerBetweenFights()
+                       if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -312,7 +311,7 @@ class Game(private val project: Project) : Disposable {
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
-        idle.stop(); arena.stopAttract(); arena.qr = null; arena.card = null; arena.pick = null; tallArena(false)
+        idle.stop(); arena.stopReplay(); arena.qr = null; arena.card = null; arena.pick = null; tallArena(false)
         sessionOn = false
         showHunks(offer)
         // review r8 ADV-13-2: say the pair was tested (the lane fought both in 5 test fights before showing them); r9 (hound S3):
@@ -456,7 +455,6 @@ class Game(private val project: Project) : Disposable {
                 arena.play(r, champName, reignLine(), "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
                     fighting = false
-                    lastResult = r
                     idle.restart()
                     if (r.challengerWon) reign = 0 else reign++
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
@@ -688,6 +686,26 @@ class Game(private val project: Project) : Disposable {
         /** Autoplay tags: plain first names, none of them a game character. */
         private val TEST_TAGS = listOf("AMY", "BEN", "DOT", "EVE", "IVY", "LEO", "RAY", "SAM", "MAY", "DAN", "KIM", "TOM")
         fun of(project: Project) = games.getOrPut(project) { Game(project).also { Disposer.register(project, it) } }
+    }
+}
+
+/** The ready screen's sub-line and when it changes (pure, so a test can drive it without an IDE). */
+object ReadyCopy {
+    /** review r8 (B14): the game's name was never an action on screen. Say who wrote the two changes, then "accept one".
+     *  playtest 12.12 (q1 right 60%): the verb leads; 18.12 (q2 "who wrote the changes" right 58%): name what Junie is.
+     *  No pair yet: say Junie is still writing (r9: "PICK ONE" while A and B did nothing read as a promise). */
+    fun sub(source: String?) = when (source) {
+        "LIVE", "CACHED" -> "PRESS A OR B · AI AGENT JUNIE WROTE 2 CHANGES · ACCEPT ONE"
+        null -> "JUNIE IS WRITING YOUR TWO CHANGES…"
+        else -> "PRESS A OR B · ACCEPT ONE OF TWO TESTED CHANGES"
+    }
+
+    /** Brings the ready screen in line with the pair ([source] null: none yet). "GET READY" becomes the ready title once a
+     *  pair exists; an up ready title only gets its new sub-line, no restart of its animation. False when no ready screen is up. */
+    fun refresh(arena: ArenaPanel, beat: String, source: String?): Boolean = when (arena.bannerText) {
+        "GET READY" -> { if (source != null) arena.setBanner(beat, sub(source), keys = true); source != null }
+        beat -> { arena.setSub(sub(source)); true }
+        else -> false
     }
 }
 

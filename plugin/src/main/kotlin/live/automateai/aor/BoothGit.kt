@@ -7,7 +7,8 @@ import java.util.concurrent.TimeUnit
  * The Living Champion's history as a real git log (review r8: "the lineage is a real edit history in the IDE"). Every new title
  * is a commit of bot.js with the fan's tag as the author, so IntelliJ's own Annotate and `git log bot.js` show who wrote what.
  *
- * Only in a booth folder this game set up: if the folder already is someone's repository, nothing is touched. No git on the
+ * Only in a booth folder this game set up: if the folder already is someone's repository, nothing is touched. So the booth
+ * folder must come without a .git (tools/make_booth_project.sh; review r9: a pre-made .git kept every title out of git). No git on the
  * PATH, a failing command, a slow disk: the game goes on without history (every call returns false, never throws).
  */
 object BoothGit {
@@ -30,7 +31,8 @@ object BoothGit {
     private fun ours(dir: File): Boolean {
         if (File(dir, MARK).exists()) return File(dir, ".git").isDirectory
         if (File(dir, ".git").exists()) return false
-        if (!run(dir, "init", "-q")) return false
+        // on main, as the booth toolbar showed it (review r4); an old git without -b falls back to its own default branch
+        if (!run(dir, "init", "-q", "-b", "main") && !run(dir, "init", "-q")) return false
         File(dir, MARK).apply { parentFile.mkdirs(); writeText("this booth folder's git history is the champion's lineage\n") }
         File(dir, ".gitignore").takeIf { !it.exists() }?.writeText(".aor/\nvisitors/\n.idea/\n")
         return true

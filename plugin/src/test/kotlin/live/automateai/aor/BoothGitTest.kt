@@ -43,4 +43,18 @@ class BoothGitTest {
         assertFalse(BoothGit.commit(d, "bot.js", "RAY", "m"))
         assertEquals("", git(d, "log", "--format=%an"))
     }
+
+    /** review r9: tools/make_booth_project.sh made a .git first, BoothGit took it for someone else's repository and no title was
+     *  committed (booth git log = the script's commit only). The script's folder must let the first title commit, on main. */
+    @Test fun theBoothScriptsFolderGetsTheTitles() {
+        val parent = Files.createTempDirectory("boothparent").toFile().apply { deleteOnExit() }
+        val p = ProcessBuilder("sh", File("../tools/make_booth_project.sh").absolutePath, parent.absolutePath).redirectErrorStream(true).start()
+        val out = p.inputStream.readAllBytes().decodeToString(); assertEquals(out, 0, p.waitFor())
+        val d = File(parent, "accept-or-reject")
+        assertFalse("the script made a .git", File(d, ".git").exists())
+        File(d, "bot.js").writeText("starter\nLEO line\n")
+        assertTrue(BoothGit.commit(d, "bot.js", "LEO", "LEO took the title", starter = "starter\n"))
+        assertEquals("LEO\nKAI", git(d, "log", "--format=%an", "bot.js"))
+        assertEquals("main", git(d, "rev-parse", "--abbrev-ref", "HEAD"))
+    }
 }

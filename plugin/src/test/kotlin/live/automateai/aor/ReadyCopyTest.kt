@@ -1,0 +1,44 @@
+package live.automateai.aor
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** review r9 05_ready: "PRESS A OR B · NO CODING · PICK ONE" under the title while the pane said the LIVE pair was ready. The
+ *  30-s idle timer had started an attract loop with a copy of the sub-line taken before the pair came in; the attract loop
+ *  blanked the banner, so the "pair ready" update (bannerText == BEAT …) never matched. Now there is one ready screen. */
+class ReadyCopyTest {
+    private val live = "PRESS A OR B · AI AGENT JUNIE WROTE 2 CHANGES · ACCEPT ONE"
+
+    @Test fun theSubLineFollowsThePair() {
+        val a = ArenaPanel()
+        a.setBanner("BEAT LEO", ReadyCopy.sub(null), keys = true)       // the replay ended before Junie did
+        assertEquals("JUNIE IS WRITING YOUR TWO CHANGES…", a.subText)
+        assertTrue(ReadyCopy.refresh(a, "BEAT LEO", "LIVE"))            // the pair comes in
+        assertEquals("BEAT LEO", a.bannerText); assertEquals(live, a.subText)
+        assertTrue(ReadyCopy.refresh(a, "BEAT LEO", "AUTO"))
+        assertEquals("PRESS A OR B · ACCEPT ONE OF TWO TESTED CHANGES", a.subText)
+    }
+
+    @Test fun getReadyTurnsIntoTheTitleOnlyWithAPair() {
+        val a = ArenaPanel()
+        a.setBanner("GET READY", "Junie is writing the first pair…")
+        assertFalse(ReadyCopy.refresh(a, "BEAT KAI", null)); assertEquals("GET READY", a.bannerText)
+        assertTrue(ReadyCopy.refresh(a, "BEAT KAI", "CACHED")); assertEquals("BEAT KAI", a.bannerText); assertEquals(live, a.subText)
+    }
+
+    @Test fun aResultOnScreenIsLeftAlone() {
+        val a = ArenaPanel()
+        a.setBanner("NEW CHAMPION", "visitor 2 took the title with change B")
+        assertFalse(ReadyCopy.refresh(a, "BEAT AMY", "LIVE")); assertEquals("visitor 2 took the title with change B", a.subText)
+    }
+
+    /** nothing is left that could freeze a copy of the sub-line: the attract loop is gone from the panel and the game */
+    @Test fun noAttractLoop() {
+        assertTrue(ArenaPanel::class.java.declaredMethods.none { it.name.contains("ttract") })
+        val game = java.io.File("src/main/kotlin/live/automateai/aor/Game.kt").readText()
+        assertFalse(game.contains("startAttract"))
+        for (src in listOf(null, "LIVE", "CACHED", "AUTO")) assertFalse("$src: 'PICK ONE' promised", "PICK ONE" in ReadyCopy.sub(src))
+    }
+}
