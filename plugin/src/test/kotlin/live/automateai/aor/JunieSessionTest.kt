@@ -55,4 +55,26 @@ class JunieSessionTest {
         assertEquals("1 draft not used", JunieSession.view(rows.take(3)).last().say)
         assertEquals(rows.take(1), JunieSession.view(rows.take(1)))
     }
+
+    /** live check 18.12 run 2: a run that exits fast and writes nothing still said "Junie finished in 3.0 s" above the grey row */
+    @Test fun aFailedRunFoldsWholeWithItsFinishLine() {
+        val rows = JunieSession.parse(listOf(
+            """{"t": 0.4, "say": "asked Junie for two one-line changes · 2 runs at once"}""",
+            """{"t": 3.0, "say": "run 1 · Junie finished in 3.0 s"}""",
+            """{"t": 3.0, "say": "run 1 · not used: missing file"}""",
+            """{"t": 3.1, "say": "run 2 · Junie finished in 3.1 s"}""",
+            """{"t": 3.1, "say": "run 2 · not used: missing file"}""",
+            """{"t": 3.4, "say": "ready · a pair Junie wrote earlier, tested again on this champion"}"""))
+        assertEquals(listOf("asked Junie for two one-line changes · 2 runs at once", "2 drafts not used",
+            "ready · a pair Junie wrote earlier, tested again on this champion"), JunieSession.view(rows).map { it.say })
+        // a good run next to a failed one keeps its own lines
+        val mixed = JunieSession.parse(listOf(
+            """{"t": 0.4, "say": "asked Junie for two one-line changes · 2 runs at once"}""",
+            """{"t": 9.0, "say": "run 1 · bot_A.js: me.near ? 'shield' :"}""",
+            """{"t": 12.0, "say": "run 1 · Junie finished in 12.0 s"}""",
+            """{"t": 13.0, "say": "run 2 · Junie finished in 13.0 s"}""",
+            """{"t": 13.0, "say": "run 2 · not used: missing file"}"""))
+        assertEquals(listOf("asked Junie for two one-line changes · 2 runs at once", "run 1 · bot_A.js: me.near ? 'shield' :",
+            "run 1 · Junie finished in 12.0 s", "1 draft not used"), JunieSession.view(mixed).map { it.say })
+    }
 }

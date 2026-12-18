@@ -25,12 +25,18 @@ object JunieSession {
      *  screen read as "Junie is broken"). Every failed run's rows fold into one grey row where the first of them was:
      *  "2 drafts not used". The rest stays as the lane wrote it. */
     fun view(rows: List<Row>): List<Row> {
-        val failed = rows.filter { it.bad && !it.say.contains("not installed") }
-        if (failed.isEmpty()) return rows
-        val runs = failed.map { r -> runRe.find(r.say)?.groupValues?.get(1) ?: r.say }.toSet().size
-        val first = rows.indexOf(failed.first())
-        val note = Row(failed.last().t, "$runs draft${if (runs == 1) "" else "s"} not used")
-        return rows.filterIndexed { i, r -> i < first || r !in failed }.let { kept -> kept.take(first) + note + kept.drop(first) }
+        val bad = rows.filter { it.bad && !it.say.contains("not installed") }
+        if (bad.isEmpty()) return rows
+        // live check 18.12 run 2: "run 1 · Junie finished in 3.0 s" stayed on screen for a run whose drafts were not used, and
+        // the grey row sat between run 1 and run 2. A run with any failed row folds whole: its finish line and file lines too.
+        val badRuns = bad.mapNotNull { r -> runRe.find(r.say)?.groupValues?.get(1) }.toSet()
+        val folded = rows.filter { r -> r in bad || runRe.find(r.say)?.groupValues?.get(1)?.let { it in badRuns } == true }
+        val runs = bad.map { r -> runRe.find(r.say)?.groupValues?.get(1) ?: r.say }.toSet().size
+        val first = rows.indexOf(folded.first())
+        val note = Row(bad.last().t, "$runs draft${if (runs == 1) "" else "s"} not used")
+        val kept = rows.filter { it !in folded }
+        val at = rows.take(first).count { it !in folded }
+        return kept.take(at) + note + kept.drop(at)
     }
 
     private val re = Regex("\"t\":\\s*([\\d.]+),\\s*\"say\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")

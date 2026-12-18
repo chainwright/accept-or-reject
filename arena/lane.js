@@ -237,7 +237,7 @@ async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, 
   for (let k = 0; k < tries; k++) {
     if (k > 0 && total > RETRY_IF_UNDER_S) break;
     const t0 = Date.now();
-    say(process.env.JUNIE_TOKEN ? `asked Junie for two one-line changes · ${parallel} run${parallel > 1 ? 's' : ''} at once` : 'Junie is offline at this booth (no token) · using the tested reserve');
+    say(process.env.JUNIE_TOKEN ? `asked Junie for two one-line changes · ${parallel} run${parallel > 1 ? 's' : ''} at once` : 'Junie is offline here (no token) · tested reserve');
     // each run is checked the moment it ends, and the first pair that matters is taken: the other runs are stopped
     const base = total, waiting = new Map();
     for (let i = 0; i < parallel; i++) waiting.set(i, askJunie(champ, last, report, k * parallel + i + 1).then(r => ({ ...r, j: i })));
