@@ -1,0 +1,15 @@
+{"i": 1, "src": "CACHED", "w": {"A": 1, "B": 0}, "habit": "{who} SWINGS WHENEVER YOU'RE CLOSE", "tags": {"A": "WHEN {who} SWINGS: YOU SHIELD", "B": "WHEN {who} SWINGS: YOU SWING"}, "tape": true}
+{"i": 2, "src": "AUTO", "w": {"A": 0, "B": 1}, "habit": "{who} SWINGS WHILE YOU RECOVER FROM A SWING", "tags": {"A": "WHEN {who} SWINGS: YOU STEP IN", "B": "WHEN {who} SWINGS: YOU SHIELD"}, "tape": true}
+{"i": 3, "src": "CACHED", "w": {"A": 0, "B": 1}, "habit": "{who} SWINGS WHENEVER YOU'RE CLOSE", "tags": {"A": "WHEN {who} SWINGS: YOU SWING", "B": "WHEN {who} SWINGS: YOU SHIELD"}, "tape": true}
+{"i": 4, "src": "CACHED", "w": {"A": 0, "B": 1}, "habit": "{who} DODGES WHEN YOU'RE CLOSE AND READY TO SWING", "tags": {"A": "WHEN {who} DODGES: YOU SHIELD", "B": "WHEN {who} DODGES: YOU SWING"}, "tape": true}
+{"i": 5, "src": "CACHED", "w": {"A": 0, "B": 0.6}, "habit": "{who} SHIELDS WHEN YOU'RE CLOSE AND READY TO SWING", "tags": {"A": "WHEN {who} SHIELDS: YOU SHIELD", "B": "WHEN {who} SHIELDS: YOU SWING"}, "tape": true}
+{"i": 6, "src": "CACHED", "w": {"A": 0, "B": 1}, "habit": "{who} DODGES WHEN YOU'RE CLOSE AND READY TO SWING", "tags": {"A": "WHEN {who} DODGES: YOU SHIELD", "B": "WHEN {who} DODGES: YOU SWING"}, "tape": true}
+{"i": 7, "src": "CACHED", "w": {"A": 0, "B": 1}, "habit": "{who} DODGES WHEN YOU'RE CLOSE AND READY TO SWING", "tags": {"A": "WHEN {who} DODGES: YOU SHIELD", "B": "WHEN {who} DODGES: YOU SWING"}, "tape": true}
+{"i": 8, "src": "CACHED", "w": {"A": 0, "B": 1}, "habit": "{who} SWINGS WHENEVER YOU'RE CLOSE", "tags": {"A": "WHEN {who} SWINGS: YOU STEP IN", "B": "WHEN {who} SWINGS: YOU SHIELD"}, "tape": true}
+{"i": 9, "src": "CACHED", "w": {"A": 1, "B": 0}, "habit": "{who} SWINGS WHENEVER YOU'RE CLOSE", "tags": {"A": "WHEN {who} SWINGS: YOU SHIELD", "B": "WHEN {who} SWINGS: YOU SWING"}, "tape": true}
+{"i": 10, "src": "CACHED", "w": {"A": 0.8, "B": 0}, "habit": "{who} SWINGS WHENEVER YOU'RE CLOSE", "tags": {"A": "WHEN {who} SWINGS: YOU SHIELD", "B": "WHEN {who} SWINGS: YOU SWING"}, "tape": true}
+{"i": 11, "src": "CACHED", "w": {"A": 0, "B": 1}, "habit": "{who} SWINGS WHENEVER YOU'RE CLOSE", "tags": {"A": "WHEN {who} SWINGS: YOU DODGE", "B": "WHEN {who} SWINGS: YOU SHIELD"}, "tape": true}
+{"i": 12, "src": "CACHED", "w": {"A": 0, "B": 1}, "habit": "{who} SWINGS WHENEVER YOU'RE CLOSE", "tags": {"A": "WHEN {who} SWINGS: YOU SWING", "B": "WHEN {who} SWINGS: YOU SHIELD"}, "tape": true}
+{"i": 13, "src": "AUTO", "w": {"A": 0.2, "B": 0}, "habit": "{who} SWINGS WHENEVER YOU'RE CLOSE", "tags": {"A": "WHEN {who} SWINGS: YOU SHIELD", "B": "WHEN {who} SWINGS: YOU SWING"}, "tape": true}
+{"i": 14, "src": "CACHED", "w": {"A": 0, "B": 0.6}, "habit": "{who} SHIELDS WHEN YOU'RE CLOSE AND READY TO SWING", "tags": {"A": "WHEN {who} SHIELDS: YOU DODGE", "B": "WHEN {who} SHIELDS: YOU SWING"}, "tape": true}
+{"i": 15, "src": "AUTO", "w": {"A": 1, "B": 0}, "habit": "{who} SHIELDS WHEN YOU'RE CLOSE AND READY TO SWING", "tags": null, "tape": true}
