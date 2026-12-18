@@ -91,7 +91,13 @@ class ArenaPanel : JPanel() {
     val subText get() = sub
 
     /** The 10-s choice drawn in the arena band (review r2: no separate dialog; the code below shows Junie's two hunks). */
-    class Choice(val name: String, val whyA: String, val whyB: String, val sub: String, var left: Int, var picked: Int = 0)
+    class Choice(val name: String, val whyA: String, val whyB: String, val sub: String, var left: Int, var picked: Int = 0,
+                 /** READ THE CHAMP (review r9 P0 "the pick is a guess"): the champion's habit, gold, instead of the generic head;
+                  *  and what each option does in that moment, above its sentence. {who} is the champion's name. */
+                 val habit: String? = null, val tagA: String? = null, val tagB: String? = null) {
+        val habitLine get() = habit?.replace("{who}", name)
+        fun tag(k: Int) = (if (k == 0) tagA else tagB)?.replace("{who}", name)
+    }
     var choice: Choice? = null
         set(v) { field = v; if (v != null) { timer?.stop(); stopReplay(); banner = "" }; repaint() }
 
@@ -105,8 +111,8 @@ class ArenaPanel : JPanel() {
         g.font = Booth.mono(Font.BOLD, px(170).toFloat()); g.color = if (c.left <= 30) Booth.CORAL else Booth.TEXT
         g.drawString(n, width - pad - g.fontMetrics.stringWidth(n), px(160))
         // review r8 ADV-01-4: the game's name as the action. Who wrote the two changes, then "accept one"; the stake is in the sub-line
-        val head = if (c.sub.contains("Junie")) "JUNIE WROTE TWO CHANGES. ACCEPT ONE." else "TWO TESTED CHANGES. ACCEPT ONE."
-        subFont(g, head, width - 2 * pad - numW - px(24), px(84), px(56)); g.color = Booth.TEXT
+        val head = c.habitLine ?: if (c.sub.contains("Junie")) "JUNIE WROTE TWO CHANGES. ACCEPT ONE." else "TWO TESTED CHANGES. ACCEPT ONE."
+        subFont(g, head, width - 2 * pad - numW - px(24), px(84), if (c.habitLine != null) px(26) else px(40)); g.color = if (c.habitLine != null) Booth.GOLD else Booth.TEXT
         g.drawString(head, pad, px(118))
         subFont(g, c.sub, width - 2 * pad - numW, px(36), px(24)); g.color = Booth.MUTED   // review r4: 24 px was too small for 2 m
         g.drawString(c.sub, pad + px(4), px(164))
@@ -124,10 +130,19 @@ class ArenaPanel : JPanel() {
             g.font = Booth.mono(Font.BOLD, px(96).toFloat()); g.color = Booth.STAGE
             val letter = if (k == 0) "A" else "B"
             g.drawString(letter, x + px(30) + key / 2 - g.fontMetrics.stringWidth(letter) / 2, top + (ch - key) / 2 + key - px(24))
-            g.font = Booth.mono(Font.BOLD, px(38).toFloat()); g.color = Booth.TEXT
             val tx = x + px(30) + key + px(28); val tw = x + cw - tx - px(24)
-            val lines = wrap(g, if (k == 0) c.whyA else c.whyB, tw).take(3)
-            val y0 = top + ch / 2 - lines.size * px(50) / 2 + px(36)          // block of lines centred on the keycap
+            // the tag (what this option does when the champion shows its habit) sits above the sentence, gold like the habit
+            val tag = c.tag(k)
+            g.font = Booth.mono(Font.BOLD, px(38).toFloat())
+            val lines = wrap(g, if (k == 0) c.whyA else c.whyB, tw).take(if (tag != null) 2 else 3)
+            val tagH = if (tag != null) px(44) else 0
+            val y0 = top + ch / 2 - (lines.size * px(50) + tagH) / 2 + px(36) + tagH   // tag + lines centred on the keycap
+            if (tag != null) {
+                subFont(g, tag, tw, px(30), px(20)); g.color = Booth.GOLD
+                g.drawString(tag, tx, y0 - tagH)
+                g.font = Booth.mono(Font.BOLD, px(38).toFloat())
+            }
+            g.color = Booth.TEXT
             lines.forEachIndexed { i, line -> g.drawString(line, tx, y0 + i * px(50)) }
             g.composite = java.awt.AlphaComposite.SrcOver
         }

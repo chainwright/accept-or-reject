@@ -341,7 +341,7 @@ class Game(private val project: Project) : Disposable {
             "CACHED" -> "NO CODING · Junie wrote both earlier · both tried 5× on $champName · yours fights $champName"
             else -> "NO CODING · the arena's own changes · both tried 5× on $champName · yours fights $champName"
         }
-        val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100)
+        val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100, habit = offer.habit, tagA = offer.tagA, tagB = offer.tagB)
         arena.choice = c
         val shown = System.currentTimeMillis()
         lateinit var tick: javax.swing.Timer

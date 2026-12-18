@@ -11,7 +11,9 @@ data class FightResult(val winner: String, val reason: String, val champHp: Int,
     val challengerWon get() = winner == "challenger"
 }
 
-data class Offer(val a: File, val b: File, val source: String, val secs: Double, val winA: Double?, val winB: Double?, val whyA: String, val whyB: String, val matters: Boolean = true)
+data class Offer(val a: File, val b: File, val source: String, val secs: Double, val winA: Double?, val winB: Double?, val whyA: String, val whyB: String, val matters: Boolean = true,
+                 /** READ THE CHAMP: the champion's habit ("{who} SWINGS WHENEVER YOU'RE CLOSE") and what each option does then */
+                 val habit: String? = null, val tagA: String? = null, val tagB: String? = null)
 
 /** Thin bridge to the Node side (arena/arena.js and arena/lane.js). Everything heavy runs off the UI thread. */
 object Engine {
@@ -55,7 +57,15 @@ object Engine {
         val wb = Regex("\"B\":\\s*([\\d.]+)").find(meta)?.groupValues?.get(1)?.toDouble()
         fun why(n: String) = File(out, n).takeIf { it.exists() }?.readText()?.trim().orEmpty()
         val matters = !meta.contains("\"matters\": false")
-        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb, why("why_A.txt"), why("why_B.txt"), matters)
+        val (habit, tagA, tagB) = readCopy(meta)
+        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb, why("why_A.txt"), why("why_B.txt"), matters, habit, tagA, tagB)
+    }
+
+    /** pair.json's habit text and the two option tags (lane.js write(); null when the lane found no clear habit) */
+    fun readCopy(meta: String): Triple<String?, String?, String?> {
+        val habit = Regex("\"habit\":\\s*\\{[^}]*?\"text\":\\s*\"([^\"]*)\"").find(meta)?.groupValues?.get(1)
+        val t = Regex("\"tags\":\\s*\\{\\s*\"A\":\\s*\"([^\"]*)\",\\s*\"B\":\\s*\"([^\"]*)\"").find(meta)
+        return Triple(habit, t?.groupValues?.get(1), t?.groupValues?.get(2))
     }
 
     /** The one line that differs between the champion and a variant, for the scoreboard. */
