@@ -215,7 +215,9 @@ class ArenaPanel : JPanel() {
         set(v) { field = v; cornerAt = 0L; cornerTimer?.stop(); repaint() }
     /** The visitor's own "YOUR PICK" card beside the champion card (review r7 change 1): their tag, the line they picked,
      *  WON / LOST / STANDOFF and the score, with their QR, so what the TV labels is what the phone opens. */
-    class PickCard(val tag: String, val verdict: String, val letter: String, val rival: String, val line: String, val score: String, val struck: Boolean = false)
+    class PickCard(val tag: String, val verdict: String, val letter: String, val rival: String, val line: String, val score: String, val struck: Boolean = false,
+                   /** READ THE CHAMP: "A · YOU SHIELD WHEN KAI SWINGS" in place of "ACCEPTED A · REJECTED B" when the pair had a habit */
+                   val label: String? = null)
     var pick: PickCard? = null
         set(v) { field = v; repaint() }
     private var cornerAt = 0L
@@ -479,7 +481,7 @@ class ArenaPanel : JPanel() {
                     fun f(v: Int) = Booth.mono(Font.BOLD, (px(v) * k).toFloat())
                     val gap = (px(14) * k).toInt()
                     // review r8: the game's name as the action on screen; rival + score sit on the champion card
-                    g.font = f(28); val lab = ellipsize(g, "ACCEPTED ${p.letter} · REJECTED ${if (p.letter == "A") "B" else "A"}", tw); val labF = g.font; var h = capHeightOf(g) + g.fontMetrics.descent
+                    g.font = f(28); val lab = ellipsize(g, p.label ?: "ACCEPTED ${p.letter} · REJECTED ${if (p.letter == "A") "B" else "A"}", tw); val labF = g.font; var h = capHeightOf(g) + g.fontMetrics.descent
                     g.font = f(64); shrinkTo(g, p.tag, tw, (px(32) * k).toFloat()); val tagF = g.font; val tagW = g.fontMetrics.stringWidth(p.tag); h += gap + capHeightOf(g)
                     g.font = f(40); val verF = g.font; val verBelow = tagW + px(20) + g.fontMetrics.stringWidth(p.verdict) > tw
                     if (verBelow) h += gap + capHeightOf(g)

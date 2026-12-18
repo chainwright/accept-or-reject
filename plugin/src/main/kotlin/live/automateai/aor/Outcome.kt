@@ -24,6 +24,8 @@ class Outcome(
     val strip: String = "",
     /** the old champion's line the visitor's line replaced on a new title ("" for an insert or a defence): the left card strikes it */
     replaced: String = "",
+    /** READ THE CHAMP: the picked option's tag with the champion's name, "WHEN KAI SWINGS: YOU SHIELD" ("" without a habit) */
+    val habitTag: String = "",
 ) {
     companion object {
         /** beside the champion's name: "AMY  DOUBLE KO · STILL CHAMP". The header line has room for ~26 characters beside a
@@ -74,7 +76,8 @@ class Outcome(
 
     /** Right: the visitor's own card, the one their QR opens. */
     /** ADV-01-7: on a defence or a standoff the visitor's line did not go into the code, so it is struck out. */
-    fun pickCard(): ArenaPanel.PickCard = ArenaPanel.PickCard(tag, verdict(), letter, (if (won) "beat " else "vs ") + rival, pick, "$challHp – $champHp · $secs s", struck = !won)
+    fun pickCard(): ArenaPanel.PickCard = ArenaPanel.PickCard(tag, verdict(), letter, (if (won) "beat " else "vs ") + rival, pick, "$challHp – $champHp · $secs s", struck = !won,
+        label = HabitCopy.label(letter, habitTag.ifBlank { null }))
 
     fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> if (doubleKo) "DOUBLE KO" else "CHALLENGED" }
 
