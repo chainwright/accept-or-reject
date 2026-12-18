@@ -229,7 +229,7 @@ class ArenaPanel : JPanel() {
         /** The ready screen's right rail, px at 1920 (review r9 ADV-03-7: a fixed rail, the hero centred left of it). */
         const val RAIL_W = 540
         /** The booth's event mark, top centre between fights (review r9 ADV-03-5). */
-        const val BRAND = "CLOUD9 × JETBRAINS · JUNIE"
+        const val BRAND = "MADE FOR THE CLOUD9 × JETBRAINS HACKATHON"   // r9 hound R05 P2: not a co-brand
         private fun scale(width: Int) = (width / 1920.0).coerceIn(0.5, 2.0)
         /** The result QR's px per module: 6 at 1920 (review r7: 4.7 px/module failed at 1280 in 14/18 frames), a whole number. */
         fun qrModule(width: Int) = maxOf(1, Math.round(6 * scale(width)).toInt())
