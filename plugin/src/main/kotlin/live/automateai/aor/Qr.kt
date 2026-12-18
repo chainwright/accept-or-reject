@@ -50,17 +50,21 @@ object Qr {
         val head = headOf(code)
         // ≤ 190 bytes keeps the QR at version 8 (49 modules); a 269-byte link was version 10 and a camera sim lost it at 300 px.
         // Junie's sentence gets what is left, cut at a word; if nothing is left, the card still shows the pick.
-        val w = sentence(why) { (head + "&w=" + enc(it)).toByteArray().size <= MAX_URL }
+        // the cut mark goes in the link as "..." (3 bytes; "…" is 9 once escaped and cost a word: live run 18.12, "Arena: Attack…");
+        // the card page draws it as "…"
+        val w = sentence(why, mark = "...") { (head + "&w=" + enc(it)).toByteArray().size <= MAX_URL }
         return if (w.isEmpty()) head else head + "&w=" + enc(w)
     }
 
     /** words that cannot end a cut sentence: "…near and the", "…attack is" read as a misquote (review r9 hound C2) */
     private val DANGLING = setOf("a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "at", "by", "for", "with", "when", "while",
-        "if", "than", "before", "after", "is", "are", "was", "has", "have", "can", "its", "your", "their", "his", "her", "my", "enemy's")
+        "if", "than", "before", "after", "is", "are", "was", "has", "have", "can", "its", "your", "their", "his", "her", "my", "enemy's",
+        "our", "from", "into", "that", "be")   // live run 18.12: "Retreat when near and our…"
 
     /** [why] whole if it [fits]; else cut at a word boundary, never after a word that needs the next one, and ended with "…"
-     *  so the card says it is cut (review r9: 4 of 6 cards ended mid-phrase, "…the enemy has low"). "" if not even a word fits. */
-    fun sentence(why: String, fits: (String) -> Boolean): String {
+     *  so the card says it is cut (review r9: 4 of 6 cards ended mid-phrase, "…the enemy has low"). "" if fewer than two words fit:
+     *  a lone "Attack…" under the code line says nothing the code does not (live run 18.12, card 4). [mark] is the cut sign. */
+    fun sentence(why: String, mark: String = "…", fits: (String) -> Boolean): String {
         val whole = why.trim()
         if (fits(whole)) return whole
         var w = whole.trimEnd('.', '!', ' ')
@@ -69,8 +73,8 @@ object Qr {
             w = tidy(w.substringBeforeLast(' ', ""))
             while (w.contains(' ') && w.substringAfterLast(' ').lowercase() in DANGLING) w = tidy(w.substringBeforeLast(' '))
             if (w.isNotEmpty() && w.lowercase() in DANGLING) w = ""
-        } while (w.isNotEmpty() && !fits("$w…"))
-        return if (w.isEmpty()) "" else "$w…"
+        } while (w.isNotEmpty() && !fits("$w$mark"))
+        return if (!w.contains(' ')) "" else "$w$mark"
     }
 
     fun of(text: String): BufferedImage? = runCatching {

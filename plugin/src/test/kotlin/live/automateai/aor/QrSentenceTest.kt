@@ -38,8 +38,30 @@ class QrSentenceTest {
             assertTrue("${url.toByteArray().size} bytes: $url", url.toByteArray().size <= Qr.MAX_URL)
             val w = java.net.URLDecoder.decode(url.substringAfter("&w=", ""), Charsets.UTF_8)
             if (w.isEmpty()) continue
-            assertTrue("'$w' is neither whole nor marked as cut", w == why || w.endsWith("…"))
-            assertFalse("'$w' ends on a dangling word", w.removeSuffix("…").substringAfterLast(' ').lowercase() in dangling)
+            assertTrue("'$w' is neither whole nor marked as cut", w == why || w.endsWith("..."))
+            assertFalse("'$w' ends on a dangling word", w.removeSuffix("...").substringAfterLast(' ').lowercase() in dangling)
         }
     }
+
+    /** live run 18.12 (8 cards from the IDE's own QR codes): "Arena: Attack…", "Junie: Shield when near…", "…near and our…".
+     *  The escaped "…" took 9 of the bytes left for the sentence; "..." takes 3, and the card page draws it as "…". */
+    @Test fun liveRunCardsKeepMoreOfTheSentence() {
+        // MAY: an AUTO pair (j=0), the tightest link of the run; it said only "Attack…"
+        val may = Qr.card(4, "MAY", "B", "Attack when near and the enemy is ready to strike.", "me.near && enemy.cooldown < 1 ? 'attack' :", "lost", 10, 0, "DAN",
+            source = "AUTO", fired = 17, date = "261218", today = 4, dealt = 140, lasted = "7.4", strip = "3dfff")
+        assertTrue(may.toByteArray().size <= Qr.MAX_URL)
+        val w = java.net.URLDecoder.decode(may.substringAfter("&w=", ""), Charsets.UTF_8)
+        assertTrue("'$w': a lone word says nothing the code line does not", w.isEmpty() || w.removeSuffix("...").contains(' '))
+        assertFalse("'$w' still pays 9 bytes for the cut mark", may.contains("%E2%80%A6"))
+        // SAM: "Retreat when near and our…" ended on "our"
+        val sam = Qr.card(7, "SAM", "A", "Retreat when near and our health is higher than enemy health.", "me.near && me.hp > enemy.hp ? 'retreat' :", "lost", 20, 0, "DOT",
+            fired = 0, date = "261218", today = 7, dealt = 130, lasted = "11.2", strip = "00000")
+        val ws = java.net.URLDecoder.decode(sam.substringAfter("&w=", ""), Charsets.UTF_8)
+        assertFalse("'$ws' ends on a dangling word", ws.removeSuffix("...").substringAfterLast(' ').lowercase() in dangling + "our")
+        // the card page turns the trailing "..." back into "…"
+        val html = java.io.File("../card/index.html").readText()
+        assertTrue(html.contains("get('w').replace(/\\.\\.\\.$/, '…')"))
+    }
+
+    @Test fun aLoneWordIsDropped() = assertEquals("", Qr.sentence("Attack when near and the enemy is ready.") { it.length <= 9 })
 }

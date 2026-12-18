@@ -157,7 +157,7 @@ function draw() {
     y += bandH + 30;
     if (get('w')) {
       // review r8: line 2 of the sentence ran under the A/B tile. Shrink until it ends 40 px above the keycap row.
-      const keyTop = KEY_TOP, text = (byArena ? 'Arena: ' : 'Junie: ') + get('w');
+      const keyTop = KEY_TOP, text = (byArena ? 'Arena: ' : 'Junie: ') + get('w').replace(/\.\.\.$/, '…');   // the booth marks a cut sentence with '...' (3 bytes in the QR, not 9)
       let fs = 38, lh = 54, ws;
       for (;;) {
         ctx.font = `400 ${fs}px JBM, monospace`;
