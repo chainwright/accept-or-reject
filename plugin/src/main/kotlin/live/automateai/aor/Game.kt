@@ -492,11 +492,13 @@ class Game(private val project: Project) : Disposable {
                     idle.restart()
                     if (r.challengerWon) reign = 0 else reign++
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
-                    if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round took the title with change $letter", Booth.CORAL, winLine)
+                    // READ THE CHAMP: say why, from what the picked option does when the champion shows its habit
+                    val because = HabitCopy.because(champName, if (choice == 2) offer.tagB else offer.tagA, r.challengerWon)
+                    if (r.challengerWon) arena.setBanner("NEW CHAMPION", because ?: "visitor $round took the title with change $letter", Booth.CORAL, winLine)
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "no blow in 5 s · $champName keeps the title", Booth.MUTED)
                     // both at 0 hp: the arena gives a tie to the champion (arena.js); never "DEFENDS 0–0" (review r9 hound S6)
                     else if (r.champHp <= 0 && r.challHp <= 0) arena.setBanner("DOUBLE KO", "$champName keeps the title · a tie goes to the champion", Booth.GOLD)
-                    else arena.setBanner("$champName DEFENDS ×$reign", "$champName holds the title · next: press A or B", Booth.GOLD)
+                    else arena.setBanner("$champName DEFENDS ×$reign", because ?: "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
                     // review r7: ONE outcome record for every line of the result and the next ready screen (cards, QR, caption, header)
                     val kind = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
