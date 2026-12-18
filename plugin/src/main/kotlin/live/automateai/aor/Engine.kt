@@ -13,7 +13,9 @@ data class FightResult(val winner: String, val reason: String, val champHp: Int,
 
 data class Offer(val a: File, val b: File, val source: String, val secs: Double, val winA: Double?, val winB: Double?, val whyA: String, val whyB: String, val matters: Boolean = true,
                  /** READ THE CHAMP: the champion's habit ("{who} SWINGS WHENEVER YOU'RE CLOSE") and what each option does then */
-                 val habit: String? = null, val tagA: String? = null, val tagB: String? = null)
+                 val habit: String? = null, val tagA: String? = null, val tagB: String? = null,
+                 /** 2 s of the champion showing that habit, played before the clock starts */
+                 val tape: FightResult? = null)
 
 /** Thin bridge to the Node side (arena/arena.js and arena/lane.js). Everything heavy runs off the UI thread. */
 object Engine {
@@ -35,6 +37,15 @@ object Engine {
 
     fun fight(home: File, champion: File, challenger: File, seed: Int, defenses: Int = 0): FightResult {
         val lines = run(home, 30, "arena.js", champion.absolutePath, challenger.absolutePath, "--seed", seed.toString(), "--tired", defenses.toString(), "--lines")
+        return parse(lines)
+    }
+
+    /** READ THE CHAMP: the habit tape lane.js wrote next to pair.json (arena --lines format), or null */
+    fun tape(out: File): FightResult? = File(out, "tape.txt").takeIf { it.exists() }?.let { f ->
+        runCatching { parse(f.readLines()) }.getOrNull()?.takeIf { it.ticks.size >= 10 } }
+
+    /** arena.js --lines: a RESULT header, then one T line per tick */
+    fun parse(lines: List<String>): FightResult {
         val head = lines.first { it.startsWith("RESULT ") }.split(" ")
         val ticks = lines.filter { it.startsWith("T ") }.map {
             val f = it.split(" ")
@@ -58,7 +69,7 @@ object Engine {
         fun why(n: String) = File(out, n).takeIf { it.exists() }?.readText()?.trim().orEmpty()
         val matters = !meta.contains("\"matters\": false")
         val (habit, tagA, tagB) = readCopy(meta)
-        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb, why("why_A.txt"), why("why_B.txt"), matters, habit, tagA, tagB)
+        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb, why("why_A.txt"), why("why_B.txt"), matters, habit, tagA, tagB, tape(out))
     }
 
     /** pair.json's habit text and the two option tags (lane.js write(); null when the lane found no clear habit) */

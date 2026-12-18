@@ -162,14 +162,15 @@ class ArenaPanel : JPanel() {
      *  remembers), with the same pops, sparks and crown roll, then [then] (the ready title rises in). Not the 30-s idle loop. */
     private var replay: Timer? = null
     val replaying get() = replay != null
-    fun replayEnd(fight: FightResult?, label: String, then: () -> Unit) {
+    fun replayEnd(fight: FightResult?, label: String, pops: Boolean = true, then: () -> Unit) {
         stopReplay()
         if (fight == null || fight.ticks.size < 5) { then(); return }
         ticks = fight.ticks; i = maxOf(0, ticks.size - 80) - 1; banner = ""; bannerLine = ""; pop = null; sparks.clear(); hold = 0
         glideMs = 50.0; replayLabel = label
         replay = Timer(50) {
             if (hold > 0) { hold--; return@Timer }
-            if (i < ticks.size - 1) { i++; tickAt = System.currentTimeMillis(); react(ticks[i]); repaint(); return@Timer }
+            // the habit tape (pops = false) keeps its long label clear: "HIT 10" sat on top of it (run4_tape/01), sparks stay
+            if (i < ticks.size - 1) { i++; tickAt = System.currentTimeMillis(); react(ticks[i]); if (!pops) pop = null; repaint(); return@Timer }
             replay?.stop()
             val done = { if (replay != null) { replay = null; glideMs = 100.0; i = -1; then() } }   // i = -1: the old fight must not lend its hp and clock to the ready header (shots22/15: 72/57, 0.0 OF 20 S)
             if (fight.reason == "ko") { flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis(); Sfx.play(Sfx.Kind.KO)

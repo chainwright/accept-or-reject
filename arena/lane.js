@@ -206,6 +206,23 @@ function tags(champ, out, h) {
   return { A: `${head}: YOU ${YOU[a] || a.toUpperCase()}`, B: `${head}: YOU ${YOU[b] || b.toUpperCase()}` };
 }
 
+// The habit tape (READ THE CHAMP step 4b): 4 s of a scout fight (champion vs the plain starter bot, the "you" of the habit)
+// around the first moment the champion shows its habit, in the arena's --lines format so the booth plays it with the same
+// parser and replay as a fight. 40 ticks at the replay's 2x = 2 s. null when the habit never shows in that fight.
+const TAPE_TICKS = 40, TAPE_LEAD = 12;
+function tape(champ, h, seed = 21) {
+  if (!h) return null;
+  const r = fight(champ, path.join(__dirname, 'bots/starter.js'), { seed });
+  const m = MOMENTS.find(x => x.when === h.when);
+  const inMoment = h.when === 'always' ? () => true : h.when === 'close' ? s => s.near : m.test;
+  const k = r.trace.findIndex(t => t.seen && inMoment(t.seen) && t.a.act === h.act && (h.act !== 'attack' || t.seen.cd[0] < 1) && !t.ev.includes('suddendeath'));
+  if (k < 0) return null;
+  const from = Math.max(0, Math.min(k - TAPE_LEAD, r.trace.length - TAPE_TICKS)), win = r.trace.slice(from, from + TAPE_TICKS);
+  const last = win[win.length - 1];
+  return [`RESULT tape tape ${last.a.hp} ${last.b.hp} ${win.length}`,
+    ...win.map(t => `T ${t.a.x.toFixed(2)} ${t.a.hp} ${t.a.act} ${t.b.x.toFixed(2)} ${t.b.hp} ${t.b.act} ${t.ev.join(',').replace(/\s+/g, '_') || '-'} ${t.a.line || '-'} ${t.b.line || '-'}`)].join('\n') + '\n';
+}
+
 function check(champ, A, B) {
   try { return checkPair(champ, A, B); } catch (e) { return { ok: false, why: `unreadable variant: ${String(e && e.message).slice(0, 60)}` }; }
 }
@@ -588,7 +605,11 @@ function write(out, meta) {
     : meta.source === 'CACHED' ? 'ready · a pair Junie wrote earlier, tested again on this champion'
     : meta.source === 'AUTO' ? "ready · the arena's own pair (no Junie pair decided the fight)" : 'no pair this time');
   SESSION = null;
-  if (HABIT) { meta.habit = HABIT; const tg = CHAMP && tags(CHAMP, out, HABIT); if (tg) meta.tags = tg; }
+  try { fs.unlinkSync(path.join(out, 'tape.txt')); } catch (e) {}
+  if (HABIT) {
+    meta.habit = HABIT; const tg = CHAMP && tags(CHAMP, out, HABIT); if (tg) meta.tags = tg;
+    const tp = CHAMP && tape(CHAMP, HABIT); if (tp) try { fs.writeFileSync(path.join(out, 'tape.txt'), tp); } catch (e) { /* best effort */ }
+  }
   meta = shuffle(out, meta); fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1));
   if (meta.lines) try { fs.writeFileSync(path.join(out, 'shown.json'), JSON.stringify({ lines: meta.lines, recent: [pairKey(meta.lines), ...RECENT.filter(k => k !== pairKey(meta.lines))].slice(0, 3) })); } catch (e) { /* best effort */ }
   // one line per prepared pair next to the booth's history.log, so every pair's story (tries, why rejected) survives the next one
@@ -596,7 +617,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, habit, habitFrom, tagFor, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, habit, habitFrom, tagFor, tape, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);

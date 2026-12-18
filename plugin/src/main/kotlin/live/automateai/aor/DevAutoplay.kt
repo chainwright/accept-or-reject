@@ -137,7 +137,7 @@ class DevAutoplay : ProjectActivity {
                 java.awt.Toolkit.getDefaultToolkit().systemEventQueue.postEvent(java.awt.event.KeyEvent(f, java.awt.event.KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0, code, java.awt.event.KeyEvent.CHAR_UNDEFINED))
             }
             val ready = game.nextButton.isEnabled
-            key(java.awt.event.KeyEvent.VK_SPACE); Thread.sleep(1500)
+            key(java.awt.event.KeyEvent.VK_SPACE); Thread.sleep(3000)   // past the 2-s habit tape
             val choiceShown = game.arena.choice != null
             key(java.awt.event.KeyEvent.VK_A); Thread.sleep(1500)
             thisLogger().warn("AOR locktest: keys ready=$ready space->choice=$choiceShown A->picked=${game.arena.choice == null || game.arena.choice?.picked == 1}")
@@ -166,7 +166,8 @@ class DevAutoplay : ProjectActivity {
                 shot("ready")
                 val pick = if (Math.random() < 0.5) "Accept A" else "Accept B"
                 Thread {
-                    Thread.sleep(3000)
+                    Thread.sleep(1000); shot("tape")   // READ THE CHAMP: the 2-s habit tape plays before the clock
+                    Thread.sleep(2500)
                     shot("offer")
                     ApplicationManager.getApplication().invokeLater { game.pick(if (pick == "Accept A") 1 else 2) }
                 }.start()

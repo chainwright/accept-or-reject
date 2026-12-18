@@ -1,7 +1,7 @@
 // READ THE CHAMP: the champion's habit line (lane.habit). usage: node arena/habit_test.js
 'use strict';
 const assert = require('node:assert/strict'), fs = require('fs'), os = require('os'), path = require('path');
-const { habit, habitFrom, tagFor } = require('./lane');
+const { habit, habitFrom, tagFor, tape } = require('./lane');
 const { fight } = require('./arena');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-habit-'));
 const bot = (name, body) => { const f = path.join(tmp, name + '.js'); fs.writeFileSync(f, `function move(me, enemy) {\n  return (\n${body}\n  );\n}\nmodule.exports = { move };\n`); return f; };
@@ -51,6 +51,15 @@ t('tags: what each option does at the champion\'s real swings, same form for bot
   assert.equal(tagFor(starter, opt('o_step', "me.near && enemy.cooldown < 1 ? 'forward' :"), h), 'forward');
   // an option that swings anyway reads "YOU SWING", not hidden by the champion's cooldown ticks
   assert.equal(tagFor(starter, opt('o_swing', "me.near && me.cooldown < 1 ? 'attack' :"), h), 'attack');
+});
+t('tape: 40 ticks in the --lines format, and the champion shows its habit in them', () => {
+  const f = bot('dodger2', "    me.near && enemy.cooldown < 1 ? 'dodge' :\n    me.near ? 'attack' :\n    'forward'");
+  const h = habit(f), tp = tape(f, h).trim().split('\n');
+  assert.match(tp[0], /^RESULT tape tape \d+ \d+ 40$/);
+  assert.equal(tp.length, 41);
+  assert.ok(tp.slice(1).every(l => /^T [\d.]+ \d+ \w+ [\d.]+ \d+ \w+ \S+ \S+ \S+$/.test(l)));
+  assert.ok(tp.slice(1).some(l => l.split(' ')[3] === 'dodge'), 'the champion dodges on its own tape');
+  assert.equal(tape(f, null), null);
 });
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${n} passed`);

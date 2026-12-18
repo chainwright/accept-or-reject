@@ -331,9 +331,23 @@ class Game(private val project: Project) : Disposable {
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
+        if (taping) return
         idle.stop(); arena.stopReplay(); arena.qr = null; arena.card = null; arena.pick = null; tallArena(false)
         sessionOn = false
         showHunks(offer)
+        // READ THE CHAMP (review r9 P0): 2 s of the champion showing its habit, under the habit line, before the 10-s clock
+        val habitLine = offer.habit?.replace("{who}", champName)
+        val tape = offer.tape
+        if (tape != null && habitLine != null) {
+            taping = true
+            arena.replayEnd(tape, "WATCH · $habitLine", pops = false) { taping = false; offerChoice(offer) }
+        } else offerChoice(offer)
+    }
+
+    /** true while the habit tape plays: a second press must not start the round twice */
+    private var taping = false
+
+    private fun offerChoice(offer: Offer) {
         // review r8 ADV-13-2: say the pair was tested (the lane fought both in 5 test fights before showing them); r9 (hound S3):
         // "both tested ✓" read as "both passed" while B won 0 of 5 on four offers, so it says what was done, not how it went
         val sub = when (offer.source) {
