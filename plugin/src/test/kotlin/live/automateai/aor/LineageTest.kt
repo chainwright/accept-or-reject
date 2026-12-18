@@ -24,7 +24,7 @@ class LineageTest {
         l.crown(ray, ivy, 4, "IVY", "10:20")
         // RAY's line survives a comment change; IVY's line is new; the starter's last branch has no author
         assertEquals(mapOf(3 to Lineage.Author("RAY", "10:09"), 4 to Lineage.Author("IVY", "10:20")), l.authors(ivy))
-        assertEquals("2 lines by 2 fans", l.credit(ivy))
+        assertEquals("2 lines picked by 2 fans", l.credit(ivy))
     }
 
     @Test fun aReplacedLineFallsWithItsLifetime() {
@@ -34,7 +34,7 @@ class LineageTest {
         assertEquals(listOf(Lineage.Fallen("RAY", "10:09", "10:41", "me.near && enemy.cooldown < 1 ? 'shield' :")), fallen)
         assertEquals(fallen, l.graveyard())
         assertEquals(mapOf(3 to Lineage.Author("BEN", "10:41"), 4 to Lineage.Author("IVY", "10:20")), l.authors(ben))
-        assertTrue(l.credit(ben), l.credit(ben) == "2 lines by 2 fans")
+        assertTrue(l.credit(ben), l.credit(ben) == "2 lines picked by 2 fans")
     }
 
     @Test fun survivesARestart() {

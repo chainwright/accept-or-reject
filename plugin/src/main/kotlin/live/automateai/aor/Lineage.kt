@@ -4,7 +4,7 @@ import java.io.File
 
 /**
  * The Living Champion (review r8, direction 1): the crowd writes one bot all day. Every branch a fan brought in keeps the fan's
- * tag and the time it entered, so the champion's code reads as "4 lines by 4 fans". A line that leaves the code (replaced on a
+ * tag and the time it entered, so the champion's code reads as "4 lines picked by 4 fans". A line that leaves the code (replaced on a
  * new title, or dropped as a dead copy) goes to the graveyard with how long it lived.
  *
  * Stored as tab-separated lines in the booth's work folder (one file, survives an IDE restart, like history.log):
@@ -53,10 +53,11 @@ class Lineage(private val file: File) {
     /** The graveyard, newest first. */
     fun graveyard(): List<Fallen> = rows().filter { it.size >= 5 && it[0] == "out" }.map { Fallen(it[1], it[2], it[3], it[4]) }.reversed()
 
-    /** "4 lines by 3 fans" for the champion's header; empty while no fan has a line in it. */
+    /** "4 lines picked by 3 fans" for the champion's header; empty while no fan has a line in it. Junie wrote the lines, the fans
+     *  picked them (review r9 hound S7: "lines by fans" overstated it). */
     fun credit(bot: String): String {
         val a = authors(bot); if (a.isEmpty()) return ""
         val fans = a.values.map { it.tag }.toSet().size
-        return "${a.size} line${if (a.size == 1) "" else "s"} by ${fans} fan${if (fans == 1) "" else "s"}"
+        return "${a.size} line${if (a.size == 1) "" else "s"} picked by ${fans} fan${if (fans == 1) "" else "s"}"
     }
 }

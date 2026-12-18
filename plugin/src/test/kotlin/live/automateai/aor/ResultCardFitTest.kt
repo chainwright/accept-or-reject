@@ -40,7 +40,10 @@ class ResultCardFitTest {
         "    me.near && me.cooldown < 1 ? 'attack' : // Attack up close when the attack is ready.", "Attack up close when the attack is ready.")
     private val standoff = Outcome(9, "DOT", "A", "Press forward into the ready foe.", "enemy.cooldown < 1 ? 'forward' :", "standoff", 150, 150, "LEO", 2, 16, "5.1",
         "    me.near ? 'attack' :", "")
-    private val all = listOf("won" to longWin, "lost" to lost, "standoff" to standoff)
+    /** review r9 13_result: both at 0 hp, the champion keeps the title on the tie (RUN.txt visitor 3) */
+    private val doubleKo = Outcome(3, "DOT", "B", "Attack when near and the enemy has low health.", "me.near && enemy.hp < 41 ? 'attack' :", "lost", 0, 0, "AMY", 1, 8, "7.4",
+        "    me.near && me.cooldown < 1 ? 'attack' : // Attack when near and your attack is ready.", "Attack when near and your attack is ready.")
+    private val all = listOf("won" to longWin, "lost" to lost, "standoff" to standoff, "doubleko" to doubleKo)
 
     private fun panel(w: Int, h: Int, o: Outcome): ArenaPanel = ArenaPanel().apply {
         family
@@ -91,6 +94,8 @@ class ResultCardFitTest {
                 for (f in listOf("line", "score", "caption")) assertTrue("$name: $f not drawn (${l.caps})", f in l.caps)
                 val win = p.lastWinner; assertNotNull("$name: no WINNER line", win)
                 assertTrue("$name: '${win!!.first}' cap ${win.second} px < 27 at 1920", win.second >= 27)
+                // the header's winner line is drawn whole, never cut by the fight clock (r10: "DOUBLE KO · KEEPS THE TIT…")
+                assertEquals("$name: header winner line cut", if (o.winnerSide == 1) o.headerSubs().first else o.headerSubs().second, win.first)
                 println("split $w×$h $name: QR ${l.qr!!.width} px, ${l.qrModule} px/module, caps ${l.caps}, header '${win.first}' ${win.second} px")
             }
         }

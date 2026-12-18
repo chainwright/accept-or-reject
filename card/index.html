@@ -39,10 +39,12 @@
   <button id="save" type="button">Save image</button>
   <button id="share" type="button">Share</button>
 </div>
-<p class="hint" id="hint">On iPhone you can also press and hold the picture to save it. Nothing about you leaves the booth: your 3 letters stay on its laptop, and this page draws the card from the link itself.</p>
+<!-- review r9 (hound C5): the old line said the 3 letters "stay on the laptop"; they are in this link too, and Share sends the link -->
+<p class="hint" id="hint">On iPhone you can also press and hold the picture to save it. No account, and this page stores nothing: it draws the card from the link itself. Your 3 letters are in that link, after the #, which browsers never send to our server; Share passes the link on.</p>
 <p class="what"><b>Accept or Reject</b> is a fighting game played inside IntelliJ IDEA. Junie writes two changes to the champion bot's code, you pick one with A or B, and the IDE runs the fight, marking the line that fired on every hit.</p>
 <!-- review r8 ADV-02-6 / ADV-DISC-4: one next step after the booth -->
-<p class="links"><a href="https://www.jetbrains.com/junie/" rel="noopener">Try Junie, the coding agent that wrote your two changes →</a></p>
+<!-- review r9 (hound C7): an AUTO pair (j=0) was written by the arena, not Junie; main() changes the words for it -->
+<p class="links"><a id="junie" href="https://www.jetbrains.com/junie/" rel="noopener">Try Junie, the coding agent that wrote your two changes →</a></p>
 <script>
 // data lives in the URL fragment (#v=..&n=..), which browsers never send to the server
 const q = new URLSearchParams(location.hash.slice(1));
@@ -104,7 +106,10 @@ function draw() {
   // review r8 collectible: which title of the day this is (t=), and the visitor's number today (x=) in the footer
   const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
   const tday = parseInt(get('t'), 10), xday = parseInt(get('x'), 10), dealt = parseInt(get('g'), 10);
+  // both bars at 0: a double KO, which the arena gives to the champion (review r9: "DEALT 150 DAMAGE · AMY HELD ON" over two empty bars)
+  const doubleKo = !won && !stand && mine === 0 && theirs === 0;
   const verdict = won ? 'TOOK THE TITLE' + (tday > 0 ? ' · ' + nth(tday) + ' TODAY' : '') : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS'
+    : doubleKo ? 'DOUBLE KO · ' + rival.toUpperCase() + ' KEEPS THE TITLE'
     : dealt > 0 ? 'DEALT ' + dealt + ' DAMAGE · ' + rival.toUpperCase() + ' HELD ON'
     : (Number.isFinite(theirs) ? rival.toUpperCase() + ' HELD ON WITH ' + theirs + ' HP' : 'CHALLENGED ' + rival.toUpperCase());
   ctx.fillStyle = accent; fit(ctx, verdict, W - 2 * P, 56, 34, 800); ctx.fillText(verdict, P, y);
@@ -203,6 +208,7 @@ async function main() {
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   const url = URL.createObjectURL(blob);
   const pic = document.getElementById('pic'); pic.src = url;
+  if (get('j') === '0') document.getElementById('junie').textContent = 'Try Junie, the coding agent behind this booth →';
   const name = (q.get('n') || 'card').replace(/[^A-Za-z0-9]+/g, '_') + '_accept_or_reject.png';
   if (!q.has('n')) { document.getElementById('hint').textContent = 'This page shows the card from a booth QR code. Open it from the QR to see your pick.'; return; }
   document.title = get('n') + ' · Accept or Reject';

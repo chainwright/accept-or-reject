@@ -30,7 +30,7 @@ The screen always says where the two changes came from:
 | Label | Where the pair came from | What it needs |
 |---|---|---|
 | LIVE | Junie wrote it just now for this champion | `junie` on the PATH and `JUNIE_TOKEN` set |
-| CACHED | Junie wrote it earlier today; the arena moved it onto this champion and tested it again | nothing |
+| CACHED | Junie wrote it in an earlier live run (the reserve in `arena/cache`, which every live run adds to); the arena moved it onto this champion and tested it again | nothing |
 | AUTO | the arena tried small one-line changes and picked one that wins and one that loses | nothing |
 
 Without a token every pair is CACHED or AUTO, which is also what happens when the booth Wi-Fi drops. The game stays fully playable offline. To get live pairs:
@@ -40,7 +40,7 @@ export JUNIE_TOKEN=<your token>
 ./gradlew runIde -PaorHome=$PWD/../arena -PaorProject=/tmp/booth
 ```
 
-Between visitors the right pane shows Junie's session for the next pair as it happens: the scouting of the champion, the two Junie runs, the moment each run writes `bot_A.js` and `bot_B.js`, the five test fights, the two changed lines themselves (without saying which is A, so the pane never gives the winner away), and why a run was not used. The first run whose pair passes the checks is taken and the other is stopped, so a live pair is usually ready in 12 to 18 seconds. While Junie writes, during the result screen and the replay, the strip at the bottom of the booth shows the line Junie just wrote ("bot_B.js: me.near && me.hp < 21 ? 'retreat' :") the moment each file exists. Junie's CLI reports finished steps rather than tokens, so this is the file as written, not a typing animation.
+Between visitors the right pane shows Junie's session for the next pair as it happens: the scouting of the champion, the two Junie runs, the moment each run writes `bot_A.js` and `bot_B.js`, the five test fights, the two changed lines themselves (without saying which is A, so the pane never gives the winner away), and, in one grey line, how many drafts were not used. The first run whose pair passes the checks is taken and the other is stopped. In our test run on 18 December a live pair took 20 to 33 seconds (5 of 7 pairs); the other 2 times no usable live pair came within the 45-second limit and a cached pair was used. While Junie writes, during the result screen and the replay, the strip at the bottom of the booth shows the line Junie just wrote ("bot_B.js: me.near && me.hp < 21 ? 'retreat' :") the moment each file exists. Junie's CLI reports finished steps rather than tokens, so this is the file as written, not a typing animation.
 
 Every pair, live or not, is checked before a visitor sees it: each side changes exactly one line, the two changes do different things, and the pick decides the fight in at least 2 of 5 test fights. A change that would just stand still, or whose line barely fires, ranks below every livelier pair and is shown only when nothing better exists.
 

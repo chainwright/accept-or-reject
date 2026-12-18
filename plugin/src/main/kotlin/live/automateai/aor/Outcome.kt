@@ -26,6 +26,10 @@ class Outcome(
     replaced: String = "",
 ) {
     companion object {
+        /** beside the champion's name: "AMY  DOUBLE KO · STILL CHAMP". The header line has room for ~26 characters beside a
+         *  3-letter name before the fight clock ("…KEEPS THE TITLE" was cut to "KEEPS THE TIT…"); the phone card, with room,
+         *  says "DOUBLE KO · AMY KEEPS THE TITLE". */
+        const val DOUBLE_KO = "DOUBLE KO · STILL CHAMP"
         /** [hits] = for each tick, did the visitor's line fire. The fight is cut into 20 equal parts; a part is lit if it fired once. */
         fun strip(hits: List<Boolean>): String {
             if (hits.isEmpty()) return ""
@@ -42,6 +46,9 @@ class Outcome(
     private val holderSentence = holderWhy.trim()
     private val replacedCode = replaced.substringBefore("//").trim()
     val won get() = kind == "won"
+    /** both bots at 0 hp: the arena gives the tie to the champion (arena.js, reason "ko"). Review r9 (hound S6 / C1): the screen
+     *  said "AMY DEFENDS ×1 · beat DOT 0 – 0" and the card "AMY HELD ON" over two empty bars. */
+    val doubleKo get() = kind == "lost" && champHp <= 0 && challHp <= 0
     /** review r8: on a loss the card's big number is the damage the visitor's line dealt. The champion started this fight at
      *  150 − tired(defences before it); [reign] already counts this defence. -1 when it does not apply. */
     val dealt get() = if (kind == "lost") (150 - Engine.tired(reign - 1) - champHp).coerceAtLeast(0) else -1
@@ -55,7 +62,8 @@ class Outcome(
         "won" -> ArenaPanel.ResultCard(tag, "TOOK THE TITLE", replacedCode, if (replacedCode.isEmpty()) why else "Out: $rival's line. In: $why",
             "${lineage()} · $challHp – $champHp · $secs s", struck = true)
         "standoff" -> ArenaPanel.ResultCard(rival, "HOLDS", holderCode, holderSentence, "vs $tag · $champHp – $challHp · $secs s")
-        else -> ArenaPanel.ResultCard(rival, "DEFENDS ×$reign", holderCode, holderSentence, "beat $tag · $champHp – $challHp · $secs s")
+        else -> if (doubleKo) ArenaPanel.ResultCard(rival, DOUBLE_KO, holderCode, holderSentence, "vs $tag · $champHp – $challHp · $secs s")
+            else ArenaPanel.ResultCard(rival, "DEFENDS ×$reign", holderCode, holderSentence, "beat $tag · $champHp – $challHp · $secs s")
     }
 
     /** "KAI → DOT → RAY": the last three holders before this title and the new one; "beat KAI" when there is no history. */
@@ -68,7 +76,7 @@ class Outcome(
     /** ADV-01-7: on a defence or a standoff the visitor's line did not go into the code, so it is struck out. */
     fun pickCard(): ArenaPanel.PickCard = ArenaPanel.PickCard(tag, verdict(), letter, (if (won) "beat " else "vs ") + rival, pick, "$challHp – $champHp · $secs s", struck = !won)
 
-    fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> "CHALLENGED" }
+    fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> if (doubleKo) "DOUBLE KO" else "CHALLENGED" }
 
     fun caption() = "$tag · TAKE YOUR CARD"
 
@@ -82,7 +90,7 @@ class Outcome(
     fun headerSubs(): Pair<String, String> = when (kind) {
         "won" -> "LOST THE TITLE" to "WINNER"
         "standoff" -> "HOLDS · DEFENDED ×$reign" to "\"$why\""
-        else -> "WINNER · DEFENDS ×$reign" to "\"$why\""
+        else -> (if (doubleKo) DOUBLE_KO else "WINNER · DEFENDS ×$reign") to "\"$why\""
     }
     /** 1: the champion side won (or held), 2: the challenger side took the title. */
     val winnerSide get() = if (won) 2 else 1

@@ -50,9 +50,27 @@ object Qr {
         val head = headOf(code)
         // ≤ 190 bytes keeps the QR at version 8 (49 modules); a 269-byte link was version 10 and a camera sim lost it at 300 px.
         // Junie's sentence gets what is left, cut at a word; if nothing is left, the card still shows the pick.
-        var w = why.trim()
-        while (w.isNotEmpty() && (head + "&w=" + enc(w)).toByteArray().size > MAX_URL) w = w.substringBeforeLast(' ', "").trimEnd(',', ';', ' ')
+        val w = sentence(why) { (head + "&w=" + enc(it)).toByteArray().size <= MAX_URL }
         return if (w.isEmpty()) head else head + "&w=" + enc(w)
+    }
+
+    /** words that cannot end a cut sentence: "…near and the", "…attack is" read as a misquote (review r9 hound C2) */
+    private val DANGLING = setOf("a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "at", "by", "for", "with", "when", "while",
+        "if", "than", "before", "after", "is", "are", "was", "has", "have", "can", "its", "your", "their", "his", "her", "my", "enemy's")
+
+    /** [why] whole if it [fits]; else cut at a word boundary, never after a word that needs the next one, and ended with "…"
+     *  so the card says it is cut (review r9: 4 of 6 cards ended mid-phrase, "…the enemy has low"). "" if not even a word fits. */
+    fun sentence(why: String, fits: (String) -> Boolean): String {
+        val whole = why.trim()
+        if (fits(whole)) return whole
+        var w = whole.trimEnd('.', '!', ' ')
+        fun tidy(x: String) = x.trimEnd(',', ';', ':', ' ', '.', '-', '·')
+        do {
+            w = tidy(w.substringBeforeLast(' ', ""))
+            while (w.contains(' ') && w.substringAfterLast(' ').lowercase() in DANGLING) w = tidy(w.substringBeforeLast(' '))
+            if (w.isNotEmpty() && w.lowercase() in DANGLING) w = ""
+        } while (w.isNotEmpty() && !fits("$w…"))
+        return if (w.isEmpty()) "" else "$w…"
     }
 
     fun of(text: String): BufferedImage? = runCatching {

@@ -315,11 +315,12 @@ class Game(private val project: Project) : Disposable {
         idle.stop(); arena.stopAttract(); arena.qr = null; arena.card = null; arena.pick = null; tallArena(false)
         sessionOn = false
         showHunks(offer)
-        // review r8 ADV-13-2: say the pair was tested (the lane fought both in 5 test fights before showing them)
+        // review r8 ADV-13-2: say the pair was tested (the lane fought both in 5 test fights before showing them); r9 (hound S3):
+        // "both tested ✓" read as "both passed" while B won 0 of 5 on four offers, so it says what was done, not how it went
         val sub = when (offer.source) {
-            "LIVE" -> "NO CODING · Junie wrote both just now · both tested in 5 fights ✓ · yours fights $champName"
-            "CACHED" -> "NO CODING · Junie wrote both earlier · both tested on $champName ✓ · yours fights $champName"
-            else -> "NO CODING · the arena's own changes · both tested ✓ · yours fights $champName"
+            "LIVE" -> "NO CODING · Junie wrote both just now · both tried 5× on $champName · yours fights $champName"
+            "CACHED" -> "NO CODING · Junie wrote both earlier · both tried 5× on $champName · yours fights $champName"
+            else -> "NO CODING · the arena's own changes · both tried 5× on $champName · yours fights $champName"
         }
         val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100)
         arena.choice = c
@@ -461,6 +462,8 @@ class Game(private val project: Project) : Disposable {
                     val winLine = (if (r.challengerWon) Engine.changedLine(oldChampion, challenger) else "").substringBefore("//").trim()
                     if (r.challengerWon) arena.setBanner("NEW CHAMPION", "visitor $round took the title with change $letter", Booth.CORAL, winLine)
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "no blow in 5 s · $champName keeps the title", Booth.MUTED)
+                    // both at 0 hp: the arena gives a tie to the champion (arena.js); never "DEFENDS 0–0" (review r9 hound S6)
+                    else if (r.champHp <= 0 && r.challHp <= 0) arena.setBanner("DOUBLE KO", "$champName keeps the title · a tie goes to the champion", Booth.GOLD)
                     else arena.setBanner("$champName DEFENDS ×$reign", "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
                     // review r7: ONE outcome record for every line of the result and the next ready screen (cards, QR, caption, header)
