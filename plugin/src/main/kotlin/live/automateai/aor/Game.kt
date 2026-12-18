@@ -65,7 +65,8 @@ class Game(private val project: Project) : Disposable {
     /** review r8 (B14): the game's name was never an action on screen. Say who wrote the two changes, then "accept one". */
     private fun readySub(source: String? = next?.getNow(null)?.source) = when (source) {
         // playtest 12.12 (5 answers, q1 "what do you do when you walk up" right 60%): the verb leads, "press" was only in small text
-        "LIVE", "CACHED" -> "PRESS A OR B · ACCEPT ONE OF JUNIE'S TWO CHANGES"
+        // 18.12 playtest decision (12 answers: q2 "who wrote the changes" right 58%): name what Junie is, on the screen itself
+        "LIVE", "CACHED" -> "PRESS A OR B · AI AGENT JUNIE WROTE 2 CHANGES · ACCEPT ONE"
         null -> "PRESS A OR B · NO CODING · PICK ONE"
         else -> "PRESS A OR B · ACCEPT ONE OF TWO TESTED CHANGES"
     }

@@ -108,7 +108,7 @@ class ResultCardFitTest {
         // the ready screen keeps the tall arena while the QR is up (Game.tallArena); the short sizes are the fallback
         for ((w, h) in listOf(1834 to ArenaPanel.resultHeight(1834), 1222 to ArenaPanel.resultHeight(1222), 1834 to 490, 1222 to 327, 1280 to 300)) for ((name, o) in all) {
             val p = panel(w, h, o)
-            p.setBanner("BEAT ${o.holder}", "PRESS A OR B · ACCEPT ONE OF JUNIE'S TWO CHANGES", keys = true); p.cardToCorner(); age(p)
+            p.setBanner("BEAT ${o.holder}", "PRESS A OR B · AI AGENT JUNIE WROTE 2 CHANGES · ACCEPT ONE", keys = true); p.cardToCorner(); age(p)
             val l = render(p, "corner_${w}_$name")
             val qr = l.qr; assertNotNull(qr)
             assertTrue("corner $w $name: QR not whole px per module", qr!!.width == (l.qrModules + 2 * ArenaPanel.QZ) * l.qrModule)
