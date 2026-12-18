@@ -13,7 +13,7 @@ class ReadyCopyTest {
 
     @Test fun theSubLineFollowsThePair() {
         val a = ArenaPanel()
-        a.setBanner("BEAT LEO", ReadyCopy.sub(null), keys = true)       // the replay ended before Junie did
+        a.setBanner("BEAT LEO", ReadyCopy.sub(null, online = true), keys = true)       // the replay ended before Junie did
         assertEquals("JUNIE IS WRITING YOUR TWO CHANGES…", a.subText)
         assertTrue(ReadyCopy.refresh(a, "BEAT LEO", "LIVE"))            // the pair comes in
         assertEquals("BEAT LEO", a.bannerText); assertEquals(live, a.subText)
@@ -40,5 +40,15 @@ class ReadyCopyTest {
         val game = java.io.File("src/main/kotlin/live/automateai/aor/Game.kt").readText()
         assertFalse(game.contains("startAttract"))
         for (src in listOf(null, "LIVE", "CACHED", "AUTO")) assertFalse("$src: 'PICK ONE' promised", "PICK ONE" in ReadyCopy.sub(src))
+    }
+
+    /** live run 18.12 without a token: the ticker said "JUNIE · Junie is writing the next pair… 24 s" over a pane that said
+     *  "Junie is offline at this booth (no token)". Offline, nothing on screen says Junie is writing. */
+    @Test fun offlineNeverSaysJunieIsWriting() {
+        assertFalse("writing" in ReadyCopy.sub(null, online = false).lowercase())
+        assertFalse("is writing" in ReadyCopy.writing(false))
+        assertEquals("Junie is writing the next pair…", ReadyCopy.writing(true))
+        val game = java.io.File("src/main/kotlin/live/automateai/aor/Game.kt").readText()
+        assertFalse("a hard-coded 'Junie is writing' outside ReadyCopy", Regex("junieNote.text = \"Junie is writing").containsMatchIn(game))
     }
 }

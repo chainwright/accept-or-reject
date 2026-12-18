@@ -78,7 +78,15 @@ class Game(private val project: Project) : Disposable {
     private var vsplit: JBSplitter? = null
     private val baseSplit = if (System.getProperty("aor.frame") == "ide") 0.54f else 0.46f
     private val status = JBLabel().apply { font = Booth.mono(Font.BOLD, 20f); foreground = Booth.TEXT }
-    private val title = JBLabel().apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.GOLD }
+    private val title = JBLabel().apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.GOLD
+        addComponentListener(object : java.awt.event.ComponentAdapter() { override fun componentResized(e: java.awt.event.ComponentEvent) = fitTitle() }) }
+    /** the champion's name plate, longest first; the longest that fits the pane is shown, never a label cut with "…" */
+    private var titleVariants = listOf<String>()
+    private fun fitTitle() {
+        if (titleVariants.isEmpty()) return
+        val room = title.width - title.insets.left - title.insets.right
+        title.text = if (room <= 0) titleVariants.first() else ChampTitle.pick(titleVariants, room) { title.getFontMetrics(title.font).stringWidth(it) }
+    }
     private val recent = JBLabel().apply { font = Booth.mono(Font.BOLD, 20f); foreground = Booth.STAGE }
     private val liveChip = JBLabel(" LIVE ").apply { isOpaque = true; background = Booth.LIVE; foreground = Booth.STAGE; font = Booth.mono(Font.BOLD, 20f) }
     val nextButton = JButton("Next visitor").apply { isEnabled = false; addActionListener { playRound() } }
@@ -154,6 +162,15 @@ class Game(private val project: Project) : Disposable {
         // in the real IDE frame the toolbar, tab row and status bar take ~120 px: the arena gets a larger share so the pop words keep their size (08.12 run31)
         // a layer over arena + editors draws the beam from the fired line to its fighter (Beams)
         root.add(javax.swing.JLayer(JBSplitter(true, baseSplit).apply { firstComponent = arena; secondComponent = editors }.also { vsplit = it }, beams), BorderLayout.CENTER)
+        // the first ready screen has the same arena height as every later one (live run 18.12: before the first fight the arena sat at the
+        // fight split, ~50 px shorter, so the A/B keys and the YOUR CARD rail jumped down after visitor 1)
+        // fight split. On every resize between fights, not only the first: the first one comes while the tool window is still small,
+        // and a proportion worked out for that height fell back to the fight split (second live run 18.12, 00_ready unchanged).
+        vsplit?.addComponentListener(object : java.awt.event.ComponentAdapter() {
+            override fun componentResized(e: java.awt.event.ComponentEvent) {
+                if (e.component.height > 0 && !fighting && choosing == null && arena.choice == null) tallArena(true)
+            }
+        })
         // the IDE status bar keeps its native height (08.12 run36: a 64-px ticker was clipped to ~20 px), so the big ticker stays at the bottom
         // of the arena tab and a native-height mirror goes into the status bar (TickerWidget, AD_R2 §6 fallback). The staff-only button leaves the visitor's view.
         if (System.getProperty("aor.frame") == "ide") nextButton.isVisible = false
@@ -167,7 +184,7 @@ class Game(private val project: Project) : Disposable {
         idle.start()
         showChampion(null)
         prepareNext()
-        arena.setBanner("GET READY", "Junie is writing the first pair…", Booth.MUTED)
+        arena.setBanner("GET READY", if (ReadyCopy.junieOnline()) "Junie is writing the first pair…" else "picking the first pair from the tested reserve…", Booth.MUTED)
         headerBetweenFights()
         showSession()
     }
@@ -195,7 +212,8 @@ class Game(private val project: Project) : Disposable {
         val done = next?.isDone == true
         challTitle.foreground = if (done) Booth.LIVE else Booth.TEXT
         challTitle.text = if (done) "  JUNIE · the next pair is ready · press A or B"
-            else "  JUNIE · writing the next pair · ${(System.currentTimeMillis() - writingSince) / 1000} s"
+            else if (ReadyCopy.junieOnline()) "  JUNIE · writing the next pair · ${(System.currentTimeMillis() - writingSince) / 1000} s"
+            else "  JUNIE · offline · picking the next pair from the reserve · ${(System.currentTimeMillis() - writingSince) / 1000} s"
         val text = rows.joinToString("\n") { JunieSession.line(it) }
         if (sed.document.text == text) return
         ui {
@@ -226,7 +244,7 @@ class Game(private val project: Project) : Disposable {
     private fun showChampion(newLine: Int?) {
         val ed = editor
         val credit = ed?.let { lineage.credit(it.document.text) }.orEmpty()
-        title.text = "♛ $champName · champion · ${if (credit.isNotEmpty()) "$credit · " else ""}${reignLine().lowercase()}"   // the file name is in the tab now
+        titleVariants = ChampTitle.variants(champName, credit, reignLine().lowercase()); fitTitle()   // the file name is in the tab now
         refreshTicker()
         val out = lineage.graveyard().take(4)
         grave.isVisible = out.isNotEmpty()
@@ -257,14 +275,16 @@ class Game(private val project: Project) : Disposable {
 
     private fun prepareNext(championText: String = champion.readText(), defenses: Int = reign) {
         nextButton.isEnabled = false
-        junieNote.text = "Junie is writing the next pair…"; liveChip.text = " JUNIE "
+        // live run 18.12 (no token): the ticker said "JUNIE · Junie is writing the next pair… 24 s" while the pane said Junie was offline
+        val online = ReadyCopy.junieOnline()
+        junieNote.text = ReadyCopy.writing(online); liveChip.text = if (online) " JUNIE " else " RESERVE "
         val began = System.currentTimeMillis()
         writingSince = began
         writing?.stop()
         writing = javax.swing.Timer(500) {
             // review r8 ADV-13-3: the line Junie just wrote, live, while the crowd watches the fight (JunieSession.wrote)
             val wrote = JunieSession.wrote(JunieSession.read(File(work, "next/session.jsonl")))
-            junieNote.text = "Junie is writing the next pair… ${(System.currentTimeMillis() - began) / 1000} s" + (wrote?.let { "  ·  $it" } ?: "")
+            junieNote.text = "${ReadyCopy.writing(online)} ${(System.currentTimeMillis() - began) / 1000} s" + (wrote?.let { "  ·  $it" } ?: "")
             renderSession()
         }.apply { start() }
         val out = File(work, "next")
@@ -690,13 +710,30 @@ class Game(private val project: Project) : Disposable {
 }
 
 /** The ready screen's sub-line and when it changes (pure, so a test can drive it without an IDE). */
+/** The champion's name plate over bot.js (live run 18.12: "♛ DAN · champion · 2 lines picked by 2 fans · defended ×2 · tired −16 hp"
+ *  filled the 1920-px pane to the last pixel; a third title or a narrower screen cut it with "…"). Shorter forms drop the least
+ *  useful part first: the word "champion" (the crown says it), then the tired hp, then the reign; the fans' credit stays. */
+object ChampTitle {
+    fun variants(name: String, credit: String, reign: String): List<String> {
+        val c = if (credit.isNotEmpty()) " · $credit" else ""
+        val short = reign.substringBefore(" · ")
+        return listOf("♛ $name · champion$c · $reign", "♛ $name$c · $reign", "♛ $name$c · $short", "♛ $name$c", "♛ $name").distinct()
+    }
+    fun pick(variants: List<String>, room: Int, width: (String) -> Int): String = variants.firstOrNull { width(it) <= room } ?: variants.last()
+}
+
 object ReadyCopy {
+    /** the lane (arena/lane.js) asks Junie only with a token; without one every pair comes from the tested reserve or the arena */
+    fun junieOnline() = !System.getenv("JUNIE_TOKEN").isNullOrBlank()
+    /** the ticker while the next pair is being prepared: never "Junie is writing" when Junie cannot run (live run 18.12, no token) */
+    fun writing(online: Boolean) = if (online) "Junie is writing the next pair…" else "Junie is offline · picking the next pair from the tested reserve…"
+
     /** review r8 (B14): the game's name was never an action on screen. Say who wrote the two changes, then "accept one".
      *  playtest 12.12 (q1 right 60%): the verb leads; 18.12 (q2 "who wrote the changes" right 58%): name what Junie is.
      *  No pair yet: say Junie is still writing (r9: "PICK ONE" while A and B did nothing read as a promise). */
-    fun sub(source: String?) = when (source) {
+    fun sub(source: String?, online: Boolean = junieOnline()) = when (source) {
         "LIVE", "CACHED" -> "PRESS A OR B · AI AGENT JUNIE WROTE 2 CHANGES · ACCEPT ONE"
-        null -> "JUNIE IS WRITING YOUR TWO CHANGES…"
+        null -> if (online) "JUNIE IS WRITING YOUR TWO CHANGES…" else "PICKING YOUR TWO TESTED CHANGES…"
         else -> "PRESS A OR B · ACCEPT ONE OF TWO TESTED CHANGES"
     }
 
