@@ -20,6 +20,7 @@ const cleanTemps = () => { for (const d of temps.splice(0)) try { fs.rmSync(d, {
 // of a preparation, as it happens, goes to <out>/session.jsonl as {t: seconds since the start, say: one plain line}; the plugin
 // shows it on the ready screen. No A/B in these lines: the sides are shuffled at the end, and which one wins is not told.
 let SESSION = null;
+let HABIT = null;   // the champion's habit for this preparation (READ THE CHAMP), written into pair.json
 // the Junie runs still going; a run whose pair is ready stops the others (09.12 live: run 2 was done in 14.7 s, the booth
 // waited for run 1 to hit the 45-s cut and showed the pair at 50 s)
 const RUNS = new Set();
@@ -125,6 +126,59 @@ function askJunie(champ, last, report, run = 1) {
 }
 
 // a file the checks cannot even read (a directory, a 500-MB file) is a rejected attempt, not a crashed lane (08.12 bench)
+// READ THE CHAMP (review r9 P0 "the pick is a guess"): the champion's habit, as the fan can see it on a short tape and read in
+// one line. A moment is the CHALLENGER's state (the fan's bot): up close and ready to swing, up close and recovering, far.
+// The habit is the moment where the champion most clearly does one thing, near moments first (far is nearly always "steps in").
+// {who} is filled in by the booth with the champion's name. null when no moment is clear (share < 0.6 or too few ticks).
+const MOMENTS = [
+  { when: 'ready', test: s => s.near && s.cd[1] < 1, words: "WHEN YOU'RE CLOSE AND READY TO SWING" },
+  { when: 'recovering', test: s => s.near && s.cd[1] > 0, words: 'WHILE YOU RECOVER FROM A SWING' },
+  { when: 'far', test: s => !s.near, words: "WHILE YOU'RE STILL FAR AWAY" },
+];
+const VERB = { attack: 'SWINGS', dodge: 'DODGES', shield: 'SHIELDS', forward: 'STEPS IN', retreat: 'BACKS OFF', idle: 'WAITS' };
+const HABIT_MIN_SHARE = 0.6, HABIT_MIN_TICKS = 8;
+function habit(champ, opps = [champ, path.join(__dirname, 'bots/starter.js')], seeds = [21, 22]) {
+  const by = MOMENTS.map(() => ({}));
+  for (const opp of opps) for (const seed of seeds) for (const t of fight(champ, opp, { seed }).trace) {
+    // sudden death drives both bots forward: from then on the moves are the arena's, not the champion's habit
+    if (t.ev.includes('suddendeath')) break;
+    if (!t.seen) continue;
+    const i = MOMENTS.findIndex(m => m.test(t.seen));
+    if (i >= 0) by[i][t.a.act] = (by[i][t.a.act] || 0) + 1;
+  }
+  return habitFrom(by);
+}
+// by: one {act: ticks} per MOMENTS entry, in order
+function habitFrom(by) {
+  const top = by.map(m => {
+    const n = Object.values(m).reduce((a, b) => a + b, 0);
+    if (n < HABIT_MIN_TICKS) return null;
+    const [act, c] = Object.entries(m).sort((a, b) => b[1] - a[1])[0];
+    return c / n >= HABIT_MIN_SHARE ? { act, share: c / n, n } : null;
+  });
+  // stepping in while far is what every bot does: it tells the fan nothing, so it is never the habit on its own
+  const FAR = MOMENTS.findIndex(m => m.when === 'far');
+  if (top[FAR] && top[FAR].act === 'forward' && !top.some((x, i) => i !== FAR && x)) return null;
+  const out = (when, t, words) => ({ when, act: t.act, share: +t.share.toFixed(2), ticks: t.n, text: `{who} ${VERB[t.act] || t.act.toUpperCase()} ${words}` });
+  // one thing in every moment it was seen in: "always", not one narrow moment (a bot that only backs off read as
+  // "backs off while you recover", habit_test)
+  const seen = by.map((m, i) => ({ i, n: Object.values(m).reduce((a, b) => a + b, 0) })).filter(x => x.n >= HABIT_MIN_TICKS);
+  if (seen.length >= 2 && seen.every(x => top[x.i] && top[x.i].act === top[seen[0].i].act)) {
+    const nn = seen.reduce((a, x) => a + top[x.i].n, 0);
+    return out('always', { act: top[seen[0].i].act, share: seen.reduce((a, x) => a + top[x.i].share * top[x.i].n, 0) / nn, n: nn }, 'NO MATTER WHAT YOU DO');
+  }
+  // the same thing whether the fan is ready or recovering: say "whenever you're close", not a narrower moment (starter swings
+  // every time it is near; "swings when you're ready to swing" would be true but would hide half of it)
+  if (top[0] && top[1] && top[0].act === top[1].act)
+    return out('close', { act: top[0].act, share: (top[0].share * top[0].n + top[1].share * top[1].n) / (top[0].n + top[1].n), n: top[0].n + top[1].n }, "WHENEVER YOU'RE CLOSE");
+  // two near moments with different habits: the unusual one is what the fan can use (a turtle that "swings when you're ready"
+  // and "shields while you recover" is read by its shield; swinging up close is what every bot does), then the clearer one
+  const near = [0, 1].filter(i => top[i]).sort((a, b) => (top[a].act === 'attack') - (top[b].act === 'attack') || top[b].share - top[a].share);
+  if (near.length) return out(MOMENTS[near[0]].when, top[near[0]], MOMENTS[near[0]].words);
+  if (top[FAR] && top[FAR].act !== 'forward') return out('far', top[FAR], MOMENTS[FAR].words);
+  return null;
+}
+
 function check(champ, A, B) {
   try { return checkPair(champ, A, B); } catch (e) { return { ok: false, why: `unreadable variant: ${String(e && e.message).slice(0, 60)}` }; }
 }
@@ -220,7 +274,9 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
   const cands = candidates(champ);
   const prevOffer = lastOffer(out);
   try { RECENT = JSON.parse(fs.readFileSync(path.join(out, 'shown.json'), 'utf8')).recent || []; } catch (e) { RECENT = []; }
-  const report = scout(champ) + testHint(cands) +
+  HABIT = habit(champ);
+  if (HABIT) say(`the champion's habit: ${HABIT.text.replace('{who} ', '').toLowerCase()}`);
+  const report = scout(champ) + (HABIT ? ` Its clearest habit: it ${HABIT.act === 'forward' ? 'steps in' : HABIT.act + 's'} ${{ ready: 'when the challenger is close and ready to swing', recovering: 'while the challenger recovers from a swing', far: 'while the challenger is still far away', close: 'whenever the challenger is close', always: 'no matter what the challenger does' }[HABIT.when]} (${Math.round(HABIT.share * 100)}% of those moments). Make the winning change the one that answers this habit, and the other a sensible-sounding change that does not.` : '') + testHint(cands) +
     (prevOffer ? ` The last visitor was offered: ${codeOf(prevOffer.A)} / ${codeOf(prevOffer.B)}; do not offer either again.` : '');
   const prev = prevOffer;
   const lively = cands.filter(c => !c.flat);
@@ -504,6 +560,7 @@ function write(out, meta) {
     : meta.source === 'CACHED' ? 'ready · a pair Junie wrote earlier, tested again on this champion'
     : meta.source === 'AUTO' ? "ready · the arena's own pair (no Junie pair decided the fight)" : 'no pair this time');
   SESSION = null;
+  if (HABIT) meta.habit = HABIT;
   meta = shuffle(out, meta); fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1));
   if (meta.lines) try { fs.writeFileSync(path.join(out, 'shown.json'), JSON.stringify({ lines: meta.lines, recent: [pairKey(meta.lines), ...RECENT.filter(k => k !== pairKey(meta.lines))].slice(0, 3) })); } catch (e) { /* best effort */ }
   // one line per prepared pair next to the booth's history.log, so every pair's story (tries, why rejected) survives the next one
@@ -511,7 +568,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, habit, habitFrom, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);

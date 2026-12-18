@@ -112,6 +112,9 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
   const timeouts = [0, 0];
   let winner = null, reason = 'time';
   for (let t = 0; t < TICKS; t++) {
+    // what both bots saw when they decided (READ THE CHAMP 18.12: the champion's habit is "what it does when YOU are ready
+    // to swing / recovering / far", which needs the state before the tick, not after it)
+    const seen = { near: Math.abs(b[0].x - b[1].x) <= REACH, cd: [b[0].cd, b[1].cd], dcd: [b[0].dcd, b[1].dcd] };
     const d = [decide(s[0], b[0], b[1]), decide(s[1], b[1], b[0])];
     const ev = [];
     // 0) late in the fight the walls close in, so nobody can run the clock out
@@ -160,7 +163,7 @@ function fight(champFile, challFile, rules = DEFAULT_RULES) {
       if (b[i].riposte > 0 && !(dodging[i] && ev.includes(`${i}:dodged`))) b[i].riposte--;
       if (d[i].err) { ev.push(`${i}:err ${d[i].err}`); if (/timed out/.test(d[i].err)) timeouts[i]++; }
     }
-    ticks.push({ t, a: { x: b[0].x, hp: b[0].hp, act: d[0].act, line: d[0].line }, b: { x: b[1].x, hp: b[1].hp, act: d[1].act, line: d[1].line }, ev });
+    ticks.push({ t, a: { x: b[0].x, hp: b[0].hp, act: d[0].act, line: d[0].line }, b: { x: b[1].x, hp: b[1].hp, act: d[1].act, line: d[1].line }, ev, seen });
     // nobody has landed a blow after 5 s: a standoff, the title stays and the booth moves on. In 184 cached fights the first
     // blow came at tick 10 (p50/p90) and never after tick 34. Without this rule a tired champion lost no-contact fights on bleed (run 13).
     if (R.standoffAt != null && t >= R.standoffAt && landed[0] + landed[1] === 0) {

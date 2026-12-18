@@ -1,0 +1,47 @@
+// READ THE CHAMP: the champion's habit line (lane.habit). usage: node arena/habit_test.js
+'use strict';
+const assert = require('node:assert/strict'), fs = require('fs'), os = require('os'), path = require('path');
+const { habit, habitFrom } = require('./lane');
+const { fight } = require('./arena');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-habit-'));
+const bot = (name, body) => { const f = path.join(tmp, name + '.js'); fs.writeFileSync(f, `function move(me, enemy) {\n  return (\n${body}\n  );\n}\nmodule.exports = { move };\n`); return f; };
+let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
+
+t('every tick records what both bots saw before deciding', () => {
+  const r = fight(path.join(__dirname, 'bots/starter.js'), path.join(__dirname, 'bots/starter.js'), { seed: 21 });
+  assert.ok(r.trace.every(x => x.seen && typeof x.seen.near === 'boolean' && x.seen.cd.length === 2));
+  assert.equal(r.trace[0].seen.near, false);   // they start at opposite ends
+});
+t('starter swings whenever the fan is close (ready and recovering merge)', () => {
+  const h = habit(path.join(__dirname, 'bots/starter.js'));
+  assert.equal(h.act, 'attack'); assert.equal(h.when, 'close');
+  assert.equal(h.text, "{who} SWINGS WHENEVER YOU'RE CLOSE");
+});
+t('a champion that dodges when the fan is ready says so', () => {
+  const f = bot('dodger', "    me.near && enemy.cooldown < 1 ? 'dodge' :\n    me.near ? 'attack' :\n    'forward'");
+  const h = habit(f);
+  assert.equal(h.when, 'ready'); assert.equal(h.act, 'dodge');
+  assert.equal(h.text, "{who} DODGES WHEN YOU'RE CLOSE AND READY TO SWING");
+});
+t('a champion that shields while the fan recovers says so', () => {
+  const f = bot('turtle', "    me.near && enemy.cooldown > 0 ? 'shield' :\n    me.near ? 'attack' :\n    'forward'");
+  const h = habit(f);
+  assert.equal(h.act, 'shield'); assert.equal(h.when, 'recovering');   // its unusual move, not "swings when you're ready"
+  assert.equal(h.text, '{who} SHIELDS WHILE YOU RECOVER FROM A SWING');
+});
+t('one action everywhere reads as always, not one narrow moment', () => {
+  const h = habit(bot('runner', "    'retreat'"));
+  assert.equal(h.when, 'always'); assert.equal(h.text, '{who} BACKS OFF NO MATTER WHAT YOU DO');
+});
+t('no clear habit gives null, not a made-up sentence', () => {
+  // [ready, recovering, far]: mixed up close, and far away it only steps in like every bot
+  assert.equal(habitFrom([{ shield: 5, attack: 5 }, { dodge: 6, attack: 6 }, { forward: 40 }]), null);
+  assert.equal(habitFrom([{ shield: 3 }, {}, {}]), null);                       // too few ticks to call it a habit
+  assert.equal(habitFrom([{ shield: 7, attack: 3 }, {}, { forward: 40 }]).text, "{who} SHIELDS WHEN YOU'RE CLOSE AND READY TO SWING");
+});
+t('a bot that backs off while far (and mixes up close) has that habit, not null', () => {
+  const h = habit(bot('kiter', "    me.near && me.hp > 120 ? 'shield' :\n    me.near && me.hp > 80 ? 'dodge' :\n    me.near ? 'attack' :\n    me.x > 5 ? 'forward' : 'retreat'"));
+  assert.equal(h.when, 'far'); assert.equal(h.act, 'retreat');
+});
+fs.rmSync(tmp, { recursive: true, force: true });
+console.log(`${n} passed`);
