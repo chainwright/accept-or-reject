@@ -20,7 +20,7 @@ const cleanTemps = () => { for (const d of temps.splice(0)) try { fs.rmSync(d, {
 // of a preparation, as it happens, goes to <out>/session.jsonl as {t: seconds since the start, say: one plain line}; the plugin
 // shows it on the ready screen. No A/B in these lines: the sides are shuffled at the end, and which one wins is not told.
 let SESSION = null;
-let HABIT = null;   // the champion's habit for this preparation (READ THE CHAMP), written into pair.json
+let HABIT = null, CHAMP = null;   // the champion's habit for this preparation (READ THE CHAMP), written into pair.json
 // the Junie runs still going; a run whose pair is ready stops the others (09.12 live: run 2 was done in 14.7 s, the booth
 // waited for run 1 to hit the 45-s cut and showed the pair at 50 s)
 const RUNS = new Set();
@@ -179,6 +179,33 @@ function habitFrom(by) {
   return null;
 }
 
+// What each option does in the champion's habit moments (READ THE CHAMP step 3): both tags have the same form, so a tag never
+// says which one wins ("never IGNORES IT", r9). Measured in the option's own fights, at the ticks where the champion did its
+// habit: "WHEN {who} SWINGS: YOU DODGE". Two options doing the same thing there get null (the booth then shows their sentences).
+const YOU = { attack: 'SWING', dodge: 'DODGE', shield: 'SHIELD', forward: 'STEP IN', retreat: 'BACK OFF', idle: 'WAIT' };
+function tagFor(champ, f, h, seeds = SEEDS) {
+  const m = MOMENTS.find(x => x.when === h.when);
+  const inMoment = h.when === 'always' ? () => true : h.when === 'close' ? s => s.near : m.test;
+  const acts = {};
+  for (const seed of seeds) for (const t of fight(champ, f, { seed }).trace) {
+    if (t.ev.includes('suddendeath')) break;
+    // a swing counts only when it is a real one (champion's attack ready): starter "attacks" every tick up close, and on the
+    // cooldown ticks both options swing too, which hid the difference (18.12: dodge vs step-in both read "YOU SWING")
+    if (t.seen && inMoment(t.seen) && t.a.act === h.act && (h.act !== 'attack' || t.seen.cd[0] < 1)) acts[t.b.act] = (acts[t.b.act] || 0) + 1;
+  }
+  const top = Object.entries(acts).sort((a, b) => b[1] - a[1])[0];
+  return top ? top[0] : null;
+}
+function tags(champ, out, h) {
+  if (!h) return null;
+  const A = path.join(out, 'A.js'), B = path.join(out, 'B.js');
+  if (!fs.existsSync(A) || !fs.existsSync(B)) return null;
+  const a = tagFor(champ, A, h), b = tagFor(champ, B, h);
+  if (!a || !b || a === b) return null;
+  const head = `WHEN {who} ${VERB[h.act] || h.act.toUpperCase()}`;
+  return { A: `${head}: YOU ${YOU[a] || a.toUpperCase()}`, B: `${head}: YOU ${YOU[b] || b.toUpperCase()}` };
+}
+
 function check(champ, A, B) {
   try { return checkPair(champ, A, B); } catch (e) { return { ok: false, why: `unreadable variant: ${String(e && e.message).slice(0, 60)}` }; }
 }
@@ -274,7 +301,7 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
   const cands = candidates(champ);
   const prevOffer = lastOffer(out);
   try { RECENT = JSON.parse(fs.readFileSync(path.join(out, 'shown.json'), 'utf8')).recent || []; } catch (e) { RECENT = []; }
-  HABIT = habit(champ);
+  CHAMP = champ; HABIT = habit(champ);
   if (HABIT) say(`the champion's habit: ${HABIT.text.replace('{who} ', '').toLowerCase()}`);
   const report = scout(champ) + (HABIT ? ` Its clearest habit: it ${HABIT.act === 'forward' ? 'steps in' : HABIT.act + 's'} ${{ ready: 'when the challenger is close and ready to swing', recovering: 'while the challenger recovers from a swing', far: 'while the challenger is still far away', close: 'whenever the challenger is close', always: 'no matter what the challenger does' }[HABIT.when]} (${Math.round(HABIT.share * 100)}% of those moments). Make the winning change the one that answers this habit, and the other a sensible-sounding change that does not.` : '') + testHint(cands) +
     (prevOffer ? ` The last visitor was offered: ${codeOf(prevOffer.A)} / ${codeOf(prevOffer.B)}; do not offer either again.` : '');
@@ -547,6 +574,7 @@ function shuffle(out, meta) {
   if (fs.existsSync(path.join(out, 'why_A.txt')) && fs.existsSync(path.join(out, 'why_B.txt'))) sw('why_A.txt', 'why_B.txt');
   if (meta.winrate) meta.winrate = { A: meta.winrate.B, B: meta.winrate.A };
   if (meta.lines) meta.lines = { A: meta.lines.B, B: meta.lines.A };
+  if (meta.tags) meta.tags = { A: meta.tags.B, B: meta.tags.A };
   if (meta.flat) meta.flat = meta.flat.replace(/^[AB]\b/, k => k === 'A' ? 'B' : 'A');   // the flag names the side after the swap
   meta.swapped = true;
   return meta;
@@ -560,7 +588,7 @@ function write(out, meta) {
     : meta.source === 'CACHED' ? 'ready · a pair Junie wrote earlier, tested again on this champion'
     : meta.source === 'AUTO' ? "ready · the arena's own pair (no Junie pair decided the fight)" : 'no pair this time');
   SESSION = null;
-  if (HABIT) meta.habit = HABIT;
+  if (HABIT) { meta.habit = HABIT; const tg = CHAMP && tags(CHAMP, out, HABIT); if (tg) meta.tags = tg; }
   meta = shuffle(out, meta); fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1));
   if (meta.lines) try { fs.writeFileSync(path.join(out, 'shown.json'), JSON.stringify({ lines: meta.lines, recent: [pairKey(meta.lines), ...RECENT.filter(k => k !== pairKey(meta.lines))].slice(0, 3) })); } catch (e) { /* best effort */ }
   // one line per prepared pair next to the booth's history.log, so every pair's story (tries, why rejected) survives the next one
@@ -568,7 +596,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, habit, habitFrom, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, habit, habitFrom, tagFor, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);

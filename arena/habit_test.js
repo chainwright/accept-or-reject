@@ -1,7 +1,7 @@
 // READ THE CHAMP: the champion's habit line (lane.habit). usage: node arena/habit_test.js
 'use strict';
 const assert = require('node:assert/strict'), fs = require('fs'), os = require('os'), path = require('path');
-const { habit, habitFrom } = require('./lane');
+const { habit, habitFrom, tagFor } = require('./lane');
 const { fight } = require('./arena');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aor-habit-'));
 const bot = (name, body) => { const f = path.join(tmp, name + '.js'); fs.writeFileSync(f, `function move(me, enemy) {\n  return (\n${body}\n  );\n}\nmodule.exports = { move };\n`); return f; };
@@ -42,6 +42,15 @@ t('no clear habit gives null, not a made-up sentence', () => {
 t('a bot that backs off while far (and mixes up close) has that habit, not null', () => {
   const h = habit(bot('kiter', "    me.near && me.hp > 120 ? 'shield' :\n    me.near && me.hp > 80 ? 'dodge' :\n    me.near ? 'attack' :\n    me.x > 5 ? 'forward' : 'retreat'"));
   assert.equal(h.when, 'far'); assert.equal(h.act, 'retreat');
+});
+t('tags: what each option does at the champion\'s real swings, same form for both', () => {
+  const starter = path.join(__dirname, 'bots/starter.js'), h = habit(starter);
+  const src = fs.readFileSync(starter, 'utf8');
+  const opt = (name, line) => { const f = path.join(tmp, name + '.js'); fs.writeFileSync(f, src.replace(/return \(\n/, `return (\n    ${line}\n`)); return f; };
+  assert.equal(tagFor(starter, opt('o_dodge', "me.near && enemy.cooldown < 1 ? 'dodge' :"), h), 'dodge');
+  assert.equal(tagFor(starter, opt('o_step', "me.near && enemy.cooldown < 1 ? 'forward' :"), h), 'forward');
+  // an option that swings anyway reads "YOU SWING", not hidden by the champion's cooldown ticks
+  assert.equal(tagFor(starter, opt('o_swing', "me.near && me.cooldown < 1 ? 'attack' :"), h), 'attack');
 });
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${n} passed`);
