@@ -1,0 +1,15 @@
+claude-haiku-5-5/low #1: LIVE in 29.4 s, tries 1, winrate A 0 B 0 | rejected: choice does not matter (0 vs 0) | Strikes only when close and ready, otherwise keeps walking forward.
+claude-haiku-5-5/low #2: LIVE in 28.8 s, tries 1, winrate A 0 B 0 | rejected: choice does not matter (0 vs 0) | Blocks when the enemy is close and ready to strike.
+claude-haiku-5-5/low #3: LIVE in 32.4 s, tries 1, winrate A 0 B 1 | Back away when I am weak and the enemy is strong.
+gemini-3.8-flash/low #1: LIVE in 13.3 s, tries 1, winrate A 1 B 0 | Dodges incoming strike when enemy gets close enough to attack.
+gemini-3.8-flash/low #2: LIVE in 17.7 s, tries 1, winrate A 1 B 0 | Dodge incoming hits when close to boost the next attack.
+gemini-3.8-flash/low #3: LIVE in 16.0 s, tries 1, winrate A 1 B 0 | Dodge when enemy can strike, boosting next attack.
+gpt-6.1-terra/none #1: LIVE in 23.1 s, tries 1, winrate A 1 B 0 | Dodges nearby attacks to empower the next strike.
+gpt-6.1-terra/none #2: LIVE in 23.4 s, tries 1, winrate A 1 B 0 | Dodge nearby attacks to empower the next strike.
+gpt-6.1-terra/none #3: LIVE in 25.1 s, tries 1, winrate A 1 B 0 | Dodge nearby attacks and strike harder next.
+gemini-3.5-flash-lite/minimal #1: CACHED in 15.7 s, tries 1, winrate A 1 B 0 | rejected: changed lines 2/1 | 
+gemini-3.5-flash-lite/minimal #2: CACHED in 13.1 s, tries 1, winrate A 1 B 0 | rejected: changed lines 2/1 | 
+gemini-3.5-flash-lite/minimal #3: LIVE in 9.0 s, tries 1, winrate A 0 B 0 | rejected: choice does not matter (0 vs 0) | Walk closer to the opponent to engage them in combat.
+default/ #1: CACHED in 60.5 s, tries 1, winrate A 1 B 0 | rejected: missing file | 
+default/ #2: LIVE in 20.4 s, tries 1, winrate A 1 B 0 | Dodge incoming strikes when in reach
+default/ #3: LIVE in 14.6 s, tries 1, winrate A 0 B 1 | Shield when near if attack is not ready yet.

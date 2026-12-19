@@ -4,6 +4,8 @@ A booth game that runs inside IntelliJ IDEA. Junie writes two changes to the cha
 
 No coding needed to play: each change comes with one plain sentence, like "Shield when near and the enemy is ready to attack."
 
+How Junie writes and we test every pair, with the numbers behind it: [AI_SHOWCASE.md](AI_SHOWCASE.md).
+
 ## Run it
 
 You need:

@@ -1,0 +1,8 @@
+# 09.12.2026 ~12:45 CST: rules in .junie/guidelines.md (AOR_JUNIE_GUIDELINES=1, short task) vs the one long task. gemini-3.8-flash/low, champion arena/bots/starter.js, 'KAI beat AMY 10-0.', runs alternated.
+run 1 guidelines: LIVE in 23.7 s, tries 1, winrate A 1 B 0 | rejected: choice does not matter (1 vs 1)
+run 2 one-task: LIVE in 22.0 s, tries 1, winrate A 1 B 0
+run 3 guidelines: LIVE in 20.8 s, tries 1, winrate A 0 B 1
+run 4 one-task: LIVE in 13.6 s, tries 1, winrate A 1 B 0
+run 5 guidelines: LIVE in 25.9 s, tries 1, winrate A 1 B 0
+run 6 one-task: LIVE in 12.5 s, tries 1, winrate A 1 B 0
+# guidelines 2/3 usable, 20.8-25.9 s; one task 3/3, 12.5-22.0 s. Junie read the file (format kept). Kept the one task; the flag was reverted, no .junie folder.
