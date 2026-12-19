@@ -322,7 +322,7 @@ class Game(private val project: Project) : Disposable {
                 val base = r.y + (r.height + fm.ascent - fm.descent) / 2
                 var x = r.x + maxOf(indentX, 24)
                 val n = now
-                g2.color = when { n.new.isEmpty() && !n.old.contains(" · ") -> Booth.DIM; n.struck -> Booth.CORAL; else -> Booth.GOLD }
+                g2.color = when { n.new.isEmpty() && !n.old.contains(" ") -> Booth.DIM; n.struck -> Booth.CORAL; else -> Booth.GOLD }
                 g2.drawString(n.old, x, base)
                 if (n.struck) {
                     val name = n.old.removePrefix("OUT · ").substringBefore(" · ")
