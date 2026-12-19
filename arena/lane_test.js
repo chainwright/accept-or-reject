@@ -15,8 +15,8 @@ fs.copyFileSync(path.join(__dirname, 'bots/starter.js'), path.join(W, 'proj/bot.
 function junie(task) {
   for (const f of ['bot_A.js', 'bot_B.js']) try { fs.unlinkSync(path.join(W, 'proj', f)); } catch {}
   const t0 = Date.now();
-  try { execFileSync('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', '--task', task],
-    { cwd: path.join(W, 'proj'), stdio: 'ignore', timeout: 90000 }); } catch {}
+  try { execFileSync('junie', ['--trust-project', '--max-steps=6', '--task', task],   // token in env, as in lane.js
+    { cwd: path.join(W, 'proj'), stdio: 'ignore', timeout: 90000, env: { ...process.env, JUNIE_API_KEY: process.env.JUNIE_TOKEN } }); } catch {}
   return (Date.now() - t0) / 1000;
 }
 const winrate = (c, f) => SEEDS.filter(seed => fight(c, f, { ...rules, seed }).winner === 'challenger').length / SEEDS.length;

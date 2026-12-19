@@ -118,8 +118,10 @@ function askJunie(champ, last, report, run = 1) {
     const stopEarly = () => { early = true; finish(); };
     RUNS.add(stopEarly);
     try {
-      p = spawn('junie', [`--auth=${process.env.JUNIE_TOKEN}`, '--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, report)],
-        { cwd: work, stdio: 'ignore', detached: true });
+      // the token goes in Junie's own JUNIE_API_KEY, not in argv, where any `ps` on the booth machine could read it (review r10 P1;
+      // checked 19.12: the CLI authenticates from JUNIE_API_KEY alone and asks for it when it is unset)
+      p = spawn('junie', ['--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, report)],
+        { cwd: work, stdio: 'ignore', detached: true, env: { ...process.env, JUNIE_API_KEY: process.env.JUNIE_TOKEN } });
       p.on('exit', finish); p.on('error', () => { missing = true; finish(); });   // error: not installed
     } catch (e) { missing = true; finish(); }
   });
