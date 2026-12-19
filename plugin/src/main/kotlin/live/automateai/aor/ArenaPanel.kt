@@ -253,6 +253,8 @@ class ArenaPanel : JPanel() {
         /** The ready screen's right rail, px at 1920 (review r9 ADV-03-7: a fixed rail, the hero centred left of it). */
         const val RAIL_W = 540
         /** The booth's event mark, top centre between fights (review r9 ADV-03-5). */
+        /** room for each sparring fighter beside the A and B keys on the ready screen, px at 1920 */
+        const val FIGHTER_W = 190
         const val BRAND = "MADE FOR THE CLOUD9 × JETBRAINS HACKATHON"   // r9 hound R05 P2: not a co-brand
         private fun scale(width: Int) = (width / 1920.0).coerceIn(0.5, 2.0)
         /** The result QR's px per module: 6 at 1920 (review r7: 4.7 px/module failed at 1280 in 14/18 frames), a whole number. */
@@ -569,12 +571,21 @@ class ArenaPanel : JPanel() {
         // the title and its keys: as big as fits the left space (key 110 + ring + 48 gap on each side)
         var size = (px(96) * (1.25 - 0.25 * ease)).toFloat()
         g.font = Booth.mono(Font.BOLD, size)
-        while (size > px(40) && g.fontMetrics.stringWidth(banner) + 2 * (px(110) + px(54)) > room) { size -= 2f; g.font = Booth.mono(Font.BOLD, size) }
+        // review r10 (plan 7, "no fighters on the ready screen"): the champion and the next challenger spar either side of the keys,
+        // far enough out that a swing or a shield never reaches a key (fix_run10 19: the swing crossed the B key)
+        val fW = px(FIGHTER_W)
+        while (size > px(40) && g.fontMetrics.stringWidth(banner) + 2 * (px(110) + px(54) + fW) > room) { size -= 2f; g.font = Booth.mono(Font.BOLD, size) }
         val base = ay + ah / 2
         val bw = g.fontMetrics.stringWidth(banner)
         g.color = bannerColor; g.drawString(banner, cx - bw / 2, base)
-        val titleBox = java.awt.Rectangle(cx - bw / 2 - px(110) - px(54), base - g.fontMetrics.ascent, bw + 2 * (px(110) + px(54)), g.fontMetrics.ascent + g.fontMetrics.descent)
+        val keysW = bw + 2 * (px(110) + px(54))
+        val titleBox = java.awt.Rectangle(cx - keysW / 2 - fW, base - g.fontMetrics.ascent, keysW + 2 * fW, g.fontMetrics.ascent + g.fontMetrics.descent)
         drawKeys(g, banner, base, px, cx)
+        val (pc, pb) = SPAR[sparPhase()]
+        val fsc = px(150) / Brawler.HEIGHT
+        Brawler.draw(g, pc, champ = true, tag = "", x = (cx - keysW / 2 - fW + px(42)).toDouble(), floor = (base + px(10)).toDouble(), sc = fsc, mirror = false)
+        Brawler.draw(g, pb, champ = false, tag = "?", x = (cx + keysW / 2 + fW - px(42)).toDouble(), floor = (base + px(10)).toDouble(), sc = fsc, mirror = true)
+        sparShown = true
         subFont(g, sub, room - px(16), px(38), px(22)); g.color = Booth.MUTED
         val sw = g.fontMetrics.stringWidth(sub); val sy = base + px(64)
         g.drawString(sub, cx - sw / 2, sy)
@@ -696,8 +707,17 @@ class ArenaPanel : JPanel() {
             qrModule = if (img != null && side > 0) side / (img.width + 2 * QZ) else 0, qrModules = img?.width ?: 0)
     }
 
+    /** The ready screen's sparring loop: one pose pair per [SPAR_MS], champion first (review r10 plan 7). */
+    private val SPAR = listOf("idle" to "idle", "attack" to "shield", "idle" to "idle", "shield" to "attack", "forward" to "retreat", "idle" to "idle")
+    private val SPAR_MS = 700L
+    private var sparShown = false
+    private var sparAt = -1
+    private fun sparPhase() = System.getenv("AOR_SPAR_PHASE")?.toIntOrNull()?.mod(SPAR.size) ?: ((System.currentTimeMillis() / SPAR_MS) % SPAR.size).toInt()   // env: test shots of one pose
+
     private fun stepFx() {
         frame++
+        // the sparring pair repaints only when its pose changes, and only while the ready screen draws it
+        if (sparShown) { val ph = sparPhase(); if (ph != sparAt) { sparAt = ph; repaint() } }
         shake *= 0.82; flash *= 0.88; popFrames++; bannerAge++
         val t = ticks.getOrNull(i)
         if (t != null) { trailA = max(t.ahp.toDouble(), trailA - 1.6); trailB = max(t.bhp.toDouble(), trailB - 1.6) }
@@ -727,6 +747,7 @@ class ArenaPanel : JPanel() {
     }
 
     override fun paintComponent(g0: Graphics) {
+        sparShown = false   // set again by paintReady while the ready screen is up
         val g = g0.create() as Graphics2D
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
