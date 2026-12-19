@@ -67,6 +67,27 @@ function scout(champ) {
   return `it chooses ${top} of the time; its busiest line is line ${l}: ${(src[l - 1] || '').trim().replace(/\s*\/\/.*$/, '')}.${deadNote}`;
 }
 
+// r10 "LIVE 5 of 9": Junie's session log (JUNIE_HOME/sessions/*/events.jsonl) shows a stalled run as one model request that
+// never returns. Runs that wrote a pair never went quiet for more than 12.7 s (53 sessions, 19.12; 90 % under 7.4 s), so a run
+// quiet for STALL_MS with a pair unwritten is started again once, if at least STALL_LEFT_MS of the limit is left.
+const JUNIE_HOME = process.env.JUNIE_HOME || path.join(os.homedir(), '.junie');
+const STALL_MS = +(process.env.AOR_STALL_MS || 14000), STALL_LEFT_MS = 17000;
+function junieSession(work, since) {
+  let real; try { real = fs.realpathSync(work); } catch (e) { return null; }
+  const root = path.join(JUNIE_HOME, 'sessions');
+  let names = []; try { names = fs.readdirSync(root); } catch (e) { return null; }
+  let best = null;
+  for (const d of names) {
+    const dir = path.join(root, d);
+    try {
+      if (fs.statSync(dir).mtimeMs < since - 2000) continue;
+      const sm = JSON.parse(fs.readFileSync(path.join(dir, 'summary.json'), 'utf8'));
+      if (sm.projectDir === real && sm.createdAt >= since - 2000 && (!best || sm.createdAt > best.at)) best = { at: sm.createdAt, ev: path.join(dir, 'events.jsonl') };
+    } catch (e) { /* a session being written */ }
+  }
+  return best && best.ev;
+}
+
 function askJunie(champ, last, report, run = 1) {
   // without a token Junie exits at once and every pair falls back to the cache, which looked like "missing file" (08.12 r5 runs)
   if (!process.env.JUNIE_TOKEN) console.error('AOR lane: JUNIE_TOKEN is not set; Junie cannot write live pairs');
@@ -108,16 +129,28 @@ function askJunie(champ, last, report, run = 1) {
     };
     const watch = setInterval(look, 250);
     const finish = () => {
-      if (end) return; end = true; RUNS.delete(stopEarly); clearTimeout(timer); clearInterval(watch); try { process.kill(-p.pid, 'SIGKILL'); } catch (e) {}
+      if (end) return; end = true; RUNS.delete(stopEarly); clearTimeout(timer); clearInterval(watch); clearInterval(guard); try { if (p) process.kill(-p.pid, 'SIGKILL'); } catch (e) {}
       look();
       const secs = (Date.now() - t0) / 1000;
       if (process.env.JUNIE_TOKEN) say(missing ? `run ${run} · Junie is not installed here` : early ? `run ${run} · stopped: a pair is ready` : cut ? `run ${run} · stopped at the ${JUNIE_TIMEOUT_MS / 1000}-s limit` : `run ${run} · Junie finished in ${secs.toFixed(1)} s`);
       done({ work, secs });
     };
+    let since = t0, sess = null, again = false;
+    const guard = setInterval(() => {
+      if (end || again || (seen.has('bot_A.js') && seen.has('bot_B.js')) || !p) return;
+      sess = sess || junieSession(work, since); if (!sess) return;
+      let m = 0; try { m = fs.statSync(sess).mtimeMs; } catch (e) { return; }
+      const now = Date.now();
+      if (now - m < STALL_MS || now - t0 > JUNIE_TIMEOUT_MS - STALL_LEFT_MS) return;
+      again = true; since = now; sess = null;
+      say(`run ${run} · Junie waited ${Math.round((now - m) / 1000)} s on one request · started again`);
+      const old = p; p = null; try { process.kill(-old.pid, 'SIGKILL'); } catch (e) {}
+      launch();
+    }, 1000);
     const timer = setTimeout(() => { cut = true; finish(); }, JUNIE_TIMEOUT_MS);
     const stopEarly = () => { early = true; finish(); };
     RUNS.add(stopEarly);
-    try {
+    const launch = () => { try {
       // the token goes in Junie's own JUNIE_API_KEY, not in argv, where any `ps` on the booth machine could read it (review r10 P1;
       // checked 19.12: the CLI authenticates from JUNIE_API_KEY alone and asks for it when it is unset)
       p = spawn('junie', ['--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, report)],
@@ -125,8 +158,10 @@ function askJunie(champ, last, report, run = 1) {
         // interleaved: with --effort=low alone 0 of 4 preparations ended inside 45 s (6 of 8 runs stalled after reading bot.js);
         // with JUNIE_EFFORT=low added, 4 of 4 in 18-20 s, 2 LIVE. Why the flag alone did not do it is not known (n = 4 + 4).
         { cwd: work, stdio: 'ignore', detached: true, env: { ...process.env, JUNIE_API_KEY: process.env.JUNIE_TOKEN, JUNIE_EFFORT: process.env.JUNIE_EFFORT || 'low' } });
-      p.on('exit', finish); p.on('error', () => { missing = true; finish(); });   // error: not installed
-    } catch (e) { missing = true; finish(); }
+      // a killed stalled run's exit must not end the run that replaced it
+      const me = p; p.on('exit', () => { if (p === me) finish(); }); p.on('error', () => { if (p === me) { missing = true; finish(); } });   // error: not installed
+    } catch (e) { missing = true; finish(); } };
+    launch();
   });
 }
 
