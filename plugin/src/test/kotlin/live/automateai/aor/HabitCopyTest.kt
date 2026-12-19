@@ -2,6 +2,7 @@ package live.automateai.aor
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HabitCopyTest {
@@ -19,5 +20,15 @@ class HabitCopyTest {
         val o = Outcome(3, "LEO", "A", "Shield when near.", "me.near ? 'shield' :", "won", 0, 102, "KAI", 0, 0, "10.5", "", "", habitTag = "WHEN KAI SWINGS: YOU SHIELD")
         assertEquals("A · YOU SHIELD WHEN KAI SWINGS", o.pickCard().label)
         assertNull(Outcome(3, "LEO", "A", "Shield when near.", "me.near ? 'shield' :", "won", 0, 102, "KAI", 0, 0, "10.5", "", "").pickCard().label)
+    }
+
+    @Test fun cardReadCodeIsTwoLettersAndRidesInTheLink() {
+        assertEquals("as", HabitCopy.code("WHEN KAI SWINGS: YOU SHIELD"))
+        assertEquals("fr", HabitCopy.code("WHEN STEPS IN STEPS IN: YOU BACK OFF"))   // a tag-like name does not confuse the verb
+        assertEquals("", HabitCopy.code("")); assertEquals("", HabitCopy.code("WHEN KAI SWINGS: YOU JUMP"))
+        val o = Outcome(3, "LEO", "A", "Shield when near.", "me.near ? 'shield' :", "won", 0, 102, "KAI", 0, 0, "10.5", "", "", habitTag = "WHEN KAI SWINGS: YOU SHIELD")
+        val u = o.cardUrl()
+        assertTrue(u, u.contains("&a=as&")); assertTrue(u.toByteArray().size <= Qr.MAX_URL)
+        assertTrue(!Outcome(3, "LEO", "A", "x", "me.near ? 'shield' :", "won", 0, 102, "KAI", 0, 0, "10.5", "", "").cardUrl().contains("&a="))
     }
 }

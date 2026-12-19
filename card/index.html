@@ -20,7 +20,13 @@
   * { box-sizing:border-box; margin:0; }
   html,body { background:var(--bg); color:var(--ink); font-family:'JBM',ui-monospace,Menlo,monospace; }
   body { min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:20px 16px 32px; gap:16px; }
-  #pic { width:100%; max-width:440px; aspect-ratio:4/5; border-radius:14px; box-shadow:0 18px 50px rgba(0,0,0,.45); background:var(--card); display:block; }
+  .foil { position:relative; width:100%; max-width:440px; border-radius:18px; overflow:hidden; box-shadow:0 18px 50px rgba(0,0,0,.45); }
+  #pic { width:100%; aspect-ratio:4/5; background:var(--card); display:block; }
+  /* review r9 R03: a title's card gets one sweep of light across its gold frame (1.6 s, once); none with reduced motion */
+  .foil.gold::after { content:''; position:absolute; inset:0; pointer-events:none; transform:translateX(-120%);
+    background:linear-gradient(105deg, transparent 35%, rgba(255,240,200,.38) 50%, transparent 65%); animation:sheen 1.6s ease-out .4s 1 forwards; }
+  @keyframes sheen { to { transform:translateX(120%); } }
+  @media (prefers-reduced-motion: reduce) { .foil.gold::after { animation:none; display:none; } }
   .row { display:flex; gap:10px; width:100%; max-width:440px; }
   button { flex:1; font:800 16px/1 'JBM',ui-monospace,monospace; letter-spacing:.06em; padding:16px 12px; border-radius:12px; border:0; cursor:pointer; }
   #save { background:var(--gold); color:#14120A; }
@@ -34,7 +40,7 @@
 </style>
 </head>
 <body>
-<img id="pic" alt="Your Accept or Reject card">
+<div class="foil" id="foil"><img id="pic" alt="Your Accept or Reject card"></div>
 <div class="row" id="buttons" hidden>
   <button id="save" type="button">Save image</button>
   <button id="share" type="button">Share</button>
@@ -45,6 +51,7 @@
 <!-- review r8 ADV-02-6 / ADV-DISC-4: one next step after the booth -->
 <!-- review r9 (hound C7): an AUTO pair (j=0) was written by the arena, not Junie; main() changes the words for it -->
 <p class="links"><a id="junie" href="https://www.jetbrains.com/junie/" rel="noopener">Try Junie, the coding agent that wrote your two changes →</a></p>
+<script src="fighters.js"></script>
 <script>
 // data lives in the URL fragment (#v=..&n=..), which browsers never send to the server
 const q = new URLSearchParams(location.hash.slice(1));
@@ -57,7 +64,7 @@ function playDate() {
   const dt = new Date(Date.UTC(2000 + +m[1], +m[2] - 1, +m[3]));
   return isNaN(dt) ? '' : dt.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric', timeZone:'UTC' });
 }
-const W = 1080, H = 1350, P = 84, KEY = 150, KEY_TOP = H - 150 - 40 - KEY;   // keycap row (review r8: smaller, so 2 sentence lines fit)
+const W = 1080, H = 1350, P = 84;
 
 function wrap(ctx, text, maxW) {
   const words = text.split(/\s+/).filter(Boolean), out = []; let cur = '';
@@ -75,139 +82,178 @@ function clip(ctx, text, maxW) {
 }
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
-function draw() {
+// review r9 ADV-03-3: the take-home is a trading card. The fan's line of code reads as the fighter's ability:
+// "me.near && enemy.cooldown < 1 ? 'shield' :" → "CLOSE & ENEMY READY → SHIELD". null when a term is not known (the card shows the code).
+const MOVE = { attack:'SWING', shield:'SHIELD', dodge:'DODGE', forward:'STEP IN', retreat:'BACK OFF', idle:'WAIT' };
+function ability(code) {
+  const m = /^(.*?)\?\s*'(\w+)'/.exec(code || ''); if (!m || !MOVE[m[2]]) return null;
+  const said = [];
+  for (let t of m[1].split('&&').map(s => s.trim().replace(/^\(|\)$/g, '').trim()).filter(Boolean)) {
+    if (/^me\.hp\s*<=?\s*enemy\.hp$/.test(t)) { said.push('BEHIND ON HP'); continue; }
+    if (/^me\.hp\s*>=?\s*enemy\.hp$/.test(t)) { said.push('AHEAD ON HP'); continue; }
+    const n = /^(!?)(me|enemy)\.(\w+)\s*(?:(<=|>=|===|==|<|>)\s*(\d+(?:\.\d+)?))?$/.exec(t); if (!n) return null;
+    const [, not, who, k, op, v] = n, foe = who === 'enemy', x = +v;
+    const ready = (op === '<' && x <= 3) || (op === '<=' && x <= 2) || ((op === '==' || op === '===') && x === 0);
+    const busy = (op === '>' && x <= 1) || (op === '>=' && x <= 1);
+    let s = null;
+    if (k === 'near' && !op) s = not ? 'FAR' : 'CLOSE';
+    else if (k === 'cooldown' && ready) s = foe ? 'ENEMY READY' : 'READY';
+    else if (k === 'cooldown' && busy) s = foe ? 'ENEMY RECOVERING' : 'RECOVERING';
+    else if (k === 'dodgeCooldown' && ready) s = foe ? 'ENEMY CAN DODGE' : 'DODGE READY';
+    else if (k === 'dodgeCooldown' && busy) s = foe ? "ENEMY CAN'T DODGE" : "CAN'T DODGE";
+    else if (k === 'guardBroken' && !op && foe) s = not ? 'ENEMY GUARD UP' : 'GUARD BROKEN';
+    else if (k === 'hp' && /^[<>]=?$/.test(op)) s = (foe ? 'ENEMY HP ' : 'HP ') + { '<':'<', '<=':'≤', '>':'>', '>=':'≥' }[op] + ' ' + v;
+    if (!s) return null; said.push(s);
+  }
+  return (said.length ? said.join(' & ') : 'ALWAYS') + ' → ' + MOVE[m[2]];
+}
+// a= (2 letters, HabitCopy.code): the champion's move, then the fan's answer
+const ACT = { a:'attack', d:'dodge', s:'shield', f:'forward', r:'retreat', i:'idle' };
+const THEY = { attack:'SWINGS', dodge:'DODGES', shield:'SHIELDS', forward:'STEPS IN', retreat:'BACKS OFF', idle:'WAITS' };
+
+// the two fighters as an image: the fan's coral bot in the move their line makes, the gold champion knocked back on a title
+function art(won, stand, mine, theirs, myAct, tag) {
+  const AW = W - 2 * P, AH = 400, floor = AH - 36, sc = 1.04;
+  let me = myAct || 'attack', champ = 'hit';
+  if (!won && !stand) { me = mine === 0 ? 'ko' : 'hit'; champ = 'attack'; }
+  else if (stand) champ = 'shield';
+  else if (theirs === 0) champ = 'ko';
+  const esc = s => s.replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${AW}" height="${AH}" viewBox="0 0 ${AW} ${AH}">${fighterDefs()}` +
+    fighter(me, { side:'coral', champ:false, tag:esc(tag.slice(0, 3)) }, AW * 0.3, floor, sc, false) +
+    fighter(champ, { side:'gold', champ:true, tag:'' }, AW * 0.72, floor, sc, true) + '</svg>';
+  return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+}
+
+async function draw() {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
-  ctx.fillStyle = C.card; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = C.gold; ctx.fillRect(0, 0, W, 10);
   ctx.textBaseline = 'alphabetic';
   const has = q.has('n');
   const tag = has ? get('n') : 'ACCEPT OR REJECT';
   const o = get('o'), rival = get('r') || 'the champion', [mine, theirs] = (get('s') || '').split('-').map(x => parseInt(x, 10));
   const won = o === 'won', stand = o === 'standoff';
   const byArena = get('j') === '0';   // an AUTO pair: the arena wrote it, not Junie (offline booth)
+  const dealt = parseInt(get('g'), 10), tday = parseInt(get('t'), 10), xday = parseInt(get('x'), 10);
+  // frame tier (R03 §phone): gold for a title, silver for 100+ damage, plain otherwise
+  const tier = !has ? 'plain' : won ? 'gold' : dealt >= 100 ? 'silver' : 'plain';
   const accent = won ? C.gold : stand ? C.muted : C.coral;
 
+  // the frame and the card inside it
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  const FR = { gold:['#FFE6A3', '#F5C451', '#C9982E', '#FFE6A3'], silver:['#F1F3F6', '#B4BAC5', '#6E7480', '#D9DDE3'], plain:['#33363F', '#2A2D35', '#2A2D35', '#33363F'] }[tier];
+  const fg = ctx.createLinearGradient(0, 0, W, H); FR.forEach((c, i) => fg.addColorStop(i / (FR.length - 1), c));
+  ctx.fillStyle = fg; rr(ctx, 0, 0, W, H, 44); ctx.fill();
+  ctx.fillStyle = C.card; rr(ctx, 18, 18, W - 36, H - 36, 30); ctx.fill();
+
   // header
-  ctx.font = '800 30px JBM, monospace'; ctx.fillStyle = C.muted;
-  ctx.fillText('ACCEPT OR REJECT · CLOUD9 × JETBRAINS', P, 96);   // review r8 ADV-02-3: the event band at the top, not only in the footer
-  if (q.has('k')) { const s = 'CHANGE ' + get('k').slice(0, 1).toUpperCase(); ctx.fillText(s, W - P - ctx.measureText(s).width, 96); }
+  ctx.font = '800 28px JBM, monospace'; ctx.fillStyle = C.muted;
+  ctx.fillText('ACCEPT OR REJECT · CLOUD9 × JETBRAINS', P, 86);   // review r8 ADV-02-3: the event band at the top
+  const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
+  const no = won && tday > 0 ? 'TITLE #' + tday : xday > 0 ? '#' + xday : '';
+  if (no) { ctx.fillStyle = tier === 'plain' ? C.muted : FR[1]; ctx.fillText(no, W - P - ctx.measureText(no).width, 86); }
+
+  // the art window
+  const AX = P, AY = 112, AW = W - 2 * P, AH = 400;
+  const sg = ctx.createLinearGradient(0, AY, 0, AY + AH); sg.addColorStop(0, '#23262E'); sg.addColorStop(1, '#121318');
+  ctx.save(); rr(ctx, AX, AY, AW, AH, 24); ctx.fillStyle = sg; ctx.fill(); ctx.clip();
+  if (has) {
+    const read = /^[adsfri]{2}$/.test(get('a')) ? get('a') : '';
+    const myAct = read ? ACT[read[1]] : (/'(attack|shield|dodge|forward|retreat)'/.exec(get('c')) || [])[1];
+    const im = await art(won, stand, mine, theirs, myAct, tag);
+    if (im) ctx.drawImage(im, AX, AY, AW, AH);
+  }
+  ctx.restore();
 
   if (!has) {
-    ctx.fillStyle = C.gold; fit(ctx, 'Scan the QR', W - 2 * P, 120, 60, 800); ctx.fillText('Scan the QR', P, 420);
-    ctx.fillStyle = C.ink; ctx.font = '400 40px JBM, monospace'; ctx.fillText('at the booth to see your card.', P, 500);
+    ctx.fillStyle = C.gold; fit(ctx, 'Scan the QR', W - 2 * P, 120, 60, 800); ctx.fillText('Scan the QR', P, 760);
+    ctx.fillStyle = C.ink; ctx.font = '400 40px JBM, monospace'; ctx.fillText('at the booth to see your card.', P, 840);
     return cv;
   }
 
-  // the tag, big, and the verdict
-  ctx.fillStyle = C.gold; const ts = fit(ctx, tag, W - 2 * P, 260, 110, 800); ctx.fillText(tag, P, 150 + ts * 0.78);
-  let y = 150 + ts * 0.78 + 86;
-  // a loss is never framed as "you lost" (our user-first notes): the champion only held on, with what was left of its health
-  // review r8 collectible: which title of the day this is (t=), and the visitor's number today (x=) in the footer
-  const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
-  const tday = parseInt(get('t'), 10), xday = parseInt(get('x'), 10), dealt = parseInt(get('g'), 10);
-  // both bars at 0: a double KO, which the arena gives to the champion (review r9: "DEALT 150 DAMAGE · AMY HELD ON" over two empty bars)
+  // the tag, big, and the tier word on its baseline
+  const tierWord = won ? 'CHAMPION' : tier === 'silver' ? 'HEAVY HITTER' : 'CHALLENGER';
+  ctx.font = '800 30px JBM, monospace'; const tw = ctx.measureText(tierWord).width;
+  ctx.fillStyle = C.gold; const ts = fit(ctx, tag, W - 2 * P - tw - 40, 150, 90, 800);
+  let y = AY + AH + 22 + ts * 0.76;
+  ctx.fillText(tag, P, y);
+  ctx.font = '800 30px JBM, monospace'; ctx.fillStyle = tier === 'plain' ? C.muted : FR[1]; ctx.fillText(tierWord, W - P - tw, y);
+
+  // the verdict: a loss is never framed as "you lost" (our user-first notes); a double KO goes to the champion (review r9)
   const doubleKo = !won && !stand && mine === 0 && theirs === 0;
-  const verdict = won ? 'TOOK THE TITLE' + (tday > 0 ? ' · ' + nth(tday) + ' TODAY' : '') : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS'
+  const verdict = won ? 'TOOK THE TITLE FROM ' + rival.toUpperCase() + (tday > 0 ? ' · ' + nth(tday) + ' TODAY' : '') : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS'
     : doubleKo ? 'DOUBLE KO · ' + rival.toUpperCase() + ' KEEPS THE TITLE'
     : dealt > 0 ? 'DEALT ' + dealt + ' DAMAGE · ' + rival.toUpperCase() + ' HELD ON'
     : (Number.isFinite(theirs) ? rival.toUpperCase() + ' HELD ON WITH ' + theirs + ' HP' : 'CHALLENGED ' + rival.toUpperCase());
-  ctx.fillStyle = accent; fit(ctx, verdict, W - 2 * P, 56, 34, 800); ctx.fillText(verdict, P, y);
+  y += 58; ctx.fillStyle = accent; fit(ctx, verdict, W - 2 * P, 38, 26, 800); ctx.fillText(verdict, P, y);
 
-  // the fight strip: both bars at the final hp, from the score in the link
-  y += 60;
-  if (Number.isFinite(mine) && Number.isFinite(theirs)) {
-    const bw = (W - 2 * P - 40) / 2, bh = 30;
-    const bar = (x, hp, col, right) => {
-      ctx.fillStyle = '#2A2D35'; rr(ctx, x, y, bw, bh, 8); ctx.fill();
-      const f = Math.max(0, Math.min(1, hp / 150)) * bw; ctx.fillStyle = col;
-      rr(ctx, right ? x + bw - f : x, y, Math.max(f, 0.1), bh, 8); ctx.fill();
-    };
-    bar(P, mine, accent, false); bar(P + bw + 40, theirs, '#6B7180', true);
-    ctx.font = '800 34px JBM, monospace';
-    ctx.fillStyle = C.ink; ctx.fillText(tag + ' ' + mine, P, y + bh + 50);
-    const r = theirs + ' ' + rival; ctx.fillStyle = C.muted; ctx.fillText(r, W - P - ctx.measureText(r).width, y + bh + 50);
-    y += bh + 50;
-  }
-  // review r8 ADV-TWIN-7: the proof strip, 20 cells across the fight, lit where the visitor's line drove their bot
-  const lasted0 = parseFloat(get('l'));
-  const pbits = /^[0-9a-f]{5}$/.test(get('p') || '') ? parseInt(get('p'), 16) : -1;
-  if (pbits >= 0) {
-    y += 44; ctx.font = '800 22px JBM, monospace'; ctx.fillStyle = C.muted; ctx.fillText('WHEN YOUR LINE FIRED · 0 → ' + (lasted0 > 0 ? lasted0.toFixed(1) + ' S' : 'END'), P, y);
-    y += 14; const gap = 6, cw = (W - 2 * P - 19 * gap) / 20;
-    for (let k = 0; k < 20; k++) { ctx.fillStyle = (pbits >> (19 - k)) & 1 ? accent : '#2A2D35'; rr(ctx, P + k * (cw + gap), y, cw, 18, 4); ctx.fill(); }
-    y += 18;
-  }
-
-  // the line of code and Junie's sentence
+  // the ability: the fan's line of code, as a card's ability text (the code itself when a term is not known)
+  const STATS_TOP = 1000;
   if (get('c')) {
-    y += 70;
-    ctx.font = '800 26px JBM, monospace'; ctx.fillStyle = C.muted;
-    ctx.fillText(won ? 'THE CHANGE YOU ACCEPTED WON' : 'THE CHANGE YOU ACCEPTED', P, y);
-    // review r8 ADV-WOW-5: a title is a real git commit by the fan in the booth's repo; its short hash, right of the label
+    y += 62; ctx.font = '800 24px JBM, monospace'; ctx.fillStyle = C.muted;
+    ctx.fillText(won ? 'ABILITY · NOW IN THE CHAMPION\'S CODE' : 'ABILITY', P, y);
     const h = (get('h') || '').replace(/[^0-9a-f]/g, '').slice(0, 7);
     if (won && h) { const hs = 'commit ' + h; ctx.fillStyle = C.gold; ctx.fillText(hs, W - P - ctx.measureText(hs).width, y); }
-    y += 26;
-    ctx.font = '800 36px JBM, monospace';
-    const lines = wrap(ctx, get('c'), W - 2 * P - 60).slice(0, 3);
-    const bandH = lines.length * 50 + 40;
-    ctx.fillStyle = C.band; rr(ctx, P, y, W - 2 * P, bandH, 14); ctx.fill();
+    const ab = ability(get('c'));
+    ctx.font = ab ? '800 44px JBM, monospace' : '800 34px JBM, monospace';
+    const lines = wrap(ctx, ab || get('c'), W - 2 * P - 44).slice(0, 2);
+    const lh = ab ? 56 : 46, bandH = lines.length * lh + 30;
+    y += 18; ctx.fillStyle = C.band; rr(ctx, P, y, W - 2 * P, bandH, 14); ctx.fill();
     ctx.fillStyle = accent; ctx.fillRect(P, y, 8, bandH);
-    ctx.fillStyle = C.gold; lines.forEach((l, i) => ctx.fillText(l, P + 36, y + 58 + i * 50));
-    y += bandH + 30;
+    ctx.fillStyle = C.gold; lines.forEach((l, i) => ctx.fillText(l, P + 32, y + lh - 2 + i * lh));
+    y += bandH;
     if (get('w')) {
-      // review r8: line 2 of the sentence ran under the A/B tile. Shrink until it ends 40 px above the keycap row.
-      const keyTop = KEY_TOP, text = (byArena ? 'Arena: ' : 'Junie: ') + get('w').replace(/\.\.\.$/, '…');   // the booth marks a cut sentence with '...' (3 bytes in the QR, not 9)
-      let fs = 38, lh = 54, ws;
-      for (;;) {
-        ctx.font = `400 ${fs}px JBM, monospace`;
-        ws = wrap(ctx, text, W - 2 * P).slice(0, 3);
-        if (y + 44 + (ws.length - 1) * lh + 40 <= keyTop || fs <= 28) break;
-        fs -= 2; lh = Math.round(fs * 1.4);
-      }
-      const all = ws.length;
-      while (ws.length > 1 && y + 44 + (ws.length - 1) * lh + 40 > keyTop) ws = ws.slice(0, -1);
-      if (ws.length < all) ws[ws.length - 1] = clip(ctx, ws[ws.length - 1] + ' …', W - 2 * P);   // say it was cut
-      ctx.fillStyle = C.ink;
-      ws.forEach((l, i) => ctx.fillText(i === ws.length - 1 ? clip(ctx, l, W - 2 * P) : l, P, y + 44 + i * lh));
-      y += 44 + (ws.length - 1) * lh;
+      // the sentence, as written; lines that would run into the stats are dropped and the cut is shown
+      const text = (byArena ? 'Arena: ' : 'Junie: ') + '“' + get('w').replace(/\.\.\.$/, '…') + '”';
+      ctx.font = '400 32px JBM, monospace'; ctx.fillStyle = C.muted;
+      let ws = wrap(ctx, text, W - 2 * P); const all = ws.length;
+      while (ws.length && y + 50 + (ws.length - 1) * 44 > STATS_TOP - 30) ws = ws.slice(0, -1);
+      if (ws.length && ws.length < all) ws[ws.length - 1] = clip(ctx, ws[ws.length - 1] + ' …', W - 2 * P);
+      ws.forEach((l, i) => ctx.fillText(l, P, y + 50 + i * 44));
     }
   }
 
-  // the key the visitor pressed, as the booth's big A/B keycaps
+  // stats: three numbers, Wrapped-style (fired, HP left, fight time)
+  const f = parseInt(get('f'), 10), lasted = parseFloat(get('l'));
+  const stats = [[Number.isFinite(f) && f >= 0 ? '×' + f : '–', 'YOUR LINE FIRED'], [Number.isFinite(mine) ? String(mine) : '–', 'HP LEFT'],
+    [lasted > 0 ? lasted.toFixed(1) + ' s' : '–', 'FIGHT']];
+  const sw = (W - 2 * P - 2 * 20) / 3;
+  stats.forEach(([v, l], i) => {
+    const x = P + i * (sw + 20);
+    ctx.fillStyle = '#22252C'; rr(ctx, x, STATS_TOP, sw, 112, 16); ctx.fill();
+    ctx.fillStyle = i === 0 ? accent : C.ink; fit(ctx, v, sw - 40, 52, 30, 800); ctx.fillText(v, x + 22, STATS_TOP + 58);
+    ctx.fillStyle = C.muted; ctx.font = '800 20px JBM, monospace'; ctx.fillText(l, x + 22, STATS_TOP + 92);
+  });
+
+  // the read: the key the fan pressed, and what it answered (a=), else just the key
   if (q.has('k')) {
-    const k = get('k').slice(0, 1).toUpperCase(), s = KEY, kx = P, ky = KEY_TOP;
-    ctx.fillStyle = '#0B0C10'; rr(ctx, kx, ky + 14, s, s, 28); ctx.fill();
-    ctx.fillStyle = k === 'B' ? C.keyB : C.keyA; rr(ctx, kx, ky, s, s, 28); ctx.fill();
-    ctx.fillStyle = '#14120A'; ctx.font = '800 104px JBM, monospace';
-    ctx.fillText(k, kx + (s - ctx.measureText(k).width) / 2, ky + s / 2 + 37);
-    ctx.fillStyle = C.ink; ctx.font = '800 44px JBM, monospace'; ctx.fillText('YOU ACCEPTED ' + k, kx + s + 48, ky + 64);
-    ctx.fillStyle = C.muted; ctx.font = '400 32px JBM, monospace';
-    // the visitor's own number (f=): how many times their line drove a move in the fight
-    const f = parseInt(get('f'), 10);
-    const lasted = parseFloat(get('l'));   // review r8 collectible: how long the fight lasted
-    const sub = Number.isFinite(f) && f >= 0 ? 'Your line fired ×' + f + (lasted > 0 ? ' in ' + lasted.toFixed(1) + ' s.' : ' in the fight.') : (byArena ? 'The arena wrote it.' : 'Junie wrote it.');
-    ctx.fillText(clip(ctx, sub, W - P - (kx + s + 48)), kx + s + 48, ky + 116);
+    const k = get('k').slice(0, 1).toUpperCase(), s = 84, ky = STATS_TOP + 136;
+    ctx.fillStyle = '#0B0C10'; rr(ctx, P, ky + 8, s, s, 18); ctx.fill();
+    ctx.fillStyle = k === 'B' ? C.keyB : C.keyA; rr(ctx, P, ky, s, s, 18); ctx.fill();
+    ctx.fillStyle = '#14120A'; ctx.font = '800 58px JBM, monospace'; ctx.fillText(k, P + (s - ctx.measureText(k).width) / 2, ky + 62);
+    const read = /^[adsfri]{2}$/.test(get('a')) ? get('a') : '';
+    const other = k === 'B' ? 'A' : 'B';
+    const head = read ? 'YOUR READ · KEY ' + k : 'YOUR PICK';
+    const line = read ? rival.toUpperCase() + ' ' + THEY[ACT[read[0]]] + ' → YOU ' + MOVE[ACT[read[1]]] : 'ACCEPT ' + k + ' · REJECT ' + other;
+    ctx.fillStyle = C.muted; ctx.font = '800 22px JBM, monospace'; ctx.fillText(head, P + s + 28, ky + 30);
+    ctx.fillStyle = C.ink; fit(ctx, line, W - 2 * P - s - 28, 36, 24, 800); ctx.fillText(line, P + s + 28, ky + 74);
   }
 
-  // footer: where and when it was played (the date comes from the link; without it, no date rather than a wrong one)
-  ctx.fillStyle = C.line; ctx.fillRect(P, H - 150, W - 2 * P, 2);
+  // footer: who wrote it, who picked it, where and when (the date from the link; without it, no date rather than a wrong one)
   ctx.fillStyle = C.muted; const d = playDate();
-  const where = 'Played in IntelliJ IDEA · Cloud9 × JetBrains';
-  const when = [xday > 0 ? 'Visitor ' + xday + ' today' : '', d].filter(Boolean).join(' · ');
-  const foot = [when, where].filter(Boolean).join(' · ');
-  // one line while it fits at 26 px; else two lines (when / where), never cut at the card edge (09.12: "9 Dec 20" was clipped)
-  if (fit(ctx, foot, W - 2 * P, 30, 26, 400) >= 26 && ctx.measureText(foot).width <= W - 2 * P) ctx.fillText(foot, P, H - 90);
-  else { fit(ctx, where, W - 2 * P, 28, 20, 400); ctx.fillText(when, P, H - 106); ctx.fillText(where, P, H - 68); }
+  const foot = [(byArena ? 'Written by the arena' : 'Written by Junie') + ' · picked by ' + tag, d].filter(Boolean).join(' · ');
+  fit(ctx, foot, W - 2 * P, 24, 18, 400); ctx.fillText(foot, P, H - 46);
   return cv;
 }
 
 async function main() {
   try { await Promise.all([document.fonts.load('800 40px JBM'), document.fonts.load('400 40px JBM')]); } catch (e) {}
-  const cv = draw();
+  const cv = await draw();
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   const url = URL.createObjectURL(blob);
   const pic = document.getElementById('pic'); pic.src = url;
+  if (get('o') === 'won') pic.onload = () => document.getElementById('foil').classList.add('gold');
   if (get('j') === '0') document.getElementById('junie').textContent = 'Try Junie, the coding agent behind this booth →';
   const name = (q.get('n') || 'card').replace(/[^A-Za-z0-9]+/g, '_') + '_accept_or_reject.png';
   if (!q.has('n')) { document.getElementById('hint').textContent = 'This page shows the card from a booth QR code. Open it from the QR to see your pick.'; return; }

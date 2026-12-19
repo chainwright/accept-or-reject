@@ -86,7 +86,7 @@ class Outcome(
     /** The QR payload: the visitor's card (tag, their pick, the outcome for them). */
     /** the title's commit in the booth's git (short hash), once BoothGit has made it; empty on a defence or with no git */
     var commit = ""
-    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, dealt = dealt, lasted = secs, commit = commit, strip = strip, date =
+    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, dealt = dealt, lasted = secs, commit = commit, strip = strip, read = HabitCopy.code(habitTag), date =
         java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")))
 
     /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */

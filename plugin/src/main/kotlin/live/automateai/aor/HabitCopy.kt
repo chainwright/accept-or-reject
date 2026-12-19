@@ -14,4 +14,15 @@ object HabitCopy {
         val m = Regex("^WHEN (.+): (YOU .+)$").find(tag?.trim().orEmpty()) ?: return null
         return "$letter · ${m.groupValues[2]} WHEN ${m.groupValues[1]}"
     }
+
+    private val THEY = mapOf("SWINGS" to 'a', "DODGES" to 'd', "SHIELDS" to 's', "STEPS IN" to 'f', "BACKS OFF" to 'r', "WAITS" to 'i')
+    private val YOU = mapOf("SWING" to 'a', "DODGE" to 'd', "SHIELD" to 's', "STEP IN" to 'f', "BACK OFF" to 'r', "WAIT" to 'i')
+
+    /** The phone card's READ line in 2 letters for the QR (5 bytes with "&a="): the champion's move, then the fan's answer,
+     *  each one of a d s f r i (attack dodge shield forward retreat idle, lane.js VERB / YOU). "WHEN KAI SWINGS: YOU SHIELD" → "as". */
+    fun code(tag: String?): String {
+        val m = Regex("^WHEN .+? (SWINGS|DODGES|SHIELDS|STEPS IN|BACKS OFF|WAITS): YOU (.+)$").find(tag?.trim().orEmpty()) ?: return ""
+        val a = THEY[m.groupValues[1]] ?: return ""; val b = YOU[m.groupValues[2]] ?: return ""
+        return "$a$b"
+    }
 }
