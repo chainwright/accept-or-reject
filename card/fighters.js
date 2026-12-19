@@ -77,7 +77,8 @@ function brawler(pose, w) {
 function brawlerKO(w, L, W, H, top, rad) {
   const p = SH[w.side], ch = w.champ; let up = '';
   up += G(`rotate(-30 -20 ${-L})`, R(-34, -L, 28, L + 2, 13, p.d)) + G(`rotate(-62 22 ${-L})`, R(8, -L, 28, L + 2, 13, p.d)) + R(-W / 2, top, W, H, rad, `url(#body_${w.side})`);
-  if (ch) up += R(-W / 2 - 3, top + H - 52, W + 6, 24, 9, p.k);   // the jersey tag is drawn upright below (r10: rotated, KIM read as "ID")
+  // r10b 03 ADV-03-9: the champion's belt, lying down, was a bar under the round fist and the body read as "iD"; a KO'd champion
+  // has lost the belt with the crown (the crown lies beside it). The challenger's tag is drawn upright below (r10: KIM read as "ID").
   const vx = -W / 2 + 22, vy = top + 22, vw = W - 30, vh = 66, ey = vy + vh / 2;
   up += R(vx, vy, vw, vh, 28, C.INK) + xEye(vx + vw * .38, ey, 9, p.l, 6) + xEye(vx + vw * .74, ey, 9, p.l, 6);
   up += E(W / 2 - 10, top + 120, 28, 26, p.l, { stroke: p.d, stroke_width: 4 });
