@@ -25,14 +25,23 @@ class DevAutoplay : ProjectActivity {
             if (System.getProperty("aor.kiosk") == "true") Kiosk.open(project)
             else ToolWindowManager.getInstance(project).getToolWindow("Accept or Reject")?.show()
         }
-        // -Daor.record=<dir>: the IDE paints its own top window into numbered JPEGs at 10 fps, or every -Daor.recordMs ms (ffmpeg makes the video)
+        // -Daor.record=<dir>: the IDE paints its own top window into numbered JPEGs at 10 fps, or every -Daor.recordMs ms (ffmpeg makes the video).
+        // -Daor.recordScale=2 paints the same window at 2x (a 1920x1080 frame gives 3840x2160): text and Java2D are vector, so the film's
+        // crops (the wall view rail, the crown arc) stay sharp on a 1080p screen.
         System.getProperty("aor.record")?.let { dir ->
             val out = File(dir).apply { mkdirs() }
+            // the EDT only paints; JPEG encoding (slow at 2x: 10 fps when it ran on the EDT) goes to 3 workers, at most 6 frames queued
+            val enc = java.util.concurrent.ThreadPoolExecutor(3, 3, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                java.util.concurrent.ArrayBlockingQueue(6), java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy())
+            val times = File(out, "frames.txt")   // frame number and paint time in ms, so the cut knows the real frame rate
             Thread {
                 var n = 0
                 while (true) {
                     val t0 = System.currentTimeMillis()
-                    runCatching { SwingUtilities.invokeAndWait { snap(File(out, "f%05d.jpg".format(n++)), "jpg") } }
+                    var img: BufferedImage? = null
+                    runCatching { SwingUtilities.invokeAndWait { img = paint("jpg", recordScale) } }
+                    img?.let { im -> val f = File(out, "f%05d.jpg".format(n)); times.appendText("$n $t0\n"); n++
+                        enc.execute { runCatching { ImageIO.write(im, "jpg", f) } } }
                     Thread.sleep(maxOf(1L, (System.getProperty("aor.recordMs")?.toLongOrNull() ?: 100L) - (System.currentTimeMillis() - t0)))   // -PaorRecordMs=33 for smooth video
                 }
             }.apply { isDaemon = true }.start()
@@ -242,12 +251,25 @@ class DevAutoplay : ProjectActivity {
         return null
     }
 
-    private fun snap(f: File, format: String = "png") {
-        // the top-most showing window: the round dialog when it is open, otherwise the IDE frame
+    private val recordScale = (System.getProperty("aor.recordScale")?.toDoubleOrNull() ?: 1.0).coerceIn(1.0, 3.0)
+
+    private fun snap(f: File, format: String = "png", scale: Double = 1.0) {
+        paint(format, scale)?.let { ImageIO.write(it, format, f) }
+    }
+
+    /** Paints the top-most showing window (the round dialog when it is open, otherwise the IDE frame) into an image; EDT only. */
+    private fun paint(format: String, scale: Double): BufferedImage? {
         val shown = Window.getWindows().filter { it.isShowing && it.width > 300 }
-        val w = shown.lastOrNull { it is java.awt.Dialog } ?: shown.lastOrNull { it is java.awt.Frame } ?: return
-        val img = BufferedImage(w.width, w.height, if (format == "jpg") BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_INT_ARGB)
-        val g = img.createGraphics(); w.paint(g); g.dispose()
-        ImageIO.write(img, format, f)
+        val w = shown.lastOrNull { it is java.awt.Dialog } ?: shown.lastOrNull { it is java.awt.Frame } ?: return null
+        val img = BufferedImage((w.width * scale).toInt(), (w.height * scale).toInt(), if (format == "jpg") BufferedImage.TYPE_INT_RGB else BufferedImage.TYPE_INT_ARGB)
+        val g = img.createGraphics()
+        if (scale != 1.0) {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+            g.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC)
+            g.scale(scale, scale)
+        }
+        w.paint(g); g.dispose()
+        return img
     }
 }

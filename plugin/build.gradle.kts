@@ -44,6 +44,7 @@ tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
             providers.gradleProperty("aorEndwait").orNull?.let { "-Daor.endwait=$it" },
             providers.gradleProperty("aorRecord").orNull?.let { "-Daor.record=$it" },
             providers.gradleProperty("aorRecordMs").orNull?.let { "-Daor.recordMs=$it" },
+            providers.gradleProperty("aorRecordScale").orNull?.let { "-Daor.recordScale=$it" },
         )
     }
     providers.gradleProperty("aorProject").orNull?.let { args(listOf(it)) }
