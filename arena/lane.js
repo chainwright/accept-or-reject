@@ -57,7 +57,11 @@ function scout(champ) {
   for (const opp of [champ, path.join(__dirname, 'bots/starter.js')]) for (const seed of [21, 22]) {
     for (const t of fight(champ, opp, { seed }).trace) { n++; acts[t.a.act] = (acts[t.a.act] || 0) + 1; if (t.a.line) { const l = t.a.line.split(':')[0]; lines[l] = (lines[l] || 0) + 1; } }
   }
-  const top = Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a, c]) => `${a} ${Math.round(100 * c / n)}%`).join(', ');
+  // largest remainder, so the shares never add up past 100 (review r10 F-15: "attack 88%, forward 13%")
+  const pct = Object.fromEntries(Object.entries(acts).map(([a, c]) => [a, Math.floor(100 * c / n)]));
+  let spare = 100 - Object.values(pct).reduce((x, y) => x + y, 0);
+  for (const [a] of Object.entries(acts).sort((x, y) => (100 * y[1] / n % 1) - (100 * x[1] / n % 1))) if (spare-- > 0) pct[a]++;
+  const top = Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([a]) => `${a} ${pct[a]}%`).join(', ');
   say(`scouted the champion: ${top}`);
   const src = fs.readFileSync(champ, 'utf8').split('\n');
   const [l] = Object.entries(lines).sort((a, b) => b[1] - a[1])[0] || [];

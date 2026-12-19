@@ -77,11 +77,13 @@ function brawler(pose, w) {
 function brawlerKO(w, L, W, H, top, rad) {
   const p = SH[w.side], ch = w.champ; let up = '';
   up += G(`rotate(-30 -20 ${-L})`, R(-34, -L, 28, L + 2, 13, p.d)) + G(`rotate(-62 22 ${-L})`, R(8, -L, 28, L + 2, 13, p.d)) + R(-W / 2, top, W, H, rad, `url(#body_${w.side})`);
-  if (ch) up += R(-W / 2 - 3, top + H - 52, W + 6, 24, 9, p.k); else up += T(6, top + H - 22, w.tag, 42, p.k);
+  if (ch) up += R(-W / 2 - 3, top + H - 52, W + 6, 24, 9, p.k);   // the jersey tag is drawn upright below (r10: rotated, KIM read as "ID")
   const vx = -W / 2 + 22, vy = top + 22, vw = W - 30, vh = 66, ey = vy + vh / 2;
   up += R(vx, vy, vw, vh, 28, C.INK) + xEye(vx + vw * .38, ey, 9, p.l, 6) + xEye(vx + vw * .74, ey, 9, p.l, 6);
   up += E(W / 2 - 10, top + 120, 28, 26, p.l, { stroke: p.d, stroke_width: 4 });
   let s = G(`translate(${(L + H) / 2} ${-W / 2 - 4}) rotate(-90)`, up);
+  // the tag on the lying body, upright, over its lower half (the visor end is on the left once it lies down)
+  if (!ch) s += T(top + H * 0.7 + (L + H) / 2, -W / 2 + 10, w.tag, 34, p.k);
   s += star(-40, -W - 40, 13, 5, 5, C.TEXT) + star(10, -W - 58, 10, 4, 5, C.TEXT) + star(56, -W - 36, 12, 5, 5, C.TEXT);
   if (ch) s += G('rotate(26 200 -24)', crown(200, -50, 58, 32, p.c, p.k));
   return s;
