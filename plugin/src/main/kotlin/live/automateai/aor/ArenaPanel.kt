@@ -1007,8 +1007,17 @@ class ArenaPanel : JPanel() {
         val poseA = if (acts.ahp <= 0) "ko" else if (hurt('0')) "hit" else Brawler.pose(acts.aact)
         val poseB = if (acts.bhp <= 0) "ko" else if (hurt('1')) "hit" else Brawler.pose(acts.bact)
         val roll = if (koAt > 0) ((System.currentTimeMillis() - koAt).toDouble() / KO_MS).coerceIn(0.0, 1.0) else 0.0
-        fighter(g, xa, floorY, block, fsc, Booth.GOLD, acts.aact, poseA, left = true, s = s, squash = if (poseA == "hit") 1 - glide else 0.0, roll = roll)
+        // r10c 03 ADV-03-5: a title by KO, the crown arcs from the fallen champion to the challenger's head over the KO hold and stays there
+        val pass = koAt > 0 && poseA == "ko" && poseB != "ko"
+        fighter(g, xa, floorY, block, fsc, Booth.GOLD, acts.aact, poseA, left = true, s = s, squash = if (poseA == "hit") 1 - glide else 0.0, roll = roll, crownLeaves = pass)
         fighter(g, xb, floorY, block, fsc, Booth.CORAL, acts.bact, poseB, left = false, s = s, squash = if (poseB == "hit") 1 - glide else 0.0)
+        if (pass) {
+            val e = 1 - (1 - roll) * (1 - roll) * (1 - roll)   // ease-out
+            val x0 = xa + block / 2.0 + 150 * fsc; val y0 = floorY - 90 * fsc
+            val x1 = xb + block / 2.0; val y1 = floorY - (Brawler.HEIGHT - 22) * fsc
+            val cx = x0 + (x1 - x0) * e; val cy = y0 + (y1 - y0) * e - Math.sin(Math.PI * e) * 160 * fsc
+            Brawler.crownAt(g, cx, cy, fsc * (1.0 + 0.35 * Math.sin(Math.PI * e)), 26.0 * (1 - e) + 8.0 * e)
+        }
         // hp lost with no blow landed = the stall rule bleeding a bot that has not swung: say so under that bot (review r4)
         ticks.getOrNull(i - 1)?.let { prev ->
             g.font = Booth.mono(Font.BOLD, px(26).toFloat()); g.color = Booth.MUTED
@@ -1087,9 +1096,9 @@ class ArenaPanel : JPanel() {
     }
 
     /** One brawler with its action word beside it. [x] is the left of its [block]-wide slot, [floor] its feet. */
-    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double, squash: Double = 0.0, roll: Double = 0.0) {
+    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double, squash: Double = 0.0, roll: Double = 0.0, crownLeaves: Boolean = false) {
         val feet = x + block / 2.0
-        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left, squash = squash, roll = roll)
+        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left, squash = squash, roll = roll, crownLeaves = crownLeaves)
         if (pose == "ko") return
         val word = act.uppercase()
         g.font = Booth.mono(Font.BOLD, (48 * s).toFloat()); g.color = c

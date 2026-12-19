@@ -40,7 +40,8 @@ object Brawler {
      * Draws one fighter with its feet centre at ([x], [floor]), [sc] pixels per unit, facing right unless [mirror].
      * The tag on the challenger's jersey is never mirrored.
      */
-    fun draw(g0: Graphics2D, pose: String, champ: Boolean, tag: String, x: Double, floor: Double, sc: Double, mirror: Boolean, squash: Double = 0.0, roll: Double = 0.0) {
+    fun draw(g0: Graphics2D, pose: String, champ: Boolean, tag: String, x: Double, floor: Double, sc: Double, mirror: Boolean, squash: Double = 0.0, roll: Double = 0.0,
+             /** r10c 03 ADV-03-5: the crown leaves this KO'd champion for the challenger (the arena draws it in flight) */ crownLeaves: Boolean = false) {
         val p = if (champ) GOLD else CORAL
         val g = g0.create() as Graphics2D
         try {
@@ -54,7 +55,7 @@ object Brawler {
             g.color = Color(0, 0, 0, 128); g.fill(Ellipse2D.Double(-80 * sc, -11 * sc, 160 * sc, 22 * sc))
             g.scale(if (mirror) -sc else sc, sc)
             if (squash > 0) g.scale(1 + 0.10 * squash, 1 - 0.10 * squash)   // a blow lands: the body squashes and springs back over the tick
-            if (pose == "ko") ko(g, p, champ, tag, mirror, roll) else stand(g, pose, p, champ, tag, mirror)
+            if (pose == "ko") ko(g, p, champ && !crownLeaves, tag, mirror, roll, champ) else stand(g, pose, p, champ, tag, mirror)
         } finally { g.dispose() }
     }
 
@@ -83,6 +84,11 @@ object Brawler {
             if (i == 0) moveTo(cx + r * Math.cos(a), cy + r * Math.sin(a)) else lineTo(cx + r * Math.cos(a), cy + r * Math.sin(a))
         }
         closePath()
+    }
+    /** r10c 03 ADV-03-5: the crown on its own, centred at ([x], [y]) in pixels, [sc] px per unit, turned [deg] degrees */
+    fun crownAt(g0: Graphics2D, x: Double, y: Double, sc: Double, deg: Double) {
+        val g = g0.create() as Graphics2D
+        try { g.translate(x, y); g.scale(sc, sc); g.rotate(Math.toRadians(deg)); crown(g, 0.0, -18.0, 66.0, 36.0, GOLD) } finally { g.dispose() }
     }
     private fun crown(g: Graphics2D, cx: Double, top: Double, w: Double, h: Double, p: Pal) {
         val x0 = cx - w / 2; val x1 = cx + w / 2; val b = top + h
@@ -176,15 +182,16 @@ object Brawler {
     }
 
     // ---------------------------------------------------------------------------------------------------- KO: flat on its back
-    private fun ko(g: Graphics2D, p: Pal, ch: Boolean, tag: String, mirror: Boolean, roll: Double = 0.0) {
-        val L = if (ch) 50.0 else 62.0; val W = if (ch) 160.0 else 118.0; val H = if (ch) 170.0 else 178.0
-        val top = -L - H + 6; val rad = if (ch) 56.0 else 42.0
+    private fun ko(g: Graphics2D, p: Pal, ch: Boolean, tag: String, mirror: Boolean, roll: Double = 0.0, body: Boolean = ch) {
+        // [body]: the champion's build; [ch]: it still has its crown (false while the crown flies to the challenger)
+        val L = if (body) 50.0 else 62.0; val W = if (body) 160.0 else 118.0; val H = if (body) 170.0 else 178.0
+        val top = -L - H + 6; val rad = if (body) 56.0 else 42.0
         val t = g.transform
         g.translate((L + H) / 2, -W / 2 - 4); g.rotate(Math.toRadians(-90.0))
         rotated(g, -30.0, -20.0, -L) { fill(g, rr(-34.0, -L, 28.0, L + 2, 13.0), p.d) }
         rotated(g, -62.0, 22.0, -L) { fill(g, rr(8.0, -L, 28.0, L + 2, 13.0), p.d) }
         g.paint = bodyPaint(p, top, H); g.fill(rr(-W / 2, top, W, H, rad))
-        if (ch) fill(g, rr(-W / 2 - 3, top + H - 52, W + 6, 24.0, 9.0), p.k) else tagText(g, tag, 6.0, top + H - 22, 42f, p.k, mirror)
+        if (body) fill(g, rr(-W / 2 - 3, top + H - 52, W + 6, 24.0, 9.0), p.k) else tagText(g, tag, 6.0, top + H - 22, 42f, p.k, mirror)
         val vx = -W / 2 + 22; val vy = top + 22; val vw = W - 30; val vh = 66.0; val ey = vy + vh / 2
         fill(g, rr(vx, vy, vw, vh, 28.0), INK); xEye(g, vx + vw * .38, ey, 9.0, p.l); xEye(g, vx + vw * .74, ey, 9.0, p.l)
         val glove = ell(W / 2 - 10, top + 120, 28.0, 26.0); fill(g, glove, p.l); line(g, glove, p.d, 4.0)
