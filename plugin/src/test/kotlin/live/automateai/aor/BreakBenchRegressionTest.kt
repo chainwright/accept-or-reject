@@ -51,7 +51,7 @@ class BreakBenchRegressionTest {
         assertFalse("cut inside an escape: $url", Regex("%[0-9A-Fa-f]?$").containsMatchIn(url.substringAfter("&c=").substringBefore("&w=")))
         val c = fragment(url)["c"].orEmpty()
         val code = line.substringBefore("//").trim().replace(Regex("\\s+"), " ")
-        assertTrue("c='$c'", c.isNotEmpty() && code.startsWith(c))
+        assertTrue("c='$c'", c.isNotEmpty() && code.startsWith(Qr.unpack(c)))   // r10 K6: the line travels packed
     }
 
     private fun fakeHome(script: String): File = Files.createTempDirectory("aor-engine-").toFile().apply {

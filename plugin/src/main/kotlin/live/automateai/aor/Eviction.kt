@@ -9,6 +9,10 @@ object Eviction {
     const val STRIKE_MS = 250L      // the old tag alone, then the strike line runs across it
     const val OUT_MS = 550L         // "OUT · LEO · held 4 min" stands until here
     const val TOTAL_MS = 1200L      // the new tag has fully typed in by here
+    /** r10: the end-of-line pill is ~14 px tall on a booth screen, unreadable at 2 m. A banner under the new line repeats the
+     *  beat at [BANNER_SCALE]× the code size and stays [HOLD_MS] after the beat, so the crowd can read who went over whom. */
+    const val HOLD_MS = 2600L
+    const val BANNER_SCALE = 2.0f
 
     enum class Look { OLD, STRUCK, TYPING, DONE }
     data class Frame(val text: String, val look: Look)
@@ -43,6 +47,20 @@ object Eviction {
     fun replaced(fallen: List<Lineage.Fallen>, oldBot: String, line: Int?): Lineage.Fallen? {
         val was = oldBot.split("\n").getOrNull(line ?: -1)?.let(Lineage::key)
         return fallen.firstOrNull { it.code == was } ?: fallen.firstOrNull()
+    }
+
+    /** The banner [t] ms into the beat: left = what happened to the old tag (from the strike on), right = the new tag as typed.
+     *  Null once the hold is over: the banner goes and the code is as it always is. */
+    data class Banner(val old: String, val struck: Boolean, val new: String)
+    fun banner(t: Long, oldTag: String, out: String, newTag: String): Banner? {
+        if (t >= TOTAL_MS + HOLD_MS) return null
+        val f = frame(t, oldTag, out, newTag)
+        val struck = out.startsWith("OUT · ")
+        return when (f.look) {
+            Look.OLD -> Banner(oldTag, false, "")
+            Look.STRUCK -> Banner(out, struck, "")
+            else -> Banner(out, struck, f.text)
+        }
     }
 
     /** What the tag on the new line shows [t] ms into the beat. */

@@ -56,6 +56,9 @@
 // data lives in the URL fragment (#v=..&n=..), which browsers never send to the server
 const q = new URLSearchParams(location.hash.slice(1));
 const get = k => (q.get(k) || '').slice(0, 120);
+// r10 K6: the code line comes packed (Qr.PACK in the plugin) so Junie's whole sentence fits the QR; unpack once
+const UNPACK = { A:" ? 'attack' :", S:" ? 'shield' :", D:" ? 'dodge' :", F:" ? 'forward' :", R:" ? 'retreat' :", n:'me.near && ', e:'enemy.', m:'me.', c:'cooldown', g:'guardBroken', l:' < ', r:' > ', q:" ? '", z:"' :" };
+if (q.get('c')) q.set('c', q.get('c').replace(/~([a-zA-Z])/g, (t, k) => UNPACK[k] ?? t));
 const C = { bg:'#0E0F13', card:'#1A1C22', gold:'#F5C451', coral:'#FF6A5C', ink:'#F2F4F6', muted:'#A2A8B4', band:'#2A2410', line:'#2A2D35',
   keyA:'#4CC38A', keyB:'#8B7CF6' };   // the booth's own A/B keycap colours (ArenaPanel A_KEY / B_KEY), review r8: they changed TV → phone
 // d=yyMMdd: the day it was played (review r8: the card printed the phone's date, false on any later day)

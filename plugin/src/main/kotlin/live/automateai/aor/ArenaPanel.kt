@@ -609,9 +609,12 @@ class ArenaPanel : JPanel() {
         var qrBox: java.awt.Rectangle? = null; var m = 0
         if (img != null) {
             val capH = capHeight(g, px)
-            m = fitModule(img, minOf(r.height - px(6) - capH - px(6), r.width - 2 * px(16)).coerceAtLeast(px(80)))
+            // the caption sits px(8) above the QR, so that gap is reserved too (r10 K6: a shorter link gave a smaller QR version,
+            // the QR filled the rail and the caption rose 1 px out of it)
+            val top = px(6) + capH + px(8)
+            m = fitModule(img, minOf(r.height - top - px(6), r.width - 2 * px(16)).coerceAtLeast(px(80)))
             val side = qrSide(img, m)
-            val qy = r.y + px(6) + capH + ((r.height - px(6) - capH - px(6) - side) / 2).coerceAtLeast(0)
+            val qy = r.y + top + ((r.height - top - px(6) - side) / 2).coerceAtLeast(0)
             val qx = r.x + (r.width - side) / 2
             drawQrModules(g, img, qx, qy, m); qrBox = java.awt.Rectangle(qx, qy, side, side)
             texts += qrCaption to drawCaption(g, qrCaption, r.x + r.width / 2, qy - px(8) - g.fontMetrics.descent, r.x + px(12), r.x + r.width - px(12), px)

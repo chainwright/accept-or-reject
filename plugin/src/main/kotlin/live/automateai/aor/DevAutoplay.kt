@@ -194,6 +194,8 @@ class DevAutoplay : ProjectActivity {
                         if (late > 400) thisLogger().warn("AOR autoplay: evict shot late by ${late - 400} ms")
                         Thread.sleep(maxOf(0L, ev + 400 - System.currentTimeMillis())); shot("evict")
                         Thread.sleep(maxOf(0L, ev + 850 - System.currentTimeMillis())); shot("typing")
+                        // the big banner's hold (Eviction.HOLD_MS): both names on screen together
+                        Thread.sleep(maxOf(0L, ev + Eviction.TOTAL_MS + 1200 - System.currentTimeMillis())); shot("evicthold")
                     }
                     while (InitialsDialog.showing) Thread.sleep(20)
                     Thread.sleep(900); shot("result")

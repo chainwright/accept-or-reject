@@ -51,4 +51,17 @@ class EvictionTest {
         assertEquals(Eviction.Frame("← AMY", Eviction.Look.DONE), f(Eviction.TOTAL_MS))
         assertTrue(Eviction.TOTAL_MS <= 1200)
     }
+
+    @Test fun bannerRepeatsTheBeatBigAndHoldsThenGoes() {
+        val b = { t: Long, out: String -> Eviction.banner(t, "SAM", out, "DAN") }
+        assertEquals(Eviction.Banner("SAM", false, ""), b(0, "OVER · SAM"))
+        // an insert: gold, never struck; a replaced line: struck
+        assertEquals(Eviction.Banner("OVER · SAM", false, ""), b(Eviction.STRIKE_MS, "OVER · SAM"))
+        assertEquals(true, b(Eviction.STRIKE_MS, "OUT · SAM · held 4 min")!!.struck)
+        // the old label stays beside the new tag while it types and through the hold, so both names read together
+        assertEquals(Eviction.Banner("OVER · SAM", false, "← DAN"), b(Eviction.TOTAL_MS, "OVER · SAM"))
+        assertEquals(Eviction.Banner("OVER · SAM", false, "← DAN"), b(Eviction.TOTAL_MS + Eviction.HOLD_MS - 1, "OVER · SAM"))
+        assertEquals(null, b(Eviction.TOTAL_MS + Eviction.HOLD_MS, "OVER · SAM"))
+        assertTrue(Eviction.BANNER_SCALE >= 2f)
+    }
 }

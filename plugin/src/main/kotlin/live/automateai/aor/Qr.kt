@@ -48,8 +48,9 @@ object Qr {
             listOf("c" to code)).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
         // dense code (every & and < is 3 bytes) is shortened by whole characters, never cut inside a %-escape (08.12 bench: head.take(190)
         // left "%2" at the end and the phone showed it raw)
-        var code = line.substringBefore("//").trim().replace(Regex("\\s+"), " ").take(80)
-        while (code.isNotEmpty() && headOf(code).toByteArray().size > MAX_URL) code = code.dropLast(1).trimEnd()
+        var code = pack(line.substringBefore("//").trim().replace(Regex("\\s+"), " ").take(80))
+        // a cut never leaves half a token: a lone "~" at the end would reach the phone raw
+        while (code.isNotEmpty() && headOf(code).toByteArray().size > MAX_URL) code = code.dropLast(1).trimEnd().trimEnd('~')
         val head = headOf(code)
         // ≤ 190 bytes keeps the QR at version 8 (49 modules); a 269-byte link was version 10 and a camera sim lost it at 300 px.
         // Junie's sentence gets what is left, cut at a word; if nothing is left, the card still shows the pick.
@@ -58,6 +59,16 @@ object Qr {
         val w = sentence(why, mark = "...") { (head + "&w=" + enc(it)).toByteArray().size <= MAX_URL }
         return if (w.isEmpty()) head else head + "&w=" + enc(w)
     }
+
+    /** r10 K6: Junie's sentence was cut on 8 of 8 cards because the code line took ~50 of the 190 bytes ("+%26%26+" alone is 8).
+     *  The common pieces of a bot line travel as two-character tokens, which the card page unpacks (card/index.html UNPACK);
+     *  a line that already holds a "~" goes as it is. */
+    val PACK = listOf(" ? 'attack' :" to "~A", " ? 'shield' :" to "~S", " ? 'dodge' :" to "~D", " ? 'forward' :" to "~F",
+        " ? 'retreat' :" to "~R", "me.near && " to "~n", "enemy." to "~e", "me." to "~m", "cooldown" to "~c", "guardBroken" to "~g",
+        " < " to "~l", " > " to "~r", " ? '" to "~q", "' :" to "~z")
+    fun pack(code: String): String = if (code.contains('~')) code else PACK.fold(code) { c, (from, to) -> c.replace(from, to) }
+    fun unpack(code: String): String { val m = PACK.associate { (from, to) -> to[1] to from }
+        return Regex("~([a-zA-Z])").replace(code) { r -> m[r.groupValues[1][0]] ?: r.value } }
 
     /** words that cannot end a cut sentence: "…near and the", "…attack is" read as a misquote (review r9 hound C2) */
     private val DANGLING = setOf("a", "an", "the", "and", "or", "but", "of", "to", "in", "on", "at", "by", "for", "with", "when", "while",

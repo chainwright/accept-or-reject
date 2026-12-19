@@ -64,4 +64,29 @@ module.exports = { move };
         assertTrue("bytes ${u.toByteArray().size}: $u", u.toByteArray().size <= Qr.MAX_URL)
         assertTrue(u, u.contains("&x=123&t=17&c="))
     }
+
+    @Test fun packedCodeUnpacksExactlyAndLeavesJunieRoomForTheWholeSentence() {
+        val lines = listOf("me.near && enemy.cooldown < 2 ? 'shield' :", "me.near && enemy.guardBroken ? 'attack' :",
+            "me.near && me.hp > enemy.hp ? 'attack' :", "me.near ? 'attack' :", "me.hp < 5 && !me.near ? 'retreat' :", "x ~ y ? 'dodge' :")
+        for (l in lines) assertEquals(l, Qr.unpack(Qr.pack(l)))
+        assertEquals("x ~ y ? 'dodge' :", Qr.pack("x ~ y ? 'dodge' :"))   // a line with its own "~" goes as it is
+        // r10 K6: the 8 r10 cards (title, commit, read, date: the longest heads) cut these after 5-7 words; now they go whole
+        val whys = listOf("Shield when near and the enemy attack is ready within two ticks.", "Attack when near and the enemy guard is broken.",
+            "Attack when close and your health exceeds the enemy's.", "Dodge when near and the enemy is ready to strike.")
+        for ((l, w) in lines.zip(whys)) {
+            val url = Qr.card(3, "TOM", "B", w, "    $l // why", "won", 0, 102, "KAI", fired = 33, date = "261218", today = 1, titleToday = 1,
+                lasted = "10.5", commit = "1c2038f", read = "as")
+            assertTrue(url, url.toByteArray().size <= Qr.MAX_URL)
+            assertTrue(url, url.endsWith("&w=" + w.replace(" ", "+").replace("'", "'")))
+            assertEquals(l, Qr.unpack(java.net.URLDecoder.decode(url.substringAfter("&c=").substringBefore("&w="), Charsets.UTF_8)))
+        }
+    }
+
+    @Test fun aCutCodeLineNeverEndsInHalfAToken() {
+        val long = "me.near && enemy.cooldown < 1 && me.cooldown < 1 && enemy.guardBroken && me.hp > enemy.hp && enemy.hp < 9 ? 'attack' :"
+        val url = Qr.card(3, "TOM", "B", "Attack.", long, "won", 0, 102, "KAI", fired = 33, date = "261218", today = 1, titleToday = 1,
+            lasted = "10.5", commit = "1c2038f", read = "as")
+        val c = url.substringAfter("&c=").substringBefore("&w=")
+        assertTrue(url, !c.endsWith("~") && url.toByteArray().size <= Qr.MAX_URL)
+    }
 }

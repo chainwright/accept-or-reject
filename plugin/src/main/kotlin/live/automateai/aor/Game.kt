@@ -242,12 +242,14 @@ class Game(private val project: Project) : Disposable {
     fun statusLine(): String = "${liveChip.text.trim()} · ${junieNote.text.replace("Junie is ", "").trim()}   ${recent.text}"
 
     private var evictTimer: javax.swing.Timer? = null
+    private var evictBanner: com.intellij.openapi.editor.Inlay<*>? = null
     /** When the last eviction beat started (dev autoplay shoots it mid-beat). */
     @Volatile var evictAt = 0L
 
     /** [evict]: the struck tag and its "OUT · LEO · held 4 min" line, when this repaint is a new title (the eviction beat). */
     private fun showChampion(newLine: Int?, evict: Pair<String, String>? = null) {
         evictTimer?.stop(); evictTimer = null
+        evictBanner?.let { if (it.isValid) Disposer.dispose(it) }; evictBanner = null
         val ed = editor
         val credit = ed?.let { lineage.credit(it.document.text) }.orEmpty()
         titleVariants = ChampTitle.variants(champName, credit, reignLine().lowercase()); fitTitle()   // the file name is in the tab now
@@ -275,12 +277,65 @@ class Game(private val project: Project) : Disposable {
     private fun playEviction(ed: Editor, line: Int, oldTag: String, out: String, newTag: String) {
         val tag = EvictTag(oldTag)
         val inlay = ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, tag) ?: return
+        // the same beat, big, in a band under the new line (r10: the pill alone was unreadable at 2 m)
+        val text = ed.document.charsSequence
+        var first = ed.document.getLineStartOffset(line)
+        while (first < ed.document.getLineEndOffset(line) && text[first].isWhitespace()) first++
+        val banner = EvictBanner(Eviction.banner(0, oldTag, out, newTag)!!, ed.offsetToXY(first).x)
+        val band = ed.inlayModel.addBlockElement(ed.document.getLineEndOffset(line), true, false, 0, banner)
+        evictBanner = band
         val start = System.currentTimeMillis(); evictAt = start
+        var logged = false
         evictTimer = javax.swing.Timer(40) {
-            val f = Eviction.frame(System.currentTimeMillis() - start, oldTag, out, newTag)
+            val t = System.currentTimeMillis() - start
+            val f = Eviction.frame(t, oldTag, out, newTag)
             if (f != tag.frame) { tag.frame = f; if (inlay.isValid) inlay.update() }
-            if (f.look == Eviction.Look.DONE || !inlay.isValid) { evictTimer?.stop(); thisLogger().warn("AOR evict: $out → $newTag done in ${System.currentTimeMillis() - start} ms") }
+            if (f.look == Eviction.Look.DONE && !logged) { logged = true; thisLogger().warn("AOR evict: $out → $newTag done in $t ms") }
+            val b = Eviction.banner(t, oldTag, out, newTag)
+            if (b != null && b != banner.now) { banner.now = b; if (band?.isValid == true) band.repaint() }
+            if (b == null || !inlay.isValid) {
+                band?.let { if (it.isValid) Disposer.dispose(it) }; if (evictBanner === band) evictBanner = null
+                evictTimer?.stop()
+            }
         }.apply { start() }
+    }
+
+    /** The eviction beat at [Eviction.BANNER_SCALE]× the code: "OVER · SAM" (gold) or "OUT · SAM" (struck, coral), then
+     *  "← DAN" on the newest tag's coral pill, in a gold-edged band under the new line, from the line's own indent. */
+    private class EvictBanner(var now: Eviction.Banner, private val indentX: Int) : com.intellij.openapi.editor.EditorCustomElementRenderer {
+        private fun font(ed: Editor) = Booth.mono(Font.BOLD, ed.colorsScheme.editorFontSize * Eviction.BANNER_SCALE)
+        override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int = inlay.editor.contentComponent.width.coerceAtLeast(1)
+        override fun calcHeightInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =
+            (inlay.editor.contentComponent.getFontMetrics(font(inlay.editor)).height * 1.5).toInt()
+        override fun paint(inlay: com.intellij.openapi.editor.Inlay<*>, g: java.awt.Graphics, r: java.awt.Rectangle, attrs: TextAttributes) {
+            val g2 = g.create() as java.awt.Graphics2D
+            try {
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+                g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+                g2.color = Color(0x2A2416); g2.fillRect(r.x, r.y + 3, r.width, r.height - 6)
+                g2.color = Booth.GOLD; g2.fillRect(r.x, r.y + 3, 6, r.height - 6)
+                g2.font = font(inlay.editor)
+                val fm = g2.fontMetrics
+                val base = r.y + (r.height + fm.ascent - fm.descent) / 2
+                var x = r.x + maxOf(indentX, 24)
+                val n = now
+                g2.color = when { n.new.isEmpty() && !n.old.contains(" · ") -> Booth.DIM; n.struck -> Booth.CORAL; else -> Booth.GOLD }
+                g2.drawString(n.old, x, base)
+                if (n.struck) {
+                    val name = n.old.removePrefix("OUT · ").substringBefore(" · ")
+                    val x0 = x + fm.stringWidth("OUT · ")
+                    g2.stroke = java.awt.BasicStroke(4f)
+                    val y = base - fm.ascent / 3
+                    g2.drawLine(x0, y, x0 + fm.stringWidth(name), y)
+                }
+                x += fm.stringWidth(n.old) + fm.stringWidth("  ")
+                if (n.new.isNotEmpty()) {
+                    val w = fm.stringWidth(n.new) + 32
+                    g2.color = Booth.CORAL; g2.fillRoundRect(x, r.y + 8, w, r.height - 16, 14, 14)
+                    g2.color = Booth.STAGE; g2.drawString(n.new, x + 16, base)
+                }
+            } finally { g2.dispose() }
+        }
     }
 
     /** The tag during the eviction beat: old tag on its own pill, struck in red with the OUT line, then the new tag typing in gold. */
