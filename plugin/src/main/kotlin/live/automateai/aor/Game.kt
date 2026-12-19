@@ -637,6 +637,7 @@ class Game(private val project: Project) : Disposable {
                         foughtOn = foughtAt.atZone(java.time.ZoneId.systemDefault()).toLocalDate())
                     if (!r.challengerWon) o.lesson = HabitCopy.lesson(champName, if (choice == 2) offer.winA else offer.winB,
                         if (choice == 2) offer.condA else offer.condB, if (choice == 2) offer.tagA else offer.tagB).orEmpty()
+                    if (!r.challengerWon) o.lessonCode = HabitCopy.lessonCode(if (choice == 2) offer.winA else offer.winB, if (choice == 2) offer.condA else offer.condB)
                     outcome = o
                     showOutcome(o)
                     tallArena(true)   // room for the visitor's QR at 6 px per module (review r7 change 2)

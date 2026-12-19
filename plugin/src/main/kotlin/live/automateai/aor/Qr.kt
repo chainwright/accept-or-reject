@@ -28,7 +28,7 @@ object Qr {
     const val MAX_URL = 190
     /** [source] AUTO: the arena wrote the pair, not Junie; the card must not say "Junie wrote it" (08.12 bench, offline booth). */
     fun card(visitor: Int, tag: String, letter: String, why: String, line: String, outcome: String, champHp: Int, challHp: Int, rival: String, source: String = "LIVE",
-             fired: Int = -1, date: String = "", today: Int = -1, titleToday: Int = -1, dealt: Int = -1, lasted: String = "", commit: String = "", strip: String = "", read: String = ""): String {
+             fired: Int = -1, date: String = "", today: Int = -1, titleToday: Int = -1, dealt: Int = -1, lasted: String = "", commit: String = "", strip: String = "", read: String = "", lesson: String = ""): String {
         // encode only what would break the fragment; ' ( ) ? : , stay literal, so the QR stays ~200 bytes (full URL-encoding made it 250).
         // By code point: one UTF-16 half of an emoji encoded alone became "?" on the phone (08.12 bench).
         fun enc(s: String) = buildString { s.codePoints().forEach { cp -> val ch = String(Character.toChars(cp)); append(when {
@@ -45,6 +45,8 @@ object Qr {
             (if (commit.isNotEmpty()) listOf("h" to commit.take(7)) else emptyList()) +
             // READ THE CHAMP on the phone card: "as" = the champion swings, you shield (HabitCopy.code), before the sentence budget
             (if (Regex("[adsfri]{2}").matches(read)) listOf("a" to read) else emptyList()) +
+            // r10b ADV-03-1: on a loss, the read that wins in 3 characters (HabitCopy.lessonCode), before the sentence budget
+            (if (Regex("[adsfri][a-zA-Z][0-5]").matches(lesson)) listOf("e" to lesson) else emptyList()) +
             listOf("c" to code)).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
         // dense code (every & and < is 3 bytes) is shortened by whole characters, never cut inside a %-escape (08.12 bench: head.take(190)
         // left "%2" at the end and the phone showed it raw)

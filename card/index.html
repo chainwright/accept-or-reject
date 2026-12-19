@@ -114,6 +114,10 @@ function ability(code, foeName) {
 }
 // a= (2 letters, HabitCopy.code): the champion's move, then the fan's answer
 const ACT = { a:'attack', d:'dodge', s:'shield', f:'forward', r:'retreat', i:'idle' };
+// e= condition letters, the same table as HabitCopy.CONDS ({R} = the champion's name)
+const LESSON = { k:'{R} CAN HIT', K:"{R} CAN'T HIT", y:'YOU CAN HIT', Y:"YOU CAN'T HIT", a:'{R} IS ABOUT TO HIT', u:"YOU'RE ABOUT TO HIT",
+  d:'{R} CAN DODGE', D:"{R} CAN'T DODGE", o:'YOU CAN DODGE', O:"YOU CAN'T DODGE", h:"YOU'RE HURT", H:'{R} IS HURT', f:"YOU'RE FRESH",
+  F:'{R} IS FRESH', b:"{R}'S GUARD IS BROKEN", g:"{R}'S GUARD HOLDS", c:'ANY TIME UP CLOSE' };
 const THEY = { attack:'SWINGS', dodge:'DODGES', shield:'SHIELDS', forward:'STEPS IN', retreat:'BACKS OFF', idle:'WAITS' };
 
 // the two fighters as an image: the fan's coral bot in the move their line makes, the gold champion knocked back on a title
@@ -248,6 +252,13 @@ async function draw() {
     const line = read ? rival.toUpperCase() + ' ' + THEY[ACT[read[0]]] + ' → YOU ' + MOVE[ACT[read[1]]] : 'YOU ACCEPTED ' + k;
     ctx.fillStyle = C.muted; ctx.font = '800 28px JBM, monospace'; ctx.fillText(head, P + s + 28, ky + 30);
     ctx.fillStyle = C.ink; fit(ctx, line, W - 2 * P - s - 28, 36, 24, 800); ctx.fillText(line, P + s + 28, ky + 74);
+  }
+  // r10b ADV-03-1: on a loss, the read that wins (e= move + condition + wins of 5; HabitCopy.lessonCode)
+  const e = /^[adsfri][a-zA-Z][0-5]$/.test(get('e')) ? get('e') : '';
+  if (e && o !== 'won' && LESSON[e[1]]) {
+    const R = rival.toUpperCase().slice(0, 6), w = LESSON[e[1]].replace('{R}', R);
+    const t = 'WINNING READ · ' + MOVE[ACT[e[0]]] + (w.startsWith('ANY TIME') ? ' ' : ' WHEN ') + w + ' · ' + e[2] + '/5';
+    ctx.fillStyle = C.gold; fit(ctx, t, W - 2 * P, 30, 20, 800); ctx.fillText(t, P, H - 96);
   }
 
   // footer: who wrote it, who picked it, where and when (the date from the link; without it, no date rather than a wrong one)

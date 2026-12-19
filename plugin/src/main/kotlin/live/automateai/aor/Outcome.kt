@@ -83,6 +83,8 @@ class Outcome(
 
     /** r10b: set by Game on a loss when the other change won most of its tests (HabitCopy.lesson) */
     var lesson = ""
+    /** the same, 3 characters for the phone card (HabitCopy.lessonCode) */
+    var lessonCode = ""
 
     fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> if (doubleKo) "DOUBLE KO" else "CHALLENGED" }
 
@@ -91,7 +93,7 @@ class Outcome(
     /** The QR payload: the visitor's card (tag, their pick, the outcome for them). */
     /** the title's commit in the booth's git (short hash), once BoothGit has made it; empty on a defence or with no git */
     var commit = ""
-    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, dealt = dealt, lasted = secs, commit = commit, strip = strip, read = HabitCopy.code(habitTag), date =
+    fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, dealt = dealt, lasted = secs, commit = commit, strip = strip, read = HabitCopy.code(habitTag), lesson = lessonCode, date =
         foughtOn.format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")))
 
     /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */
