@@ -400,6 +400,7 @@ class Game(private val project: Project) : Disposable {
         }.apply { start() }
         val out = File(work, "next")
         val champCopy = File(work, "champion_for_next.js").also { it.writeText(championText) }
+        arena.stepTwo = "YOU ACCEPT ONE"   // the moves of the pair that was, not the one being written
         next = CompletableFuture.supplyAsync {
             runCatching { Engine.preparePair(home, champCopy, lastFight, out, defenses) }.onFailure { thisLogger().warn("AOR lane failed", it) }.getOrNull()
         }.whenComplete { offer, _ ->
@@ -408,6 +409,7 @@ class Game(private val project: Project) : Disposable {
                 renderSession()
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
                 else { arena.stepOne = if (offer.source == "LIVE" || offer.source == "CACHED") "JUNIE WRITES 2 CHANGES" else "THE ARENA WRITES 2 CHANGES"
+                       arena.stepTwo = HabitCopy.stepTwo(offer.condA, offer.condB, offer.tagA, offer.tagB)
                        liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
                        junieNote.text = when (offer.source) {   // say where the pair came from (review r5: CACHED pairs said "Junie took 8 s")
                            "LIVE" -> "Next pair ready · Junie wrote it live, written and tested in ${"%.0f".format(offer.secs)} s"

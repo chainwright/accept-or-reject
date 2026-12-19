@@ -31,6 +31,15 @@ object HabitCopy {
         }
     }
 
+    /** Step 2 of the ready strip once the pair is known: "A DODGE OR B SWING", from the conditions' actions or the tags; the
+     *  plain "YOU ACCEPT ONE" when there is no move for either side or both do the same. */
+    fun stepTwo(condA: String?, condB: String?, tagA: String?, tagB: String?): String {
+        fun act(cond: String?, tag: String?) = cond?.substringAfter('|', "")?.takeIf { it.isNotBlank() }
+            ?: tag?.let { Regex(": YOU (.+)$").find(it)?.groupValues?.get(1) }
+        val a = act(condA, tagA); val b = act(condB, tagB)
+        return if (a == null || b == null || a == b) "YOU ACCEPT ONE" else "A $a OR B $b"
+    }
+
     /** The visitor card's top line: "WHEN KAI SWINGS: YOU SHIELD" → "A · YOU SHIELD WHEN KAI SWINGS". The verdict under it
      *  ("LEO WON") then reads as the because (IDE run 6: the banner's because line sat behind the result cards). */
     fun label(letter: String, tag: String?): String? {

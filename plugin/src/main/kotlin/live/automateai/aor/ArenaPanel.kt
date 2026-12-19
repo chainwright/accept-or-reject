@@ -309,6 +309,9 @@ class ArenaPanel : JPanel() {
     private var bannerKeys = false
     /** Step 1 of the ready strip says who wrote the pair: an offline booth runs on the arena's own changes (r10b hound S3). */
     var stepOne = "JUNIE WRITES 2 CHANGES"
+    /** r10b 03 ADV-03-3: once the pair is ready, step 2 names the two moves ("A DODGE OR B SWING"): the cold test could not
+     *  tell what A and B are on the ready screen (only code at ~20 px in the side pane). */
+    var stepTwo = "YOU ACCEPT ONE"
     fun setBanner(text: String, subline: String = "", color: Color = Booth.TEXT, line: String = "", keys: Boolean = false) {
         banner = text; sub = subline; bannerColor = color; bannerLine = line; bannerAge = 0; bannerKeys = keys; repaint()
     }
@@ -675,7 +678,7 @@ class ArenaPanel : JPanel() {
         g.drawString(sub, cx - sw / 2, sy)
         val subBox = java.awt.Rectangle(cx - sw / 2, sy - g.fontMetrics.ascent, sw, g.fontMetrics.ascent + g.fontMetrics.descent)
         // review r8 ADV-02-2/03-5 + team brief: how a round goes, in three steps, before anyone presses
-        val steps = listOf("1" to stepOne, "2" to "YOU ACCEPT ONE", "3" to "THE BOTS FIGHT · HANDS OFF")
+        val steps = listOf("1" to stepOne, "2" to stepTwo, "3" to "THE BOTS FIGHT · HANDS OFF")
         var ss = 28
         fun stripW(): Int { g.font = Booth.mono(Font.BOLD, px(ss).toFloat()); val fm = g.fontMetrics
             return steps.sumOf { fm.stringWidth(it.first) + px(14) + fm.stringWidth(it.second) } + 2 * fm.stringWidth("   →   ") }
@@ -937,7 +940,7 @@ class ArenaPanel : JPanel() {
             subFont(g, sub, subW, px(38), px(22)); g.color = Booth.MUTED
             center(sub, ay + ah / 2 + px(if (bannerLine.isEmpty()) 64 else 10))
             if (bannerKeys && bannerLine.isEmpty()) {   // review r8 ADV-02-2/03-5 + team brief: how a round goes, in three steps, before anyone presses
-                val steps = listOf("1" to stepOne, "2" to "YOU ACCEPT ONE", "3" to "THE BOTS FIGHT · HANDS OFF")
+                val steps = listOf("1" to stepOne, "2" to stepTwo, "3" to "THE BOTS FIGHT · HANDS OFF")
                 var size = 28
                 fun stripW(): Int { g.font = Booth.mono(Font.BOLD, px(size).toFloat()); val fm = g.fontMetrics
                     return steps.sumOf { fm.stringWidth(it.first) + px(14) + fm.stringWidth(it.second) } + 2 * fm.stringWidth("   →   ") }

@@ -30,6 +30,7 @@ class ReadyLayoutTest {
         if (state != "first") { qrCaption = o.caption(); qr = Qr.of(o.cardUrl()) }
         if (state == "corner") { card = o.championCard(); pick = o.pickCard() }
         setBanner("BEAT AMY", sub, keys = true)
+        stepTwo = "A BACK OFF OR B STEP IN"   // the longest pair of moves (r10b ADV-03-3)
         if (state == "corner") cardToCorner()
         age(this)
     }

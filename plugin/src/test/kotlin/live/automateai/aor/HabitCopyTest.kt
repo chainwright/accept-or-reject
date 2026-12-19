@@ -48,4 +48,11 @@ class HabitCopyTest {
         assertEquals("both beat BEN in tests", HabitCopy.stake("BEN", false, 1.0, 0.8))
         assertEquals("both tried 5× on BEN", HabitCopy.stake("BEN", false, null, null))
     }
+
+    @Test fun stepTwoNamesTheTwoMovesWhenTheyDiffer() {
+        assertEquals("A DODGE OR B SWING", HabitCopy.stepTwo("{who} CAN HIT|DODGE", "YOU CAN HIT|SWING", null, null))
+        assertEquals("A SHIELD OR B DODGE", HabitCopy.stepTwo(null, null, "WHEN {who} SWINGS: YOU SHIELD", "WHEN {who} SWINGS: YOU DODGE"))
+        assertEquals("YOU ACCEPT ONE", HabitCopy.stepTwo("{who} CAN HIT|SWING", "YOU CAN HIT|SWING", null, null))
+        assertEquals("YOU ACCEPT ONE", HabitCopy.stepTwo(null, null, null, null))
+    }
 }
