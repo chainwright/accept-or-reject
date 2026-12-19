@@ -71,6 +71,8 @@ class ArenaPanel : JPanel() {
     /** a KO holds the fallen pose 0.9 s before the result, while the champion's crown rolls away (review r8 WOW: the KO is the thumbnail) */
     private var koAt = 0L
     private val KO_MS = 900L
+    /** a title on points (no KO): the same 0.9-s beat, the crown lifts off the standing champion and lands on the challenger */
+    private var passAt = 0L
     private data class Spark(var x: Double, var y: Double, var vx: Double, var vy: Double, var life: Int, val c: Color)
     private val sparks = ArrayList<Spark>()
     private var lastXa = 0; private var lastXb = 0; private var lastFloor = 0; private var lastBlock = 0; private var lastSc = 1.0
@@ -221,13 +223,14 @@ class ArenaPanel : JPanel() {
             val done = { if (replay != null) { replay = null; glideMs = 100.0; i = -1; then() } }   // i = -1: the old fight must not lend its hp and clock to the ready header (shots22/15: 72/57, 0.0 OF 20 S)
             if (fight.reason == "ko") { flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis(); Sfx.play(Sfx.Kind.KO)
                 Timer(KO_MS.toInt()) { koAt = 0L; done() }.apply { isRepeats = false; start() } }
+            else if (fight.challengerWon) { passAt = System.currentTimeMillis(); Timer(KO_MS.toInt()) { passAt = 0L; done() }.apply { isRepeats = false; start() } }
             else done()
         }.also { it.start() }
         repaint()
     }
     private var held = 0
     private val HABIT_HOLDS = 6
-    fun stopReplay() { if (replay != null) i = -1; replay?.stop(); replay = null; glideMs = 100.0; koAt = 0L }
+    fun stopReplay() { if (replay != null) i = -1; replay?.stop(); replay = null; glideMs = 100.0; koAt = 0L; passAt = 0L }
     /** how long a position glides from one tick to the next: one tick (100 ms live, 50 ms in the 2× replay) */
     private var glideMs = 100.0
     /** who fought in the replay: the header already names the new champion (09.12 shots20/09: the crowned gold one was still KAI) */
@@ -361,6 +364,8 @@ class ArenaPanel : JPanel() {
                 if (fight.reason == "ko") {
                     flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis(); Sfx.play(Sfx.Kind.KO)
                     Timer(KO_MS.toInt()) { koAt = 0L; onDone() }.apply { isRepeats = false; start() }
+                } else if (fight.challengerWon) { passAt = System.currentTimeMillis()
+                    Timer(KO_MS.toInt()) { passAt = 0L; onDone() }.apply { isRepeats = false; start() }
                 } else onDone()
             }
         }.also { it.start() }
@@ -832,7 +837,7 @@ class ArenaPanel : JPanel() {
         if (t != null) { trailA = max(t.ahp.toDouble(), trailA - 1.6); trailB = max(t.bhp.toDouble(), trailB - 1.6) }
         val it = sparks.iterator()
         while (it.hasNext()) { val s = it.next(); s.x += s.vx; s.y += s.vy; s.vy += 0.6; s.vx *= 0.96; s.life--; if (s.life <= 0) it.remove() }
-        val gliding = t != null && banner.isEmpty() && (System.currentTimeMillis() - tickAt < 140 || koAt > 0)
+        val gliding = t != null && banner.isEmpty() && (System.currentTimeMillis() - tickAt < 140 || koAt > 0 || passAt > 0)
         if (gliding || shake > 0.3 || flash > 0.02 || sparks.isNotEmpty() || popFrames < 20 || bannerAge < 60 || (t != null && i >= 150)) repaint()
     }
 
@@ -1010,13 +1015,18 @@ class ArenaPanel : JPanel() {
         val poseA = if (acts.ahp <= 0) "ko" else if (hurt('0')) "hit" else Brawler.pose(acts.aact)
         val poseB = if (acts.bhp <= 0) "ko" else if (hurt('1')) "hit" else Brawler.pose(acts.bact)
         val roll = if (koAt > 0) ((System.currentTimeMillis() - koAt).toDouble() / KO_MS).coerceIn(0.0, 1.0) else 0.0
-        // r10c 03 ADV-03-5: a title by KO, the crown arcs from the fallen champion to the challenger's head over the KO hold and stays there
-        val pass = koAt > 0 && poseA == "ko" && poseB != "ko"
+        // r10c 03 ADV-03-5: a title by KO, the crown arcs from the fallen champion to the challenger's head over the KO hold and stays there;
+        // a title on points does the same from the standing champion's head (19.12: on points the crown never moved)
+        val ko = koAt > 0 && poseA == "ko" && poseB != "ko"
+        val onPoints = passAt > 0 && poseA != "ko" && poseB != "ko"
+        val pass = ko || onPoints
+        val flight = if (onPoints) ((System.currentTimeMillis() - passAt).toDouble() / KO_MS).coerceIn(0.0, 1.0) else roll
         fighter(g, xa, floorY, block, fsc, Booth.GOLD, acts.aact, poseA, left = true, s = s, squash = if (poseA == "hit") 1 - glide else 0.0, roll = roll, crownLeaves = pass)
-        fighter(g, xb, floorY, block, fsc, Booth.CORAL, acts.bact, poseB, left = false, s = s, squash = if (poseB == "hit") 1 - glide else 0.0)
+        fighter(g, xb, floorY, block, fsc, Booth.CORAL, acts.bact, poseB, left = false, s = s, squash = if (poseB == "hit") 1 - glide else 0.0,
+            antenna = !(pass && flight > 0.8))   // the crown lands where the antenna stands
         if (pass) {
-            val e = 1 - (1 - roll) * (1 - roll) * (1 - roll)   // ease-out
-            val x0 = xa + block / 2.0 + 150 * fsc; val y0 = floorY - 90 * fsc
+            val e = 1 - (1 - flight) * (1 - flight) * (1 - flight)   // ease-out
+            val x0 = xa + block / 2.0 + (if (onPoints) 0.0 else 150 * fsc); val y0 = floorY - (if (onPoints) (Brawler.HEIGHT - 22) * fsc else 90 * fsc)
             val x1 = xb + block / 2.0; val y1 = floorY - (Brawler.HEIGHT - 22) * fsc
             val cx = x0 + (x1 - x0) * e; val cy = y0 + (y1 - y0) * e - Math.sin(Math.PI * e) * 160 * fsc
             Brawler.crownAt(g, cx, cy, fsc * (1.0 + 0.35 * Math.sin(Math.PI * e)), 26.0 * (1 - e) + 8.0 * e)
@@ -1099,9 +1109,9 @@ class ArenaPanel : JPanel() {
     }
 
     /** One brawler with its action word beside it. [x] is the left of its [block]-wide slot, [floor] its feet. */
-    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double, squash: Double = 0.0, roll: Double = 0.0, crownLeaves: Boolean = false) {
+    private fun fighter(g: Graphics2D, x: Int, floor: Int, block: Int, fsc: Double, c: Color, act: String, pose: String, left: Boolean, s: Double, squash: Double = 0.0, roll: Double = 0.0, crownLeaves: Boolean = false, antenna: Boolean = true) {
         val feet = x + block / 2.0
-        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left, squash = squash, roll = roll, crownLeaves = crownLeaves)
+        Brawler.draw(g, pose, champ = left, tag = if (left) "" else challJersey, x = feet, floor = floor.toDouble(), sc = fsc, mirror = !left, squash = squash, roll = roll, crownLeaves = crownLeaves, antenna = antenna)
         if (pose == "ko") return
         val word = act.uppercase()
         g.font = Booth.mono(Font.BOLD, (48 * s).toFloat()); g.color = c

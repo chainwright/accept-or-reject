@@ -41,7 +41,8 @@ object Brawler {
      * The tag on the challenger's jersey is never mirrored.
      */
     fun draw(g0: Graphics2D, pose: String, champ: Boolean, tag: String, x: Double, floor: Double, sc: Double, mirror: Boolean, squash: Double = 0.0, roll: Double = 0.0,
-             /** r10c 03 ADV-03-5: the crown leaves this KO'd champion for the challenger (the arena draws it in flight) */ crownLeaves: Boolean = false) {
+             /** r10c 03 ADV-03-5: the crown leaves this champion (KO'd, or standing on a title on points) for the challenger (the arena draws it in flight) */ crownLeaves: Boolean = false,
+             /** the challenger under a landing crown: no antenna poking through it */ antenna: Boolean = true) {
         val p = if (champ) GOLD else CORAL
         val g = g0.create() as Graphics2D
         try {
@@ -55,7 +56,7 @@ object Brawler {
             g.color = Color(0, 0, 0, 128); g.fill(Ellipse2D.Double(-80 * sc, -11 * sc, 160 * sc, 22 * sc))
             g.scale(if (mirror) -sc else sc, sc)
             if (squash > 0) g.scale(1 + 0.10 * squash, 1 - 0.10 * squash)   // a blow lands: the body squashes and springs back over the tick
-            if (pose == "ko") ko(g, p, champ && !crownLeaves, tag, mirror, roll, champ) else stand(g, pose, p, champ, tag, mirror)
+            if (pose == "ko") ko(g, p, champ && !crownLeaves, tag, mirror, roll, champ) else stand(g, pose, p, champ, tag, mirror, crowned = champ && !crownLeaves, antenna = antenna)
         } finally { g.dispose() }
     }
 
@@ -113,7 +114,7 @@ object Brawler {
         LinearGradientPaint(0f, top.toFloat(), 0f, (top + h).toFloat(), floatArrayOf(0f, .35f, 1f), arrayOf(p.l, p.c, p.d))
 
     // ---------------------------------------------------------------------------------------------------- standing poses
-    private fun stand(g: Graphics2D, pose: String, p: Pal, ch: Boolean, tag: String, mirror: Boolean) {
+    private fun stand(g: Graphics2D, pose: String, p: Pal, ch: Boolean, tag: String, mirror: Boolean, crowned: Boolean = ch, antenna: Boolean = true) {
         val L = if (ch) 50.0 else 62.0; val W = if (ch) 160.0 else 118.0; val H = if (ch) 170.0 else 178.0
         val top = -L - H + 6; val rad = if (ch) 56.0 else 42.0
         val lean = when (pose) { "forward" -> 8.0; "retreat" -> -8.0; "attack" -> 12.0; "shield" -> -2.0; "dodge" -> -20.0; "hit" -> -15.0; else -> 0.0 }
@@ -160,8 +161,8 @@ object Brawler {
                 "shield" -> { fill(g, rr(ex1 - 11, ey - 3, 22.0, 8.0, 4.0), p.l); fill(g, rr(ex2 - 11, ey - 3, 22.0, 8.0, 4.0), p.l) }
                 else -> { val look = if (pose == "dodge") 5.0 else 0.0; fill(g, ell(ex1 + look, ey, 10.0, 14.0), p.l); fill(g, ell(ex2 + look, ey, 10.0, 14.0), p.l) }
             }
-            if (ch) rotated(g, if (pose == "hit") -24.0 else -8.0, 0.0, top) { crown(g, -4.0, top - 34, 66.0, 36.0, p) }
-            else { fill(g, rr(-W / 2 + 30, top - 30, 6.0, 32.0, 3.0), p.d); fill(g, ell(-W / 2 + 33, top - 34, 9.0, 9.0), p.l) }
+            if (crowned) rotated(g, if (pose == "hit") -24.0 else -8.0, 0.0, top) { crown(g, -4.0, top - 34, 66.0, 36.0, p) }
+            else if (!ch && antenna) { fill(g, rr(-W / 2 + 30, top - 30, 6.0, 32.0, 3.0), p.d); fill(g, ell(-W / 2 + 33, top - 34, 9.0, 9.0), p.l) }
             glove(gl[2], gl[3], false)
             if (pose == "shield") {
                 val a = GeneralPath(); a.moveTo(W / 2 + 56, top - 6); a.quadTo(W / 2 + 92, top + H / 2, W / 2 + 56, top + H + 30); line(g, a, p.c, 9.0, .9f)

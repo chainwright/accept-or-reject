@@ -11,16 +11,17 @@ import javax.swing.SwingUtilities
 class CrownPassTest {
     private fun tick(n: Int) = Tick(4.0, if (n >= 40) 0 else 150 - n * 3, "attack", 6.0, 100, "attack", emptyList(), "5:attack", "5:attack")
 
-    private fun frame(rollMs: Long): BufferedImage {
+    private fun frame(rollMs: Long, onPoints: Boolean = false): BufferedImage {
         ResultCardFitTest.family
         val p = ArenaPanel(); p.setSize(1834, 520)
-        SwingUtilities.invokeAndWait { p.play(FightResult("challenger", "ko", 0, 100, (0..40).map(::tick)), "KAI", "", "KIM", "") {} }
+        SwingUtilities.invokeAndWait { p.play(FightResult("challenger", if (onPoints) "time" else "ko", if (onPoints) 40 else 0, 100,
+            (0..40).map { if (onPoints) tick(it).copy(ahp = 40) else tick(it) }), "KAI", "", "KIM", "") {} }
         SwingUtilities.invokeAndWait { ArenaPanel::class.java.getDeclaredField("timer").apply { isAccessible = true }.get(p)?.let { (it as javax.swing.Timer).stop() } }
         ArenaPanel::class.java.getDeclaredField("i").apply { isAccessible = true }.setInt(p, 40)
-        ArenaPanel::class.java.getDeclaredField("koAt").apply { isAccessible = true }.setLong(p, System.currentTimeMillis() - rollMs)
+        ArenaPanel::class.java.getDeclaredField(if (onPoints) "passAt" else "koAt").apply { isAccessible = true }.setLong(p, System.currentTimeMillis() - rollMs)
         val img = BufferedImage(p.width, p.height, BufferedImage.TYPE_INT_RGB)
         val g = img.createGraphics(); p.paint(g); g.dispose()
-        (System.getenv("AOR_TEST_SHOTS")?.let(::File) ?: File("build/aor-test-shots").takeIf { it.isDirectory })?.let { d -> d.mkdirs(); ImageIO.write(img, "png", File(d, "crown_$rollMs.png")) }
+        (System.getenv("AOR_TEST_SHOTS")?.let(::File) ?: File("build/aor-test-shots").takeIf { it.isDirectory })?.let { d -> d.mkdirs(); ImageIO.write(img, "png", File(d, "crown_${if (onPoints) "pts_" else ""}$rollMs.png")) }
         return img
     }
 
@@ -37,5 +38,11 @@ class CrownPassTest {
     @Test fun theCrownEndsOnTheChallenger() {
         val start = goldRight(frame(0)); val end = goldRight(frame(890))
         assertTrue("crown on the challenger's side at the end of the KO hold ($start → $end)", end > start + 150)
+    }
+
+    /** 19.12: a title on points (no KO) left the crown on the standing champion; now it lifts off and lands on the challenger too */
+    @Test fun onPointsTheCrownAlsoEndsOnTheChallenger() {
+        val start = goldRight(frame(0, onPoints = true)); val end = goldRight(frame(890, onPoints = true))
+        assertTrue("crown on the challenger's side at the end of the points beat ($start → $end)", end > start + 150)
     }
 }
