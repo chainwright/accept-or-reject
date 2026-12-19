@@ -115,7 +115,7 @@ const THEY = { attack:'SWINGS', dodge:'DODGES', shield:'SHIELDS', forward:'STEPS
 function art(won, stand, mine, theirs, myAct, tag) {
   const AW = W - 2 * P, AH = 400, floor = AH - 36, sc = 1.04;
   let me = myAct || 'attack', champ = 'hit';
-  if (!won && !stand) { me = mine === 0 ? 'ko' : 'hit'; champ = 'attack'; }
+  if (!won && !stand) { me = mine === 0 ? 'ko' : 'hit'; champ = theirs === 0 ? 'ko' : 'attack'; }   // a double KO: both down
   else if (stand) champ = 'shield';
   else if (theirs === 0) champ = 'ko';
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
@@ -136,8 +136,11 @@ async function draw() {
   const won = o === 'won', stand = o === 'standoff';
   const byArena = get('j') === '0';   // an AUTO pair: the arena wrote it, not Junie (offline booth)
   const dealt = parseInt(get('g'), 10), tday = parseInt(get('t'), 10), xday = parseInt(get('x'), 10);
-  // frame tier (R03 §phone): gold for a title, silver for 100+ damage, plain otherwise
-  const tier = !has ? 'plain' : won ? 'gold' : dealt >= 100 ? 'silver' : 'plain';
+  const doubleKo = !won && !stand && mine === 0 && theirs === 0;
+  // frame tier (R03 §phone): gold for a title; silver when the title was one hit away (a hit is 10 HP, arena.js HIT) or a double KO.
+  // Not "100+ damage": in the 18.12 live runs 7 of 9 losers dealt 130–150, so that silver went to nearly everyone (fresh-eyes review).
+  const close = !won && !stand && (doubleKo || (theirs > 0 && theirs <= 10));
+  const tier = !has ? 'plain' : won ? 'gold' : close ? 'silver' : 'plain';
   const accent = won ? C.gold : stand ? C.muted : C.coral;
 
   // the frame and the card inside it
@@ -148,16 +151,16 @@ async function draw() {
   ctx.fillStyle = C.card; rr(ctx, 18, 18, W - 36, H - 36, 30); ctx.fill();
 
   // header
-  ctx.font = '800 28px JBM, monospace'; ctx.fillStyle = C.muted;
-  ctx.fillText('ACCEPT OR REJECT · CLOUD9 × JETBRAINS', P, 86);   // review r8 ADV-02-3: the event band at the top
-  const nth = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'TH' : ['TH', 'ST', 'ND', 'RD'][n % 10] || 'TH');
-  const no = won && tday > 0 ? 'TITLE #' + tday : xday > 0 ? '#' + xday : '';
-  if (no) { ctx.fillStyle = tier === 'plain' ? C.muted : FR[1]; ctx.fillText(no, W - P - ctx.measureText(no).width, 86); }
+  ctx.font = '800 30px JBM, monospace'; ctx.fillStyle = C.muted;
+  ctx.fillText('ACCEPT OR REJECT', P, 86);   // the event moved to the footer: at 32 px both did not fit one line   // review r8 ADV-02-3: the event band at the top
+  const no = won && tday > 0 ? 'TITLE #' + tday + ' TODAY' : xday > 0 ? 'FAN #' + xday + ' TODAY' : '';
+  if (no) { ctx.fillStyle = tier === 'gold' ? C.gold : C.muted; ctx.fillText(no, W - P - ctx.measureText(no).width, 86); }
 
   // the art window
   const AX = P, AY = 112, AW = W - 2 * P, AH = 400;
   const sg = ctx.createLinearGradient(0, AY, 0, AY + AH); sg.addColorStop(0, '#23262E'); sg.addColorStop(1, '#121318');
   ctx.save(); rr(ctx, AX, AY, AW, AH, 24); ctx.fillStyle = sg; ctx.fill(); ctx.clip();
+  if (!has) { const im = await art(false, true, 1, 1, 'idle', ''); if (im) ctx.drawImage(im, AX, AY, AW, AH); }
   if (has) {
     const read = /^[adsfri]{2}$/.test(get('a')) ? get('a') : '';
     const myAct = read ? ACT[read[1]] : (/'(attack|shield|dodge|forward|retreat)'/.exec(get('c')) || [])[1];
@@ -173,40 +176,43 @@ async function draw() {
   }
 
   // the tag, big, and the tier word on its baseline
-  const tierWord = won ? 'CHAMPION' : tier === 'silver' ? 'HEAVY HITTER' : 'CHALLENGER';
-  ctx.font = '800 30px JBM, monospace'; const tw = ctx.measureText(tierWord).width;
+  const tierWord = won ? 'CHAMPION' : doubleKo ? 'DOUBLE KO' : close ? 'ONE HIT AWAY' : 'CHALLENGER';
+  ctx.font = '800 38px JBM, monospace'; const tw = ctx.measureText(tierWord).width;
   ctx.fillStyle = C.gold; const ts = fit(ctx, tag, W - 2 * P - tw - 40, 150, 90, 800);
   let y = AY + AH + 22 + ts * 0.76;
   ctx.fillText(tag, P, y);
-  ctx.font = '800 30px JBM, monospace'; ctx.fillStyle = tier === 'plain' ? C.muted : FR[1]; ctx.fillText(tierWord, W - P - tw, y);
+  ctx.font = '800 38px JBM, monospace'; ctx.fillStyle = tier === 'gold' ? C.gold : tier === 'silver' ? '#E6EAF0' : C.muted; ctx.fillText(tierWord, W - P - tw, y);
 
   // the verdict: a loss is never framed as "you lost" (our user-first notes); a double KO goes to the champion (review r9)
-  const doubleKo = !won && !stand && mine === 0 && theirs === 0;
-  const verdict = won ? 'TOOK THE TITLE FROM ' + rival.toUpperCase() + (tday > 0 ? ' · ' + nth(tday) + ' TODAY' : '') : stand ? 'STANDOFF · ' + rival.toUpperCase() + ' HOLDS'
+  const verdict = won ? 'TOOK THE TITLE FROM ' + rival.toUpperCase() : stand ? 'TIME! THE TIE GOES TO ' + rival.toUpperCase()
     : doubleKo ? 'DOUBLE KO · ' + rival.toUpperCase() + ' KEEPS THE TITLE'
     : dealt > 0 ? 'DEALT ' + dealt + ' DAMAGE · ' + rival.toUpperCase() + ' HELD ON'
     : (Number.isFinite(theirs) ? rival.toUpperCase() + ' HELD ON WITH ' + theirs + ' HP' : 'CHALLENGED ' + rival.toUpperCase());
-  y += 58; ctx.fillStyle = accent; fit(ctx, verdict, W - 2 * P, 38, 26, 800); ctx.fillText(verdict, P, y);
+  // a loss in white, not red: red plus a zero read as "you failed" (fresh-eyes review)
+  y += 58; ctx.fillStyle = won ? C.gold : C.ink; fit(ctx, verdict, W - 2 * P, 38, 26, 800); ctx.fillText(verdict, P, y);
 
   // the ability: the fan's line of code, as a card's ability text (the code itself when a term is not known)
   const STATS_TOP = 1000;
   if (get('c')) {
-    y += 62; ctx.font = '800 24px JBM, monospace'; ctx.fillStyle = C.muted;
+    y += 62; ctx.font = '800 28px JBM, monospace'; ctx.fillStyle = C.muted;
     ctx.fillText(won ? 'ABILITY · NOW IN THE CHAMPION\'S CODE' : 'ABILITY', P, y);
     const h = (get('h') || '').replace(/[^0-9a-f]/g, '').slice(0, 7);
     if (won && h) { const hs = 'commit ' + h; ctx.fillStyle = C.gold; ctx.fillText(hs, W - P - ctx.measureText(hs).width, y); }
     const ab = ability(get('c'));
     ctx.font = ab ? '800 44px JBM, monospace' : '800 34px JBM, monospace';
-    const lines = wrap(ctx, ab || get('c'), W - 2 * P - 44).slice(0, 2);
+    const all = wrap(ctx, ab || get('c'), W - 2 * P - 44), lines = all.slice(0, 2);
+    if (all.length > 2) lines[1] = clip(ctx, lines[1] + ' …', W - 2 * P - 44);
     const lh = ab ? 56 : 46, bandH = lines.length * lh + 30;
     y += 18; ctx.fillStyle = C.band; rr(ctx, P, y, W - 2 * P, bandH, 14); ctx.fill();
     ctx.fillStyle = accent; ctx.fillRect(P, y, 8, bandH);
     ctx.fillStyle = C.gold; lines.forEach((l, i) => ctx.fillText(l, P + 32, y + lh - 2 + i * lh));
     y += bandH;
-    if (get('w')) {
+    // a sentence the QR budget cut to one or two words ("Attack…") is not Junie's line any more: leave it out
+    const said = get('w').replace(/\.\.\.$/, '');
+    if (said && (!/\.\.\.$/.test(get('w')) || said.trim().split(/\s+/).length >= 3)) {
       // the sentence, as written; lines that would run into the stats are dropped and the cut is shown
       const text = (byArena ? 'Arena: ' : 'Junie: ') + '“' + get('w').replace(/\.\.\.$/, '…') + '”';
-      ctx.font = '400 32px JBM, monospace'; ctx.fillStyle = C.muted;
+      ctx.font = '400 34px JBM, monospace'; ctx.fillStyle = C.muted;
       let ws = wrap(ctx, text, W - 2 * P); const all = ws.length;
       while (ws.length && y + 50 + (ws.length - 1) * 44 > STATS_TOP - 30) ws = ws.slice(0, -1);
       if (ws.length && ws.length < all) ws[ws.length - 1] = clip(ctx, ws[ws.length - 1] + ' …', W - 2 * P);
@@ -216,14 +222,14 @@ async function draw() {
 
   // stats: three numbers, Wrapped-style (fired, HP left, fight time)
   const f = parseInt(get('f'), 10), lasted = parseFloat(get('l'));
-  const stats = [[Number.isFinite(f) && f >= 0 ? '×' + f : '–', 'YOUR LINE FIRED'], [Number.isFinite(mine) ? String(mine) : '–', 'HP LEFT'],
-    [lasted > 0 ? lasted.toFixed(1) + ' s' : '–', 'FIGHT']];
+  const hpStat = won || stand ? [Number.isFinite(mine) ? String(mine) : '–', 'YOUR HP LEFT'] : [Number.isFinite(theirs) ? String(theirs) : '–', rival.toUpperCase().slice(0, 6) + ' HP LEFT'];
+  const stats = [[Number.isFinite(f) && f >= 0 ? '×' + f : '–', 'LINE FIRED'], hpStat, [lasted > 0 ? lasted.toFixed(1) + ' s' : '–', 'FIGHT']];
   const sw = (W - 2 * P - 2 * 20) / 3;
   stats.forEach(([v, l], i) => {
     const x = P + i * (sw + 20);
     ctx.fillStyle = '#22252C'; rr(ctx, x, STATS_TOP, sw, 112, 16); ctx.fill();
     ctx.fillStyle = i === 0 ? accent : C.ink; fit(ctx, v, sw - 40, 52, 30, 800); ctx.fillText(v, x + 22, STATS_TOP + 58);
-    ctx.fillStyle = C.muted; ctx.font = '800 20px JBM, monospace'; ctx.fillText(l, x + 22, STATS_TOP + 92);
+    ctx.fillStyle = C.muted; fit(ctx, l, sw - 40, 26, 20, 800); ctx.fillText(l, x + 22, STATS_TOP + 94);
   });
 
   // the read: the key the fan pressed, and what it answered (a=), else just the key
@@ -233,17 +239,17 @@ async function draw() {
     ctx.fillStyle = k === 'B' ? C.keyB : C.keyA; rr(ctx, P, ky, s, s, 18); ctx.fill();
     ctx.fillStyle = '#14120A'; ctx.font = '800 58px JBM, monospace'; ctx.fillText(k, P + (s - ctx.measureText(k).width) / 2, ky + 62);
     const read = /^[adsfri]{2}$/.test(get('a')) ? get('a') : '';
-    const other = k === 'B' ? 'A' : 'B';
-    const head = read ? 'YOUR READ · KEY ' + k : 'YOUR PICK';
-    const line = read ? rival.toUpperCase() + ' ' + THEY[ACT[read[0]]] + ' → YOU ' + MOVE[ACT[read[1]]] : 'ACCEPT ' + k + ' · REJECT ' + other;
-    ctx.fillStyle = C.muted; ctx.font = '800 22px JBM, monospace'; ctx.fillText(head, P + s + 28, ky + 30);
+        const head = read ? 'YOUR READ' : 'YOUR PICK';
+    const line = read ? rival.toUpperCase() + ' ' + THEY[ACT[read[0]]] + ' → YOU ' + MOVE[ACT[read[1]]] : 'YOU ACCEPTED ' + k;
+    ctx.fillStyle = C.muted; ctx.font = '800 28px JBM, monospace'; ctx.fillText(head, P + s + 28, ky + 30);
     ctx.fillStyle = C.ink; fit(ctx, line, W - 2 * P - s - 28, 36, 24, 800); ctx.fillText(line, P + s + 28, ky + 74);
   }
 
   // footer: who wrote it, who picked it, where and when (the date from the link; without it, no date rather than a wrong one)
   ctx.fillStyle = C.muted; const d = playDate();
-  const foot = [(byArena ? 'Written by the arena' : 'Written by Junie') + ' · picked by ' + tag, d].filter(Boolean).join(' · ');
-  fit(ctx, foot, W - 2 * P, 24, 18, 400); ctx.fillText(foot, P, H - 46);
+  // the footer says what this is once the PNG travels alone (fresh-eyes review): the event and the date
+  const foot = [(byArena ? 'Arena wrote it' : 'Junie wrote it') + ' · Cloud9 × JetBrains', d].filter(Boolean).join(' · ');
+  fit(ctx, foot, W - 2 * P, 30, 22, 400); ctx.fillText(foot, P, H - 46);
   return cv;
 }
 
