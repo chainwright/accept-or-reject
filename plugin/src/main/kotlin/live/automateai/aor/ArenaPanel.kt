@@ -977,8 +977,14 @@ class ArenaPanel : JPanel() {
         g.color = Booth.CORAL; g.drawString(fb, ax + aw - px(40) - g.fontMetrics.stringWidth(fb), floorY + px(44))
 
         if (replay != null) {   // ADV-WOW-7: say it is a replay, so no one reads it as a new fight
-            g.font = Booth.mono(Font.BOLD, px(40).toFloat()); g.color = Booth.GOLD
-            g.drawString(replayLabel, ax + px(40), ay + px(60))
+            // r10b 03 ADV-03-7: after a new title the header crowns the winner in gold while the gold fighter in the replay is the
+            // old champion; each name in the label takes its fighter's colour (left gold, right coral), so "IVY vs SAM" reads as who is who
+            g.font = Booth.mono(Font.BOLD, px(40).toFloat())
+            val m = Regex("^(.*?)(\\S+) vs (\\S+)$").find(replayLabel)
+            if (m == null) { g.color = Booth.GOLD; g.drawString(replayLabel, ax + px(40), ay + px(60)) }
+            else { var x = ax + px(40)
+                for ((t, col) in listOf(m.groupValues[1] to Booth.TEXT, m.groupValues[2] to Booth.GOLD, " vs " to Booth.TEXT, m.groupValues[3] to Booth.CORAL)) {
+                    g.color = col; g.drawString(t, x, ay + px(60)); x += g.fontMetrics.stringWidth(t) } }
         }
         drawFlash(g, ax, ay, aw, ah)
         g.dispose()
