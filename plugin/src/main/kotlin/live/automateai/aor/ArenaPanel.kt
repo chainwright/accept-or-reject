@@ -250,6 +250,17 @@ class ArenaPanel : JPanel() {
                    val lesson: String? = null)
     var pick: PickCard? = null
         set(v) { field = v; repaint() }
+    /** r10b 03 ADV-03-4: the title beat, big, in the top arena (it played only in the lower code pane at 2× the code size, while
+     *  the eyes were on the result cards). For [Eviction.TOTAL_MS] + [Eviction.HOLD_MS] the champion card shows the headline, the
+     *  fan's line with its tag sliding in, and the line it now runs before (or the one it replaced, struck). The QR stays. */
+    class TitlePlate(val headline: String, val newLine: String, val newTag: String, val oldLine: String, val oldTag: String, val struck: Boolean,
+                     val at: Long = System.currentTimeMillis())
+    var plate: TitlePlate? = null
+        set(v) { field = v; plateTimer?.stop()
+            if (v != null) plateTimer = Timer(40) { if (System.currentTimeMillis() - v.at > PLATE_MS) { plateTimer?.stop(); if (plate === v) field = null }; repaint() }.apply { start() }
+            repaint() }
+    private var plateTimer: Timer? = null
+    private val PLATE_MS = Eviction.TOTAL_MS + Eviction.HOLD_MS
     private var cornerAt = 0L
     private var cornerTimer: Timer? = null
     /** True while the full card is the result screen (not yet shrunk to the corner). */
@@ -430,6 +441,43 @@ class ArenaPanel : JPanel() {
         g.color = Booth.ISLAND; g.fillRoundRect(cx, cy, cw, chh, px(16), px(16))
         g.color = Booth.GOLD; g.stroke = BasicStroke(maxOf(2f, px(2).toFloat())); g.drawRoundRect(cx, cy, cw, chh, px(16), px(16))
 
+        fun box(list: MutableList<Pair<String, java.awt.Rectangle>>, text: String, x: Int, base: Int) { val fm = g.fontMetrics; list += text to java.awt.Rectangle(x, base - capHeightOf(g), fm.stringWidth(text), capHeightOf(g) + fm.descent) }
+        val pl = plate?.takeIf { System.currentTimeMillis() - it.at <= PLATE_MS }
+        if (pl != null) {
+            val t = (System.currentTimeMillis() - pl.at).toDouble()
+            val x0 = cx + padX
+            g.font = Booth.mono(Font.BOLD, px(56).toFloat()); shrinkTo(g, pl.headline, iw, px(28).toFloat())
+            val headF = g.font; val headCap = capHeightOf(g)
+            g.font = Booth.mono(Font.BOLD, px(34).toFloat()); val codeF = g.font; val cap = capHeightOf(g); val bandPad = px(14)
+            val bandH = cap + 2 * bandPad; val gap = px(16)
+            val total = headCap + gap + px(8) + 2 * bandH + gap
+            var y = cy + padY + ((ih - total) / 2).coerceAtLeast(0)
+            g.font = headF; g.color = Booth.GOLD; y += headCap; caps["plate.head"] = capPx(g)
+            g.drawString(pl.headline, x0, y); box(texts, pl.headline, x0, y)
+            y += gap + px(8)
+            fun band(code: String, tag: String, top: Int, now: Boolean, slide: Double) {
+                g.font = codeF
+                val pillW = g.fontMetrics.stringWidth(tag) + px(28)
+                g.color = if (now) Color(0x3A3220) else Booth.ISLAND2; g.fillRoundRect(x0, top, iw, bandH, px(10), px(10))
+                g.color = if (now) Booth.GOLD else Booth.DIM; g.fillRect(x0, top, px(6), bandH)
+                val base = top + bandPad + cap
+                val room = iw - pillW - px(24) - bandPad
+                val shown = ellipsize(g, code, room)
+                g.color = if (now) Booth.TEXT else Booth.MUTED
+                // the fan's line slides in from the right edge over the first 300 ms (ease-out), the line below it steps down
+                val dx = (slide * iw).toInt()
+                g.drawString(shown, x0 + bandPad + px(6) + dx, base); if (slide == 0.0) box(texts, shown, x0 + bandPad + px(6), base)
+                if (!now && pl.struck) strike(g, shown, x0 + bandPad + px(6), base)
+                val px0 = x0 + iw - pillW - px(8) + dx
+                g.color = if (now) Booth.CORAL else Booth.ISLAND; g.fillRoundRect(px0, top + px(8), pillW, bandH - px(16), px(12), px(12))
+                g.color = if (now) Booth.STAGE else Booth.MUTED; g.drawString(tag, px0 + px(14), base)
+            }
+            val e = (t / 300.0).coerceIn(0.0, 1.0); val slide = (1 - e) * (1 - e) * (1 - e)
+            // the old line steps down one row as the new one comes in (drawn first, so the new one passes over it)
+            band(pl.oldLine, pl.oldTag, y + ((bandH + px(10)) * e).toInt(), false, 0.0)
+            band(pl.newLine, "← ${pl.newTag}", y, true, slide)
+            caps["plate"] = 1
+        } else {
         // rows: [tag + outcome] [code band ≤ 2 lines] [sentence ≤ 2 lines] [score]; measure, then fall back as the doc says
         class Rows(val tagF: Font, val outF: Font, val outBelow: Boolean, val codeF: Font, val code: List<String>, val codeLead: Int, val sentF: Font, val sent: List<String>,
                    val tailF: Font, val tail: String, val gap: Int, val bandPad: Int, val headGap: Int, val h: Int)
@@ -460,7 +508,6 @@ class ArenaPanel : JPanel() {
         if (rows.h > ih) { k = 1.0; rows = measure(1.0, 1); while (rows.h > ih && k > 0.5) { k -= 0.05; rows = measure(k, 1) } }
 
         caps["lines.code"] = rows.code.size; caps["lines.sentence"] = rows.sent.size; caps["k%"] = (k * 100).toInt()
-        fun box(list: MutableList<Pair<String, java.awt.Rectangle>>, text: String, x: Int, base: Int) { val fm = g.fontMetrics; list += text to java.awt.Rectangle(x, base - capHeightOf(g), fm.stringWidth(text), capHeightOf(g) + fm.descent) }
         val x0 = cx + padX
         var y = cy + padY + ((ih - rows.h) / 2).coerceAtLeast(0)
         g.font = rows.tagF; g.color = Booth.GOLD; y += capHeightOf(g); caps["tag"] = capPx(g)
@@ -487,6 +534,8 @@ class ArenaPanel : JPanel() {
         }
         g.font = rows.tailF; g.color = Booth.MUTED; y += capHeightOf(g); caps["score"] = capPx(g)
         g.drawString(rows.tail, x0, y); box(texts, rows.tail, x0, y)
+
+        }
 
         // right half: the visitor's own card and their QR
         var qrBox: java.awt.Rectangle? = null; var m = 0; var pickBox: java.awt.Rectangle? = null

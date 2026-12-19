@@ -153,4 +153,20 @@ class ResultCardFitTest {
     @Test fun tagsAreCleaned() {
         assertEquals("MAY", Tags.clean("may", 3)); assertEquals("V3", Tags.clean("ass", 3)); assertEquals("V4", Tags.clean("", 4))
     }
+
+    /** r10b ADV-03-4: the title plate over the champion card, settled (1 s in): headline and both lines inside the card, clear of
+     *  the QR, at both booth widths; the insert and the replaced case. */
+    @Test fun titlePlateFitsTheChampionCard() {
+        for (w in listOf(1834, 1222)) for ((name, pl) in listOf(
+            "insert" to ArenaPanel.TitlePlate("AMY2'S LINE NOW RUNS FIRST", "me.near && enemy.cooldown < 1 && me.dodgeCooldown < 1 ? 'dodge' :", "AMY2",
+                "me.near && enemy.cooldown < 1 ? 'attack' :", "then IVY's", false, System.currentTimeMillis() - 1000),
+            "replace" to ArenaPanel.TitlePlate("AMY2'S LINE TOOK LEO'S PLACE", "me.near ? 'dodge' :", "AMY2", "LEO · held 4 min", "OUT", true, System.currentTimeMillis() - 1000))) {
+            val p = panel(w, if (w > 1300) 430 else 360, longWin); age(p); p.plate = pl
+            val l = render(p, "plate_${w}_$name")
+            assertEquals("$name $w: the plate was drawn", 1, l.caps["plate"])
+            checkResult(l, "plate $name $w")
+            assertTrue("$name $w: headline at ≥ 27 px cap", (l.caps["plate.head"] ?: 0) >= if (w > 1300) 27 else 18)
+            p.plate = null
+        }
+    }
 }

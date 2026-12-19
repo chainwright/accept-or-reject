@@ -276,6 +276,13 @@ class Game(private val project: Project) : Disposable {
 
     /** One inlay on the new line, repainted ~40 ms apart through Eviction's frames; it settles as the ordinary newest tag. */
     private fun playEviction(ed: Editor, line: Int, oldTag: String, out: String, newTag: String) {
+        // r10b 03 ADV-03-4: the same beat, big, in the top arena over the champion card (the QR stays beside it)
+        val doc = ed.document
+        fun at(n: Int) = if (n < doc.lineCount) doc.charsSequence.subSequence(doc.getLineStartOffset(n), doc.getLineEndOffset(n)).toString().substringBefore("//").trim() else ""
+        val replaced = out.startsWith("OUT · ")
+        arena.plate = ArenaPanel.TitlePlate(
+            if (replaced) "$newTag'S LINE TOOK ${oldTag}'S PLACE" else "$newTag'S LINE NOW RUNS FIRST",
+            at(line), newTag, if (replaced) out.removePrefix("OUT · ") else at(line + 1), if (replaced) "OUT" else "then $oldTag's", replaced)
         val tag = EvictTag(oldTag)
         val inlay = ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, tag) ?: return
         // the same beat, big, in a band under the new line (r10: the pill alone was unreadable at 2 m)
