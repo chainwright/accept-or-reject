@@ -26,6 +26,8 @@ class Outcome(
     replaced: String = "",
     /** READ THE CHAMP: the picked option's tag with the champion's name, "WHEN KAI SWINGS: YOU SHIELD" ("" without a habit) */
     val habitTag: String = "",
+    /** the booth's day of the fight itself, for the card's date (r10 F-9) */
+    val foughtOn: java.time.LocalDate = java.time.LocalDate.now(),
 ) {
     companion object {
         /** beside the champion's name: "AMY  DOUBLE KO · STILL CHAMP". The header line has room for ~26 characters beside a
@@ -87,7 +89,7 @@ class Outcome(
     /** the title's commit in the booth's git (short hash), once BoothGit has made it; empty on a defence or with no git */
     var commit = ""
     fun cardUrl() = Qr.card(visitor, tag, letter, why, pick, kind, champHp, challHp, rival, source, fired, today = today, titleToday = if (won) titleToday else -1, dealt = dealt, lasted = secs, commit = commit, strip = strip, read = HabitCopy.code(habitTag), date =
-        java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")))
+        foughtOn.format(java.time.format.DateTimeFormatter.ofPattern("yyMMdd")))
 
     /** Result screen header sub-lines (champion side, challenger side); the winning side's is drawn big. */
     fun headerSubs(): Pair<String, String> = when (kind) {

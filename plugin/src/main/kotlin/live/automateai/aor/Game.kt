@@ -573,7 +573,10 @@ class Game(private val project: Project) : Disposable {
             ui {
                 if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
                 lastFight = Engine.describe(r)
-                history.appendText("${Instant.now()} visitor=$round pick=$letter timed_out=$timedOut decide_ms=$decideMs source=${offer.source} matters=${offer.matters} wa=${offer.winA ?: "-"} wb=${offer.winB ?: "-"} " +
+                // one instant for the fight: its history line, the day's counts and the card's date (r10 F-9: a fight at 23:59:47
+                // got a card dated the next day with no "TITLE #2", since the date and counts were taken later, past midnight)
+                val foughtAt = Instant.now()
+                history.appendText("$foughtAt visitor=$round pick=$letter timed_out=$timedOut decide_ms=$decideMs source=${offer.source} matters=${offer.matters} wa=${offer.winA ?: "-"} wb=${offer.winB ?: "-"} " +
                     "winner=${r.winner} reason=${r.reason} hp=${r.champHp}/${r.challHp} ticks=${r.ticks.size}\n")
                 // a new title drops the dead copies of a condition (DeadBranches); the visitor's line stays and may move up
                 val (newChampion, newLine) = if (r.challengerWon) DeadBranches.prune(challenger.readText(), changed) else oldChampion.readText() to null
@@ -608,14 +611,15 @@ class Game(private val project: Project) : Disposable {
                     // review r7: ONE outcome record for every line of the result and the next ready screen (cards, QR, caption, header)
                     val kind = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
                     val champLine = if (r.challengerWon) null else championLine(r, oldChampion)
-                    val day = Journal.today(history.readLines()) // this visitor's number today, which title of the day
+                    val day = Journal.today(history.readLines(), now = foughtAt) // this visitor's number today, which title of the day
                     val o = Outcome(round, "VISITOR $round", letter, why, Engine.changedLine(oldChampion, challenger), kind, r.champHp, r.challHp, champName,
                         reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty(), offer.source,
                         fired = changed?.let { c -> r.ticks.count { it.bLine?.substringBefore(':') == "${c + 1}" } } ?: -1,
                         today = day.first, titleToday = day.second, holdersBefore = listOf("KAI") + Journal.titles(journal),
                         strip = changed?.let { c -> Outcome.strip(r.ticks.map { it.bLine?.substringBefore(':') == "${c + 1}" }) }.orEmpty(),
                         replaced = if (!r.challengerWon) "" else Engine.change(oldChampion.readLines(), challenger.readLines())?.replaces?.let { oldChampion.readLines().getOrNull(it) }.orEmpty(),
-                        habitTag = (if (choice == 2) offer.tagB else offer.tagA)?.replace("{who}", champName).orEmpty())
+                        habitTag = (if (choice == 2) offer.tagB else offer.tagA)?.replace("{who}", champName).orEmpty(),
+                        foughtOn = foughtAt.atZone(java.time.ZoneId.systemDefault()).toLocalDate())
                     outcome = o
                     showOutcome(o)
                     tallArena(true)   // room for the visitor's QR at 6 px per module (review r7 change 2)

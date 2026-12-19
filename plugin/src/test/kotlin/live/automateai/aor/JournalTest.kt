@@ -30,4 +30,17 @@ class JournalTest {
             "garbage winner=challenger")
         assertEquals(2 to 1, Journal.today(day, utc, now))
     }
+
+    @Test fun aFightJustBeforeMidnightKeepsItsDayOnTheCard() {
+        // r10 F-9: fought at 23:59:47 booth time, card drawn after midnight: the date and "TITLE #2" are the fight's
+        val zone = java.time.ZoneId.of("America/Chicago")
+        val at = java.time.Instant.parse("2026-12-19T05:59:47Z")   // 23:59:47 on 18 Dec in Chicago
+        val lines = listOf("2026-12-18T20:00:00Z visitor=1 pick=A winner=challenger reason=ko", "$at visitor=2 pick=B winner=challenger reason=ko")
+        assertEquals(2 to 2, Journal.today(lines, zone, at))
+        assertEquals(0 to 0, Journal.today(lines, zone, at.plusSeconds(60)))   // what the card got before: the next day
+        val o = Outcome(2, "IVY", "B", "Attack.", "me.near ? 'attack' :", "won", 0, 50, "KAI", 0, 0, "7.0", titleToday = 2, today = 2,
+            foughtOn = at.atZone(zone).toLocalDate())
+        assertEquals(true, o.cardUrl().contains("d=261218"))
+        assertEquals(true, o.cardUrl().contains("t=2"))
+    }
 }
