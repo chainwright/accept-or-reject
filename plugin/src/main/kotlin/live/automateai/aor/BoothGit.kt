@@ -85,8 +85,13 @@ object BoothAnnotate {
                 // 09.12 ide24: on the second title git annotated the file before VFS saw the new bot.js (10 lines for 11), and the IDE
                 // dropped the stale column at once. Annotate again until the line counts agree.
                 val lines = com.intellij.openapi.application.ReadAction.compute<Int, RuntimeException> { editor.document.lineCount.let { n -> if (editor.document.text.endsWith("\n")) n - 1 else n } }
-                if (annotation.lineCount != lines && attempt < 4) {
-                    log.warn("AOR annotate: ${annotation.lineCount} lines for $lines, again"); annotation.dispose(); refresh(project, editor, dir, file, attempt + 1); return@runCatching
+                // r10 K5: a title that replaces a line keeps the line count, so a count check passed an annotation of the previous
+                // commit and the IDE closed it a second later (fix_run4: gutter on at +0.4 s, gone at +2.4 s). Check the revision too.
+                val head = BoothGit.head(dir)
+                val rev = annotation.currentRevision?.asString()
+                val stale = head != null && rev != null && !rev.startsWith(head) && !head.startsWith(rev)
+                if ((annotation.lineCount != lines || stale) && attempt < 4) {
+                    log.warn("AOR annotate: ${annotation.lineCount} lines for $lines, rev $rev head $head, again"); annotation.dispose(); refresh(project, editor, dir, file, attempt + 1); return@runCatching
                 }
                 com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
                     if (!editor.isDisposed) { com.intellij.openapi.vcs.actions.AnnotateToggleAction.doAnnotate(editor, project, annotation, vcs); log.warn("AOR annotate: on ${file.name}, ${annotation.lineCount} lines") }

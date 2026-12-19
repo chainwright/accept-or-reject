@@ -772,11 +772,14 @@ class ArenaPanel : JPanel() {
         if (ht != null) {
         g.color = if (late) Color(0x3E2226) else Booth.ISLAND
         g.fill(RoundRectangle2D.Double(boxX.toDouble(), px(8).toDouble(), boxW.toDouble(), px(120).toDouble(), px(20).toDouble(), px(20).toDouble()))
-        val secs = if (ht == null) "20.0" else String.format("%.1f", maxOf(0.0, 20.0 - (i + 1) / 10.0))   // counts down (review r3)
+        // counts down during the fight (review r3); on the result it says how long the fight took (r10 P2: "9.5 OF 20 S" read as
+        // the length of a 10.5-s fight)
+        val over = winnerSide != 0
+        val secs = if (ht == null) "20.0" else if (over) String.format("%.1f", minOf(20.0, (i + 1) / 10.0)) else String.format("%.1f", maxOf(0.0, 20.0 - (i + 1) / 10.0))
         g.font = Booth.mono(Font.BOLD, (px(72) * pulse).toFloat()); g.color = if (late) Booth.CORAL else Booth.TEXT
         center(secs, px(86))
         if (sdAt in 0..i) { g.font = Booth.mono(Font.BOLD, px(16).toFloat()); g.color = Booth.CORAL; center("SUDDEN DEATH", px(116)) }
-        else { g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM; center("OF 20 S", px(116)) }
+        else { g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM; center(if (over) "S FOUGHT" else "OF 20 S", px(116)) }
         }
         if (ht == null && winnerSide == 0) {   // review r9 ADV-03-5 / ADV-13-9: whose booth this is, small, where the fight clock sits during a fight; not beside a result's winner line
             g.font = Booth.mono(Font.BOLD, px(24).toFloat()); g.color = Booth.DIM

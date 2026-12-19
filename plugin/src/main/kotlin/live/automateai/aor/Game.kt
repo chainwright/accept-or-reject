@@ -304,7 +304,9 @@ class Game(private val project: Project) : Disposable {
      *  "← DAN" on the newest tag's coral pill, in a gold-edged band under the new line, from the line's own indent. */
     private class EvictBanner(var now: Eviction.Banner, private val indentX: Int) : com.intellij.openapi.editor.EditorCustomElementRenderer {
         private fun font(ed: Editor) = Booth.mono(Font.BOLD, ed.colorsScheme.editorFontSize * Eviction.BANNER_SCALE)
-        override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int = inlay.editor.contentComponent.width.coerceAtLeast(1)
+        // the visible width, not the content's: at creation the content can be narrower (fix_run3: the band stopped mid-pane)
+        override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =
+            maxOf(inlay.editor.scrollingModel.visibleArea.width, inlay.editor.contentComponent.width, 1)
         override fun calcHeightInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =
             (inlay.editor.contentComponent.getFontMetrics(font(inlay.editor)).height * 1.5).toInt()
         override fun paint(inlay: com.intellij.openapi.editor.Inlay<*>, g: java.awt.Graphics, r: java.awt.Rectangle, attrs: TextAttributes) {
