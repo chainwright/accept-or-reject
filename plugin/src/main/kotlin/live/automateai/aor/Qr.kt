@@ -33,7 +33,9 @@ object Qr {
         // By code point: one UTF-16 half of an emoji encoded alone became "?" on the phone (08.12 bench).
         fun enc(s: String) = buildString { s.codePoints().forEach { cp -> val ch = String(Character.toChars(cp)); append(when {
             ch == " " -> "+"; cp < 32 || cp > 126 || ch in listOf("%", "&", "=", "#", "+", "<", ">", "\"", "`") -> java.net.URLEncoder.encode(ch, Charsets.UTF_8); else -> ch }) } }
-        fun headOf(code: String) = CARD_URL + "#" + (listOf("v" to "$visitor", "n" to tag, "k" to letter, "o" to outcome, "s" to "$challHp-$champHp", "r" to rival) +
+        // no v= (the visitor number) and no p= (the proof strip) since the trading card (review r9 ADV-03-3): the card reads neither,
+        // and their 13 bytes go to Junie's sentence, which the budget cut to "Attack…" (fresh-eyes review 18.12, ADV-12-5)
+        fun headOf(code: String) = CARD_URL + "#" + (listOf("n" to tag, "k" to letter, "o" to outcome, "s" to "$challHp-$champHp", "r" to rival) +
             (if (source == "AUTO") listOf("j" to "0") else emptyList()) +
             // review r8: the play date (the card showed the phone's day) and the visitor's own fire count, before the sentence budget
             (if (date.isNotEmpty()) listOf("d" to date) else emptyList()) + (if (fired >= 0) listOf("f" to "$fired") else emptyList()) +
@@ -41,7 +43,6 @@ object Qr {
             (if (dealt >= 0) listOf("g" to "$dealt") else emptyList()) + (if (lasted.isNotEmpty()) listOf("l" to lasted) else emptyList()) +
             // a title's git commit in the booth repo (7 hex), before the sentence budget
             (if (commit.isNotEmpty()) listOf("h" to commit.take(7)) else emptyList()) +
-            (if (strip.length == 5) listOf("p" to strip) else emptyList()) +
             // READ THE CHAMP on the phone card: "as" = the champion swings, you shield (HabitCopy.code), before the sentence budget
             (if (Regex("[adsfri]{2}").matches(read)) listOf("a" to read) else emptyList()) +
             listOf("c" to code)).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
