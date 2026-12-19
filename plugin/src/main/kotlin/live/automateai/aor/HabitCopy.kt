@@ -20,6 +20,17 @@ object HabitCopy {
         return "winning read: $what · ${Math.round(otherWin * 5)}/5 in tests"
     }
 
+    /** What the 5 test fights say about the pair, for the offer's sub-line. A pair that decides the fight: only that both were
+     *  tried (never which one won). One that does not: the truth, so the press is not a hidden no-win. */
+    fun stake(name: String, matters: Boolean, winA: Double?, winB: Double?): String {
+        if (matters || winA == null || winB == null) return "both tried 5× on $name"
+        return when {
+            winA < 0.2 && winB < 0.2 -> "$name beat both in tests · a tough one"
+            winA >= 0.8 && winB >= 0.8 -> "both beat $name in tests"
+            else -> "both tried 5× on $name"
+        }
+    }
+
     /** The visitor card's top line: "WHEN KAI SWINGS: YOU SHIELD" → "A · YOU SHIELD WHEN KAI SWINGS". The verdict under it
      *  ("LEO WON") then reads as the because (IDE run 6: the banner's because line sat behind the result cards). */
     fun label(letter: String, tag: String?): String? {

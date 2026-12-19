@@ -457,10 +457,13 @@ class Game(private val project: Project) : Disposable {
     private fun offerChoice(offer: Offer) {
         // review r8 ADV-13-2: say the pair was tested (the lane fought both in 5 test fights before showing them); r9 (hound S3):
         // "both tested ✓" read as "both passed" while B won 0 of 5 on four offers, so it says what was done, not how it went
+        // fix_run12 visitor 8: with no pair that decides the fight, the lane offers one that does not (LIVE, wa = wb = 0) and the
+        // screen said nothing, so the fan's pick could not win and no one was told. Say it before the press, honestly.
+        val tried = HabitCopy.stake(champName, offer.matters, offer.winA, offer.winB)
         val sub = when (offer.source) {
-            "LIVE" -> "NO CODING · Junie wrote both just now · both tried 5× on $champName · yours fights $champName"
-            "CACHED" -> "NO CODING · Junie wrote both earlier · both tried 5× on $champName · yours fights $champName"
-            else -> "NO CODING · the arena's own changes · both tried 5× on $champName · yours fights $champName"
+            "LIVE" -> "NO CODING · Junie wrote both just now · $tried · yours fights $champName"
+            "CACHED" -> "NO CODING · Junie wrote both earlier · $tried · yours fights $champName"
+            else -> "NO CODING · the arena's own changes · $tried · yours fights $champName"
         }
         val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100, habit = offer.habit, tagA = offer.tagA, tagB = offer.tagB, condA = offer.condA, condB = offer.condB)
         arena.choice = c

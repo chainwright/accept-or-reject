@@ -41,4 +41,11 @@ class HabitCopyTest {
         assertEquals(null, HabitCopy.lesson("KAI", 0.4, "{who} CAN HIT|DODGE", null))
         assertEquals(null, HabitCopy.lesson("KAI", 1.0, null, null))
     }
+
+    @Test fun aPairThatDecidesNothingSaysSo() {
+        assertEquals("both tried 5× on BEN", HabitCopy.stake("BEN", true, 0.0, 1.0))
+        assertEquals("BEN beat both in tests · a tough one", HabitCopy.stake("BEN", false, 0.0, 0.0))
+        assertEquals("both beat BEN in tests", HabitCopy.stake("BEN", false, 1.0, 0.8))
+        assertEquals("both tried 5× on BEN", HabitCopy.stake("BEN", false, null, null))
+    }
 }
