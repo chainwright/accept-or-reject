@@ -241,7 +241,13 @@ class Game(private val project: Project) : Disposable {
     /** One line for the IDE status bar: Junie's state and the last results. */
     fun statusLine(): String = "${liveChip.text.trim()} · ${junieNote.text.replace("Junie is ", "").trim()}   ${recent.text}"
 
-    private fun showChampion(newLine: Int?) {
+    private var evictTimer: javax.swing.Timer? = null
+    /** When the last eviction beat started (dev autoplay shoots it mid-beat). */
+    @Volatile var evictAt = 0L
+
+    /** [evict]: the struck tag and its "OUT · LEO · held 4 min" line, when this repaint is a new title (the eviction beat). */
+    private fun showChampion(newLine: Int?, evict: Pair<String, String>? = null) {
+        evictTimer?.stop(); evictTimer = null
         val ed = editor
         val credit = ed?.let { lineage.credit(it.document.text) }.orEmpty()
         titleVariants = ChampTitle.variants(champName, credit, reignLine().lowercase()); fitTitle()   // the file name is in the tab now
@@ -259,8 +265,47 @@ class Game(private val project: Project) : Disposable {
         // every fan's line wears its author's tag; the newest one points at itself. Tags only, no times: a time made the pill
         // run past the line end (review r3: "← JUN · 01:41" was clipped); times live in the graveyard.
         ed.inlayModel.getAfterLineEndElementsInRange(0, ed.document.textLength).forEach { Disposer.dispose(it) }
-        for ((i, a) in lineage.authors(ed.document.text)) if (i < ed.document.lineCount)
+        for ((i, a) in lineage.authors(ed.document.text)) if (i < ed.document.lineCount) {
+            if (i == newLine && evict != null) { playEviction(ed, i, evict.first, evict.second, a.tag); continue }
             ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(i), true, if (i == newLine) NameTag("← ${a.tag}") else NameTag(a.tag, Booth.DIM))
+        }
+    }
+
+    /** One inlay on the new line, repainted ~40 ms apart through Eviction's frames; it settles as the ordinary newest tag. */
+    private fun playEviction(ed: Editor, line: Int, oldTag: String, out: String, newTag: String) {
+        val tag = EvictTag(oldTag)
+        val inlay = ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, tag) ?: return
+        val start = System.currentTimeMillis(); evictAt = start
+        evictTimer = javax.swing.Timer(40) {
+            val f = Eviction.frame(System.currentTimeMillis() - start, oldTag, out, newTag)
+            if (f != tag.frame) { tag.frame = f; if (inlay.isValid) inlay.update() }
+            if (f.look == Eviction.Look.DONE || !inlay.isValid) { evictTimer?.stop(); thisLogger().warn("AOR evict: $out → $newTag done in ${System.currentTimeMillis() - start} ms") }
+        }.apply { start() }
+    }
+
+    /** The tag during the eviction beat: old tag on its own pill, struck in red with the OUT line, then the new tag typing in gold. */
+    private class EvictTag(old: String) : com.intellij.openapi.editor.EditorCustomElementRenderer {
+        var frame = Eviction.Frame(old, Eviction.Look.OLD)
+        private fun font(inlay: com.intellij.openapi.editor.Inlay<*>) = Booth.mono(Font.BOLD, inlay.editor.colorsScheme.editorFontSize.toFloat())
+        override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =
+            inlay.editor.contentComponent.getFontMetrics(font(inlay)).stringWidth(frame.text) + 24
+        override fun paint(inlay: com.intellij.openapi.editor.Inlay<*>, g: java.awt.Graphics, r: java.awt.Rectangle, attrs: TextAttributes) {
+            val g2 = g as java.awt.Graphics2D
+            g2.color = when (frame.look) { Eviction.Look.OLD -> Booth.DIM; Eviction.Look.STRUCK -> Booth.STAGE; Eviction.Look.TYPING -> Booth.GOLD; Eviction.Look.DONE -> Booth.CORAL }
+            g2.fillRoundRect(r.x + 8, r.y + 2, r.width - 8, r.height - 4, 8, 8)
+            g2.font = font(inlay)
+            val base = r.y + (r.height + g2.fontMetrics.ascent - g2.fontMetrics.descent) / 2
+            g2.color = if (frame.look == Eviction.Look.STRUCK) Booth.CORAL else Booth.STAGE
+            g2.drawString(frame.text, r.x + 16, base)
+            if (frame.look == Eviction.Look.STRUCK) {
+                // the strike runs across the old tag's name only, not the "held" part: the name is what got evicted
+                val name = frame.text.removePrefix("OUT · ").substringBefore(" · ")
+                val x0 = r.x + 16 + g2.fontMetrics.stringWidth("OUT · ")
+                g2.stroke = java.awt.BasicStroke(2f)
+                val y = base - g2.fontMetrics.ascent / 3
+                g2.drawLine(x0, y, x0 + g2.fontMetrics.stringWidth(name), y)
+            }
+        }
     }
 
     private fun refreshTicker() {
@@ -594,12 +639,17 @@ class Game(private val project: Project) : Disposable {
         challTitle.text = challTitle.text.replace("visitor ${o.visitor}", tag)
         arena.renameInBanner("visitor ${o.visitor}", tag)
         if (won) {
+            val oldName = champName
+            var evict: Pair<String, String>? = null
             champName = tag
             nameFile.writeText(tag)
             history.appendText("${Instant.now()} visitor=${o.visitor} name=$tag crowned\n")
             challTab?.setText("$tag.js")   // the champion's file tab says the new name too (review r7: the tab stayed visitor-2.js)
             pendingCrown?.let { (old, new) ->
-                lineage.crown(old, new, line, tag, java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
+                val fallen = lineage.crown(old, new, line, tag, java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
+                // the eviction beat (review r9 ADV-12-7): the tag this title replaced is struck, then the fan's types in
+                val gone = Eviction.replaced(fallen, old, line)
+                evict = (gone?.tag ?: oldName) to Eviction.outLabel(gone, oldName)
                 // the same title as a git commit by the fan: IntelliJ's Annotate and `git log bot.js` show the crowd's history
                 val code = new.split("\n").getOrNull(line ?: -1)?.let(Lineage::key).orEmpty()
                 ApplicationManager.getApplication().executeOnPooledThread {
@@ -612,7 +662,7 @@ class Game(private val project: Project) : Disposable {
                 }
             }
             pendingCrown = null
-            showChampion(line)
+            showChampion(line, evict)
         } else {
             history.appendText("${Instant.now()} visitor=${o.visitor} name=$tag tagged\n")
             refreshTicker()

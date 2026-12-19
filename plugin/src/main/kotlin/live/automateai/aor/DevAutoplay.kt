@@ -171,14 +171,24 @@ class DevAutoplay : ProjectActivity {
                     shot("offer")
                     ApplicationManager.getApplication().invokeLater { game.pick(if (pick == "Accept A") 1 else 2) }
                 }.start()
+                val roundStart = System.currentTimeMillis()
                 ApplicationManager.getApplication().invokeLater { game.playRound() }   // IDE queue: write-safe, like a key press
                 Thread.sleep(8000); shot("fight")
                 // the 6-s result: the champion card (after the initials dialog, if the visitor took the title)
                 var waited = 0
-                while (waited < 60_000 && !(game.arena.cardOnResult && !InitialsDialog.showing)) { Thread.sleep(200); waited += 200 }
+                while (waited < 60_000 && !(game.arena.cardOnResult && !InitialsDialog.showing)) { Thread.sleep(50); waited += 50 }
                 if (waited < 60_000) {
                     Thread.sleep(800)   // a new champion's initials dialog opens just after the card (08.12 run: the shot caught the dialog)
-                    while (InitialsDialog.showing) Thread.sleep(200)
+                    while (InitialsDialog.showing) Thread.sleep(20)
+                    // a new title's eviction beat (1.2 s): shoot the struck "OUT · …" and the typing, timed from its real start
+                    // (18.12 run8: a fixed 350 ms after the dialog landed at ~1.2 s, after the beat had ended)
+                    var ew = 0
+                    while (ew < 1500 && game.evictAt <= roundStart) { Thread.sleep(20); ew += 20 }
+                    val ev = game.evictAt
+                    if (ev > roundStart) {
+                        Thread.sleep(maxOf(0L, ev + 400 - System.currentTimeMillis())); shot("evict")
+                        Thread.sleep(maxOf(0L, ev + 850 - System.currentTimeMillis())); shot("typing")
+                    }
                     Thread.sleep(900); shot("result")
                     // ADV-WOW-7: the 2× replay of the last 4 s starts when the card moves to the corner
                     var rw = 0

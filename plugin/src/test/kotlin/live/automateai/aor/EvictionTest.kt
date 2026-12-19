@@ -1,0 +1,44 @@
+package live.automateai.aor
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EvictionTest {
+    private val leo = Lineage.Fallen("LEO", "10:05", "10:09", "me.near ? 'attack' :")
+
+    @Test fun heldWrapsPastMidnight() {
+        assertEquals(4, Eviction.heldMinutes("10:05", "10:09"))
+        assertEquals(7, Eviction.heldMinutes("23:58", "00:05"))
+        assertEquals(null, Eviction.heldMinutes("x", "10:00"))
+    }
+
+    @Test fun outLabelNamesTheFanAndTheReign() {
+        assertEquals("OUT · LEO · held 4 min", Eviction.outLabel(leo, "KAI"))
+        assertEquals("OUT · LEO · held <1 min", Eviction.outLabel(leo.copy(to = "10:05"), "KAI"))
+        // the starter's line had no fan: the champion who lost the title is the one out
+        assertEquals("OUT · KAI", Eviction.outLabel(null, "KAI"))
+    }
+
+    @Test fun theReplacedLineIsTheOneThatStoodThere() {
+        val amy = Lineage.Fallen("AMY", "09:50", "10:09", "me.near && enemy.cooldown < 1 ? 'shield' :")
+        val old = "a\n    me.near ? 'attack' : // swing\nb"
+        assertEquals(leo, Eviction.replaced(listOf(amy, leo), old, 1))
+        assertEquals(amy, Eviction.replaced(listOf(amy, leo), old, 0))   // an insert: newest fallen
+        assertEquals(null, Eviction.replaced(emptyList(), old, 1))
+    }
+
+    @Test fun beatRunsOldThenStruckThenTypesAndEndsWithinTheBudget() {
+        val f = { t: Long -> Eviction.frame(t, "LEO", "OUT · LEO · held 4 min", "AMY") }
+        assertEquals(Eviction.Frame("LEO", Eviction.Look.OLD), f(0))
+        assertEquals(Eviction.Look.STRUCK, f(Eviction.STRIKE_MS).look)
+        assertEquals("OUT · LEO · held 4 min", f(Eviction.OUT_MS - 1).text)
+        assertEquals(Eviction.Frame("←", Eviction.Look.TYPING), f(Eviction.OUT_MS))
+        // letters only grow, and the whole tag is on screen before the beat ends
+        val typed = (Eviction.OUT_MS until Eviction.TOTAL_MS step 10).map { f(it).text }
+        typed.zipWithNext().forEach { (a, b) -> assertTrue("$a -> $b", b.startsWith(a)) }
+        assertEquals("← AMY", f(Eviction.TOTAL_MS - 40).text)
+        assertEquals(Eviction.Frame("← AMY", Eviction.Look.DONE), f(Eviction.TOTAL_MS))
+        assertTrue(Eviction.TOTAL_MS <= 1200)
+    }
+}
