@@ -786,6 +786,7 @@ class Game(private val project: Project) : Disposable {
         (sp.secondComponent as? JBSplitter)?.secondComponent?.isVisible = false
         ed.colorsScheme.editorFontSize = WallView.FONT
         sp.revalidate(); sp.repaint()
+        showRail(ed, line)
         line?.let { l -> ui { if (!ed.isDisposed && wallOn) ed.scrollingModel.scrollTo(com.intellij.openapi.editor.LogicalPosition(l, 0), com.intellij.openapi.editor.ScrollType.CENTER) } }
         thisLogger().warn("AOR wall: on, line=${line?.plus(1)}, font=${WallView.FONT}")
         wallTimer?.stop()
@@ -795,6 +796,7 @@ class Game(private val project: Project) : Disposable {
     private fun endWall() {
         if (!wallOn) return
         wallOn = false; wallTimer?.stop(); wallTimer = null
+        clearRail()
         arena.isVisible = true
         (vsplit?.secondComponent as? JBSplitter)?.secondComponent?.isVisible = true
         vsplit?.let { it.proportion = wallSplit; it.revalidate(); it.repaint() }
@@ -802,6 +804,40 @@ class Game(private val project: Project) : Disposable {
         thisLogger().warn("AOR wall: off")
         listeners.forEach { it() }
     }
+    /** NAME RAIL (film review r7: WOW 6d option A, 12 ADV-12-3). The "← ZOE" chip sits at the end of its line (71–78 % of a
+     *  1920 frame) and IntelliJ draws the Annotate gutter in its own small font (7 px), so no crop showed "her name among theirs".
+     *  In the wall view every code line starts with its author in the chip font: the starter's KAI dim, older fans grey, the new
+     *  holder coral. The same data as Annotate (Lineage = the booth's git authors). The new holder's cell is empty for
+     *  [WallView.STAMP_MS], then the name lands in one frame: the slot fills, nothing is swapped. */
+    private val railInlays = mutableListOf<com.intellij.openapi.editor.Inlay<*>>()
+    private var railTimer: javax.swing.Timer? = null
+    private fun showRail(ed: Editor, newLine: Int?) {
+        clearRail()
+        val doc = ed.document
+        val authors = lineage.authors(doc.text)
+        var stamp: Pair<com.intellij.openapi.editor.Inlay<*>, RailCell>? = null
+        for (i in 0 until doc.lineCount) {
+            val text = doc.charsSequence.subSequence(doc.getLineStartOffset(i), doc.getLineEndOffset(i)).toString()
+            if (text.isBlank()) continue
+            val a = authors[i]
+            val cell = when {
+                a != null && i == newLine -> RailCell(RailCell.Kind.NEW, "", a.tag)
+                a != null -> RailCell(RailCell.Kind.FAN, a.tag)
+                else -> RailCell(RailCell.Kind.STARTER, WallView.STARTER)
+            }
+            val inlay = ed.inlayModel.addInlineElement(doc.getLineStartOffset(i), false, cell) ?: continue
+            railInlays += inlay
+            if (cell.kind == RailCell.Kind.NEW) stamp = inlay to cell
+        }
+        stamp?.let { (inlay, cell) ->
+            railTimer = javax.swing.Timer(WallView.STAMP_MS) { if (!ed.isDisposed && inlay.isValid) { cell.text = cell.pending; inlay.repaint(); thisLogger().warn("AOR wall: stamp ${cell.text}") } }.apply { isRepeats = false; start() }
+        }
+    }
+    private fun clearRail() {
+        railTimer?.stop(); railTimer = null
+        railInlays.forEach { if (it.isValid) Disposer.dispose(it) }; railInlays.clear()
+    }
+
     val wallShowing get() = wallOn
 
     private var crowning = false
@@ -957,4 +993,29 @@ class GameToolWindowFactory : ToolWindowFactory {
 object WallView {
     const val FONT = 44
     const val HOLD_MS = 6000
+    /** the new holder's rail cell stays empty this long, then her name lands in one frame */
+    const val STAMP_MS = 700
+    /** the starter bot's author in the booth's git (BoothGit.commit) */
+    const val STARTER = "KAI"
+}
+
+/** One cell of the wall view's name rail: a fixed-width pill (3 letters wide) at the start of a code line, in the chip font. */
+class RailCell(val kind: Kind, var text: String, val pending: String = text) : com.intellij.openapi.editor.EditorCustomElementRenderer {
+    enum class Kind { STARTER, FAN, NEW }
+    private fun font(inlay: com.intellij.openapi.editor.Inlay<*>) = Booth.mono(Font.BOLD, inlay.editor.colorsScheme.editorFontSize.toFloat())
+    override fun calcWidthInPixels(inlay: com.intellij.openapi.editor.Inlay<*>): Int =
+        inlay.editor.contentComponent.getFontMetrics(font(inlay)).stringWidth("MMM") + 40
+    override fun paint(inlay: com.intellij.openapi.editor.Inlay<*>, g: java.awt.Graphics, r: java.awt.Rectangle, attrs: TextAttributes) {
+        val (bg, fg) = when (kind) {
+            Kind.STARTER -> Color(0x1E1F22) to Color(0x5A5F66)
+            Kind.FAN -> Booth.DIM to Booth.STAGE
+            Kind.NEW -> (if (text.isEmpty()) Color(0x2A2C31) else Booth.CORAL) to Booth.STAGE
+        }
+        (g as? java.awt.Graphics2D)?.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+        g.color = bg; g.fillRoundRect(r.x + 4, r.y + 3, r.width - 24, r.height - 6, 10, 10)
+        if (text.isEmpty()) return
+        g.color = fg; g.font = font(inlay)
+        val w = g.fontMetrics.stringWidth(text)
+        g.drawString(text, r.x + 4 + (r.width - 24 - w) / 2, r.y + (r.height + g.fontMetrics.ascent - g.fontMetrics.descent) / 2)
+    }
 }
