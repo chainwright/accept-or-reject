@@ -1110,7 +1110,7 @@ class ArenaPanel : JPanel() {
     }
     /** r10c 03 ADV-03-6 ("a grey void behind the fighters", checklist e): a ring and a room, kept dim so the fighters, words and
      *  tracers stay the brightest things. A mat under the floor line, three ropes with corner posts, a strip of crowd heads along
-     *  the bottom edge, and today's champions as pennants across the top, the holder in gold. */
+     *  the bottom edge, and today's champions as pennants in the top-left corner, the holder in gold. */
     private fun dressRing(g: Graphics2D, ax: Int, ay: Int, aw: Int, ah: Int, floorY: Int, px: (Int) -> Int) {
         val g2 = g.create() as Graphics2D
         try {
@@ -1136,10 +1136,11 @@ class ArenaPanel : JPanel() {
             g2.color = Color(0x2C2F38)
             for (px0 in listOf(l, r)) g2.fillRoundRect(px0 - px(6), (ropes.lastOrNull() ?: floorY) - px(14), px(12), floorY - (ropes.lastOrNull() ?: floorY) + px(14), px(6), px(6))
             // today's champions: pennants across the top of the island, oldest on the left, the holder last and gold
-            val names = lineage.takeLast(8)
+            // top-left, never centred: the event word (HIT −10) is drawn centred over the heads (fix_run15: KAI sat inside it)
+            val names = lineage.takeLast(5)
             if (names.isNotEmpty()) {
                 val pw = px(74); val ph = px(54); val gap = px(16); val total = names.size * pw + (names.size - 1) * gap
-                var px1 = ax + (aw - total) / 2; val top = ay + px(10)
+                var px1 = ax + px(24); val top = ay + px(10)
                 g2.font = Booth.mono(Font.BOLD, px(18).toFloat())
                 names.forEachIndexed { i, n ->
                     val holder = i == names.lastIndex
