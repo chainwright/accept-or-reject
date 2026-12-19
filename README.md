@@ -62,7 +62,7 @@ The booth folder is also a git repository the game sets up on the first title (o
 - `arena/arena.js`: the fight engine, one call per bot per tick, each in its own Node `vm` context with a time budget (isolated, not a security sandbox: run bots you trust)
 - `arena/lane.js`: asks Junie for two changes, tests them, falls back to the reserve or to the arena's own pairs
 - `card/`: the phone card the QR opens (one static page; the card is drawn from the link, nothing is stored)
-- `bench/`: the break-it bench, about 220 hostile and long-run cases (`node bench/bench.js`, results in `bench/RESULTS.md`)
+- `bench/`: the break-it bench, 204 hostile and long-run cases, last run on 19 December (`node bench/bench.js`, results and what failed in `bench/RESULTS.md`)
 
 ## License
 

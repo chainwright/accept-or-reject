@@ -1,0 +1,19 @@
+bench: code under test <repo>
+bench: case homes under /tmp/aor-bench/run-1797681760358
+pass G 25 offline rounds: every visitor gets a tested pair
+pass G offline: no pair is ever labelled LIVE
+pass G offline: the same pair never shows twice in a row
+pass G offline: each pair ready in < 60 s
+pass G offline sources used: CACHED+AUTO
+
+5 cases, 5 pass, 0 fail. Every case: /tmp/aor-bench/run-1797681760358/results.json
+
+| class | cases | pass | fail | fixed |
+|---|---|---|---|---|
+| G | 5 | 5 | 0 | 0 |
+| all | 5 | 5 | 0 | 0 |
+
+Failures:
+- none
+
+bench took 332 s

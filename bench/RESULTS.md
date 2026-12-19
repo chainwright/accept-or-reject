@@ -1,4 +1,13 @@
-# Break-it bench: results, 08.12.2026 (rule 19440/19442)
+# Break-it bench: results
+
+## 19.12.2026 re-run (build c13f839, review r10b: "about 220 cases" was the 08.12 build)
+204 cases. Full run ([run_2026-12-19.txt](run_2026-12-19.txt), 43 min): 181 pass. The 22 class-E failures were the bench's own
+checker, not the booth: since 19.12 the card link packs the code (`~A` = `" ? 'attack' :"`, Qr.kt PACK) and cuts the sentence with
+"...", and the checker compared the raw text; fixed in 545afb5, class E re-run 22/22 (the card page itself always unpacked, as the live
+cards show). One class-G case ("each pair ready in < 60 s") was slow while two IDE runs shared the machine; G alone 5/5
+([run_2026-12-19_G.txt](run_2026-12-19_G.txt)). Classes A, B, C, D, F, H all pass.
+
+## 08.12.2026 (rule 19440/19442)
 
 Run: `node bench/bench.js` (one command; about 25 min, mostly the 101-round class D run). It makes 212 generated cases. Each case
 gets its own temp home under the scratch folder, with its own TMPDIR, a copy of the reserve cache and its own champion file.
