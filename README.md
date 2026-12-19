@@ -40,7 +40,7 @@ export JUNIE_TOKEN=<your token>
 ./gradlew runIde -PaorHome=$PWD/../arena -PaorProject=/tmp/booth
 ```
 
-Between visitors the right pane shows Junie's session for the next pair as it happens: the scouting of the champion, the two Junie runs, the moment each run writes `bot_A.js` and `bot_B.js`, the five test fights, the two changed lines themselves (without saying which is A, so the pane never gives the winner away), and, in one grey line, how many drafts were not used. The first run whose pair passes the checks is taken and the other is stopped. In our test run on 18 December a live pair took 20 to 33 seconds (5 of 7 pairs); the other 2 times no usable live pair came within the 45-second limit and a cached pair was used. While Junie writes, during the result screen and the replay, the strip at the bottom of the booth shows the line Junie just wrote ("bot_B.js: me.near && me.hp < 21 ? 'retreat' :") the moment each file exists. Junie's CLI reports finished steps rather than tokens, so this is the file as written, not a typing animation.
+Between visitors the right pane shows Junie's session for the next pair as it happens: the scouting of the champion, the two Junie runs, the moment each run writes `bot_A.js` and `bot_B.js`, the five test fights, the two changed lines themselves (without saying which is A, so the pane never gives the winner away), and, in one grey line, how many drafts were not used. The first run whose pair passes the checks is taken and the other is stopped. Junie runs at low reasoning effort: at the default effort most runs sat on one model request until the limit (a bench on 19 December: 0 of 4 preparations inside 45 seconds at the default, 4 of 4 in 18 to 20 seconds at low). In our IDE run on 19 December a live pair took 17 to 41 seconds (5 of 7 pairs); the other 2 times no usable live pair came within the 45-second limit and a cached pair was used. The token reaches Junie as `JUNIE_API_KEY` in its environment, never on its command line. While Junie writes, during the result screen and the replay, the strip at the bottom of the booth shows the line Junie just wrote ("bot_B.js: me.near && me.hp < 21 ? 'retreat' :") the moment each file exists. Junie's CLI reports finished steps rather than tokens, so this is the file as written, not a typing animation.
 
 Every pair, live or not, is checked before a visitor sees it: each side changes exactly one line, the two changes do different things, and the pick decides the fight in at least 2 of 5 test fights. A change that would just stand still, or whose line barely fires, ranks below every livelier pair and is shown only when nothing better exists.
 
@@ -52,14 +52,14 @@ When a new champion is crowned, branches that can never fire (a condition alread
 
 ## The Living Champion
 
-The crowd writes one bot all day. Every line a fan brings in keeps the fan's tag in the champion's code, and the header counts them ("4 lines by 4 fans"). A line that gets knocked out moves to the OUT strip under the code, with the time it entered and left. On the result screen a new title's card strikes out the old line it replaced; after a defence the visitor's own card strikes out their line, since it did not make it into the code.
+The crowd writes one bot all day. Every line a fan brings in keeps the fan's tag in the champion's code, and the header counts them ("4 lines by 4 fans"). A line that gets knocked out moves to the OUT strip under the code, with the time it entered and left. When a new title changes a line in place, the old fan's tag is struck out in the code ("OUT · LEO · held 4 min"); when the new line is inserted above the old ones (most titles), nothing is struck, since the old line is still there: the tag says "OVER · LEO". Either way the beat repeats at twice the code size under the new line for a few seconds, so it reads from across the room. After a defence the visitor's own card strikes out their line, since it did not make it into the code.
 
 The booth folder is also a git repository the game sets up on the first title (only if the folder is not a repository already): each new title is a commit of `bot.js` with the fan's tag as the author. After every new title the champion editor turns on IntelliJ's Annotate column by itself, so the TV shows who wrote each line; `git log bot.js` shows the same history.
 
 ## What's in the repo
 
 - `plugin/`: the IntelliJ plugin (Kotlin): booth screen, editors, fight playback, result card, QR
-- `arena/arena.js`: the fight engine, one sandboxed call per bot per tick
+- `arena/arena.js`: the fight engine, one call per bot per tick, each in its own Node `vm` context with a time budget (isolated, not a security sandbox: run bots you trust)
 - `arena/lane.js`: asks Junie for two changes, tests them, falls back to the reserve or to the arena's own pairs
 - `card/`: the phone card the QR opens (one static page; the card is drawn from the link, nothing is stored)
 - `bench/`: the break-it bench, about 220 hostile and long-run cases (`node bench/bench.js`, results in `bench/RESULTS.md`)
