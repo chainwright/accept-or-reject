@@ -628,9 +628,12 @@ class Game(private val project: Project) : Disposable {
                     // review r7: ONE outcome record for every line of the result and the next ready screen (cards, QR, caption, header)
                     val kind = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
                     val champLine = if (r.challengerWon) null else championLine(r, oldChampion)
+                    // r10c 05 (fact row 11): the champion's box shows the line that fired, often another fan's; say whose it is
+                    val heldBy = champLine?.let { lineage.authors(oldChampion.readText())[it.first]?.tag }?.takeIf { it != champName }
+                    val heldWhy = champLine?.second?.substringAfter("//", "")?.trim().orEmpty().let { w -> if (heldBy == null) w else "$heldBy's line held${if (w.isEmpty()) "" else ": $w"}" }
                     val day = Journal.today(history.readLines(), now = foughtAt) // this visitor's number today, which title of the day
                     val o = Outcome(round, "VISITOR $round", letter, why, Engine.changedLine(oldChampion, challenger), kind, r.champHp, r.challHp, champName,
-                        reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), champLine?.second?.substringAfter("//", "").orEmpty(), offer.source,
+                        reign, Engine.tired(reign), "%.1f".format(r.ticks.size / 10.0), champLine?.second.orEmpty().substringBefore("//"), heldWhy, offer.source,
                         fired = changed?.let { c -> r.ticks.count { it.bLine?.substringBefore(':') == "${c + 1}" } } ?: -1,
                         today = day.first, titleToday = day.second, holdersBefore = listOf("KAI") + Journal.titles(journal),
                         strip = changed?.let { c -> Outcome.strip(r.ticks.map { it.bLine?.substringBefore(':') == "${c + 1}" }) }.orEmpty(),
