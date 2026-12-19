@@ -1,0 +1,9 @@
+{"at":"2026-12-19T10:50:12.280Z","source":"LIVE","secs":40.5,"matters":true,"winrate":{"A":1,"B":0},"rejected":[]}
+{"at":"2026-12-19T10:51:11.011Z","source":"CACHED","secs":45,"matters":true,"winrate":{"A":1,"B":0},"rejected":["missing file","missing file"]}
+{"at":"2026-12-19T10:52:03.324Z","source":"LIVE","secs":39.6,"matters":true,"winrate":{"A":0,"B":1},"rejected":[]}
+{"at":"2026-12-19T10:52:33.860Z","source":"LIVE","secs":18,"matters":true,"winrate":{"A":0,"B":1},"rejected":[]}
+{"at":"2026-12-19T10:53:24.351Z","source":"LIVE","secs":38.5,"matters":true,"winrate":{"A":1,"B":0},"rejected":["choice does not matter (1 vs 0.8)"]}
+{"at":"2026-12-19T10:53:58.227Z","source":"CACHED","secs":18,"matters":true,"winrate":{"A":1,"B":0},"rejected":["repeats the last pair","repeats the last pair"]}
+{"at":"2026-12-19T10:54:24.629Z","source":"LIVE","secs":14.8,"matters":true,"winrate":{"A":0,"B":1},"rejected":[]}
+{"at":"2026-12-19T10:55:24.195Z","source":"CACHED","secs":34.6,"matters":true,"winrate":{"A":0,"B":1},"rejected":["choice does not matter (0 vs 0)","same action (attack)"]}
+{"at":"2026-12-19T10:55:52.998Z","source":"LIVE","secs":15.5,"matters":true,"winrate":{"A":0,"B":1},"rejected":[]}

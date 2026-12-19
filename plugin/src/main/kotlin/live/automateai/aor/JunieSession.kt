@@ -43,7 +43,7 @@ object JunieSession {
      *  "a wall of monospace a fan can't parse in 10 s"; Air folds an agent's steps into one "Worked for" row). One row says how
      *  long Junie worked, how many runs and how the pair was checked; then the two changed lines; then the ready line. While
      *  Junie is still writing, the full log stays ([view]). */
-    fun folded(rows: List<Row>): List<Row> {
+    fun folded(rows: List<Row>, secs: Double? = null): List<Row> {
         val ready = rows.lastOrNull { it.ready } ?: return view(rows)
         val runs = rows.mapNotNull { r -> runRe.find(r.say)?.groupValues?.get(1) }.toSet().size
         val notUsed = view(rows).firstOrNull { it.note && it.say.endsWith(" not used") }?.say?.substringBefore(" draft")?.toIntOrNull() ?: 0
@@ -52,7 +52,9 @@ object JunieSession {
             // from the ask, not from the scouting before it: the ready line's "written and tested in 39 s" counts the same way
             // (fix_run9: "worked for 46 s" above "tested in 39 s")
             val asked = rows.firstOrNull { it.say.startsWith("asked Junie") }?.t ?: 0.0
-            add("worked for ${Math.round(ready.t - asked)} s")
+            // r10b 00_ready: "worked for 41 s" over the ticker's "tested in 40 s" for one pair; given the lane's own seconds, both
+            // say the same number, formatted the same way
+            add("worked for ${if (secs != null) "%.0f".format(secs) else Math.round(ready.t - asked).toString()} s")
             if (runs > 0) add("$runs run${if (runs == 1) "" else "s"}")
             if (notUsed > 0) add("$notUsed not used")
             if (tested) add("tested in 5 fights ✓")

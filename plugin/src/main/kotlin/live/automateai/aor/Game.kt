@@ -210,7 +210,7 @@ class Game(private val project: Project) : Disposable {
         // they fold into one grey "N drafts not used" row (JunieSession.view)
         val done = next?.isDone == true
         val all = JunieSession.read(File(work, "next/session.jsonl"))
-        val rows = (if (done) JunieSession.folded(all) else JunieSession.view(all)).takeLast(fit)
+        val rows = (if (done) JunieSession.folded(all, next?.getNow(null)?.takeIf { it.source == "LIVE" }?.secs) else JunieSession.view(all)).takeLast(fit)
         challTitle.foreground = if (done) Booth.LIVE else Booth.TEXT
         challTitle.text = if (done) "  JUNIE · the next pair is ready · press A or B"
             else if (ReadyCopy.junieOnline()) "  JUNIE · writing the next pair · ${(System.currentTimeMillis() - writingSince) / 1000} s"
@@ -400,7 +400,8 @@ class Game(private val project: Project) : Disposable {
                 writing?.stop()
                 renderSession()
                 if (offer == null) { junieNote.text = "Junie had no pair this time. Press Next visitor to ask again.  "; nextButton.isEnabled = !fighting; next = null }
-                else { liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
+                else { arena.stepOne = if (offer.source == "LIVE" || offer.source == "CACHED") "JUNIE WRITES 2 CHANGES" else "THE ARENA WRITES 2 CHANGES"
+                       liveChip.text = " ${offer.source} "; liveChip.background = if (offer.source == "LIVE") Booth.LIVE else Booth.DIM
                        junieNote.text = when (offer.source) {   // say where the pair came from (review r5: CACHED pairs said "Junie took 8 s")
                            "LIVE" -> "Next pair ready · Junie wrote it live, written and tested in ${"%.0f".format(offer.secs)} s"
                            "CACHED" -> "Next pair ready · written by Junie earlier, tested here"

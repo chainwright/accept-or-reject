@@ -72,10 +72,11 @@ function scout(champ) {
 }
 
 // r10 "LIVE 5 of 9": Junie's session log (JUNIE_HOME/sessions/*/events.jsonl) shows a stalled run as one model request that
-// never returns. Runs that wrote a pair never went quiet for more than 12.7 s (53 sessions, 19.12; 90 % under 7.4 s), so a run
-// quiet for STALL_MS with a pair unwritten is started again once, if at least STALL_LEFT_MS of the limit is left.
+// never returns. Runs that wrote a pair went quiet for at most 13.9 s (93 sessions on 19.12, 90 % under 7.3 s; bench/junie_quiet.py,
+// output in bench/junie_quiet_2026-12-19.txt), so a run quiet for STALL_MS (16 s, above that) with a pair unwritten is started again
+// once, if at least STALL_LEFT_MS of the limit is left.
 const JUNIE_HOME = process.env.JUNIE_HOME || path.join(os.homedir(), '.junie');
-const STALL_MS = +(process.env.AOR_STALL_MS || 14000), STALL_LEFT_MS = 17000;
+const STALL_MS = +(process.env.AOR_STALL_MS || 16000), STALL_LEFT_MS = 17000;
 function junieSession(work, since) {
   let real; try { real = fs.realpathSync(work); } catch (e) { return null; }
   const root = path.join(JUNIE_HOME, 'sessions');

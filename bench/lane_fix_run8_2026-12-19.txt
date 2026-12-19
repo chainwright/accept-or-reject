@@ -1,0 +1,9 @@
+{"at":"2026-12-19T10:16:15.105Z","source":"LIVE","secs":19.1,"matters":true,"winrate":{"A":0,"B":1},"rejected":[]}
+{"at":"2026-12-19T10:17:12.716Z","source":"LIVE","secs":45,"matters":true,"winrate":{"A":0,"B":1},"rejected":["missing file"]}
+{"at":"2026-12-19T10:18:02.154Z","source":"LIVE","secs":36.7,"matters":true,"winrate":{"A":1,"B":0},"rejected":[]}
+{"at":"2026-12-19T10:18:37.754Z","source":"LIVE","secs":20.3,"matters":true,"winrate":{"A":0,"B":1},"rejected":[]}
+{"at":"2026-12-19T10:19:47.750Z","source":"CACHED","secs":45,"matters":true,"winrate":{"A":0,"B":1},"rejected":["choice does not matter (0 vs 0)","missing file"]}
+{"at":"2026-12-19T10:20:28.681Z","source":"LIVE","secs":17.4,"matters":true,"winrate":{"A":1,"B":0},"rejected":[]}
+{"at":"2026-12-19T10:21:28.289Z","source":"CACHED","secs":45,"matters":true,"winrate":{"A":0,"B":1},"rejected":["missing file","missing file"]}
+{"at":"2026-12-19T10:22:07.575Z","source":"LIVE","secs":24,"matters":true,"winrate":{"A":0,"B":1},"rejected":[]}
+{"at":"2026-12-19T10:23:09.016Z","source":"LIVE","secs":35.5,"matters":true,"winrate":{"A":0,"B":0.6},"rejected":["choice does not matter (0 vs 0)"]}

@@ -1,0 +1,8 @@
+base 1: CACHED in 45.0 s, tries 1, winrate A 1 B 0 | rejected: choice does not matter (0 vs 0) | rejected: missing file
+low 1: CACHED in 45.0 s, tries 1, winrate A 0 B 1 | rejected: missing file | rejected: missing file
+base 2: CACHED in 45.0 s, tries 1, winrate A 0 B 1 | rejected: missing file | rejected: missing file
+low 2: LIVE in 20.2 s, tries 1, winrate A 0 B 1
+base 3: CACHED in 45.0 s, tries 1, winrate A 0 B 1 | rejected: choice does not matter (0 vs 0) | rejected: missing file
+low 3: LIVE in 17.8 s, tries 1, winrate A 0 B 1
+base 4: CACHED in 45.0 s, tries 1, winrate A 0 B 1 | rejected: missing file | rejected: missing file
+low 4: CACHED in 19.1 s, tries 1, winrate A 1 B 0 | rejected: choice does not matter (0 vs 0) | rejected: choice does not matter (0 vs 0)

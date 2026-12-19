@@ -94,6 +94,8 @@ class JunieSessionTest {
         assertEquals(listOf(true, true), f.drop(1).take(2).map { it.diff })
         assertEquals(true, f.last().ready)
         assertEquals(4, f.size)
+        // r10b: given the lane's seconds, the row says the same number as the ticker ("written and tested in 37 s")
+        assertEquals("▸ Junie worked for 37 s · 2 runs · 1 not used · tested in 5 fights ✓", JunieSession.folded(rows, 36.7)[0].say)
         // still writing: the whole log, as before
         assertEquals(JunieSession.view(rows.take(4)), JunieSession.folded(rows.take(4)))
     }
