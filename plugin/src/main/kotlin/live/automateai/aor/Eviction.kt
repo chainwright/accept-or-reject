@@ -33,7 +33,7 @@ object Eviction {
 
     /** An inserted line took no one's place: it now stands above the old champion's lines and is checked first. The beat says
      *  that, with no strike (19.12 IDE run: 6 of 6 titles were inserts, so a strike-only beat would almost never play). */
-    fun overLabel(oldChamp: String) = "OVER · $oldChamp"
+    fun overLabel(oldChamp: String) = "NOW ABOVE $oldChamp"   // r10b 03: "OVER · KAI" read as "KAI is finished"
 
     /** r10 K4: did the title take a line's place? An inserted branch leaves the line that stood at [line] in [oldBot] alive in
      *  [newBot] (one line lower), so nothing is out and "OUT · TOM" with TOM's line still there was false. */

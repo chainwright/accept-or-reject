@@ -301,7 +301,7 @@ class Game(private val project: Project) : Disposable {
         }.apply { start() }
     }
 
-    /** The eviction beat at [Eviction.BANNER_SCALE]× the code: "OVER · SAM" (gold) or "OUT · SAM" (struck, coral), then
+    /** The eviction beat at [Eviction.BANNER_SCALE]× the code: "NOW ABOVE SAM" (gold) or "OUT · SAM" (struck, coral), then
      *  "← DAN" on the newest tag's coral pill, in a gold-edged band under the new line, from the line's own indent. */
     private class EvictBanner(var now: Eviction.Banner, private val indentX: Int) : com.intellij.openapi.editor.EditorCustomElementRenderer {
         private fun font(ed: Editor) = Booth.mono(Font.BOLD, ed.colorsScheme.editorFontSize * Eviction.BANNER_SCALE)

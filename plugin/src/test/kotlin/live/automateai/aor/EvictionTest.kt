@@ -35,7 +35,7 @@ class EvictionTest {
         // the swing line changed in place: it took that line's place
         assertEquals(true, Eviction.tookAPlace(old, "a\n    me.near ? 'dodge' : // dodge\n    'forward'", 1))
         assertEquals(false, Eviction.tookAPlace(old, old, null))
-        assertEquals("OVER · TOM", Eviction.overLabel("TOM"))
+        assertEquals("NOW ABOVE TOM", Eviction.overLabel("TOM"))
     }
 
     @Test fun beatRunsOldThenStruckThenTypesAndEndsWithinTheBudget() {
@@ -54,14 +54,14 @@ class EvictionTest {
 
     @Test fun bannerRepeatsTheBeatBigAndHoldsThenGoes() {
         val b = { t: Long, out: String -> Eviction.banner(t, "SAM", out, "DAN") }
-        assertEquals(Eviction.Banner("SAM", false, ""), b(0, "OVER · SAM"))
+        assertEquals(Eviction.Banner("SAM", false, ""), b(0, "NOW ABOVE SAM"))
         // an insert: gold, never struck; a replaced line: struck
-        assertEquals(Eviction.Banner("OVER · SAM", false, ""), b(Eviction.STRIKE_MS, "OVER · SAM"))
+        assertEquals(Eviction.Banner("NOW ABOVE SAM", false, ""), b(Eviction.STRIKE_MS, "NOW ABOVE SAM"))
         assertEquals(true, b(Eviction.STRIKE_MS, "OUT · SAM · held 4 min")!!.struck)
         // the old label stays beside the new tag while it types and through the hold, so both names read together
-        assertEquals(Eviction.Banner("OVER · SAM", false, "← DAN"), b(Eviction.TOTAL_MS, "OVER · SAM"))
-        assertEquals(Eviction.Banner("OVER · SAM", false, "← DAN"), b(Eviction.TOTAL_MS + Eviction.HOLD_MS - 1, "OVER · SAM"))
-        assertEquals(null, b(Eviction.TOTAL_MS + Eviction.HOLD_MS, "OVER · SAM"))
+        assertEquals(Eviction.Banner("NOW ABOVE SAM", false, "← DAN"), b(Eviction.TOTAL_MS, "NOW ABOVE SAM"))
+        assertEquals(Eviction.Banner("NOW ABOVE SAM", false, "← DAN"), b(Eviction.TOTAL_MS + Eviction.HOLD_MS - 1, "NOW ABOVE SAM"))
+        assertEquals(null, b(Eviction.TOTAL_MS + Eviction.HOLD_MS, "NOW ABOVE SAM"))
         assertTrue(Eviction.BANNER_SCALE >= 2f)
     }
 }
