@@ -86,9 +86,11 @@ function clip(ctx, text, maxW) {
 function rr(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
 // review r9 ADV-03-3: the take-home is a trading card. The fan's line of code reads as the fighter's ability:
-// "me.near && enemy.cooldown < 1 ? 'shield' :" → "CLOSE & ENEMY READY → SHIELD". null when a term is not known (the card shows the code).
+// "me.near && enemy.cooldown < 1 ? 'shield' :" → "CLOSE & KAI CAN HIT → SHIELD". null when a term is not known (the card shows the code).
+// r10b: the same words as the booth's offer card ("YOU DODGE / WHEN KAI CAN HIT", lane.js condOf), with the champion's name for "enemy".
 const MOVE = { attack:'SWING', shield:'SHIELD', dodge:'DODGE', forward:'STEP IN', retreat:'BACK OFF', idle:'WAIT' };
-function ability(code) {
+function ability(code, foeName) {
+  const F = (foeName || 'ENEMY').toUpperCase().slice(0, 6);
   const m = /^(.*?)\?\s*'(\w+)'/.exec(code || ''); if (!m || !MOVE[m[2]]) return null;
   const said = [];
   for (let t of m[1].split('&&').map(s => s.trim().replace(/^\(|\)$/g, '').trim()).filter(Boolean)) {
@@ -100,11 +102,11 @@ function ability(code) {
     const busy = (op === '>' && x <= 1) || (op === '>=' && x <= 1);
     let s = null;
     if (k === 'near' && !op) s = not ? 'FAR' : 'CLOSE';
-    else if (k === 'cooldown' && ready) s = foe ? 'ENEMY READY' : 'READY';
-    else if (k === 'cooldown' && busy) s = foe ? 'ENEMY RECOVERING' : 'RECOVERING';
-    else if (k === 'dodgeCooldown' && ready) s = foe ? 'ENEMY CAN DODGE' : 'DODGE READY';
-    else if (k === 'dodgeCooldown' && busy) s = foe ? "ENEMY CAN'T DODGE" : "CAN'T DODGE";
-    else if (k === 'guardBroken' && !op && foe) s = not ? 'ENEMY GUARD UP' : 'GUARD BROKEN';
+    else if (k === 'cooldown' && ready) s = foe ? `${F} CAN HIT` : 'YOU CAN HIT';
+    else if (k === 'cooldown' && busy) s = foe ? `${F} CAN'T HIT` : "YOU CAN'T HIT";
+    else if (k === 'dodgeCooldown' && ready) s = foe ? `${F} CAN DODGE` : 'YOU CAN DODGE';
+    else if (k === 'dodgeCooldown' && busy) s = foe ? `${F} CAN'T DODGE` : "YOU CAN'T DODGE";
+    else if (k === 'guardBroken' && !op && foe) s = not ? `${F}'S GUARD HOLDS` : `${F}'S GUARD IS BROKEN`;
     else if (k === 'hp' && /^[<>]=?$/.test(op)) s = (foe ? 'ENEMY HP ' : 'HP ') + { '<':'<', '<=':'≤', '>':'>', '>=':'≥' }[op] + ' ' + v;
     if (!s) return null; said.push(s);
   }
@@ -201,7 +203,7 @@ async function draw() {
     ctx.fillText(won ? 'ABILITY · NOW IN THE CHAMPION\'S CODE' : 'ABILITY', P, y);
     const h = (get('h') || '').replace(/[^0-9a-f]/g, '').slice(0, 7);
     if (won && h) { const hs = 'commit ' + h; ctx.fillStyle = C.gold; ctx.fillText(hs, W - P - ctx.measureText(hs).width, y); }
-    const ab = ability(get('c'));
+    const ab = ability(get('c'), get('r'));
     ctx.font = ab ? '800 44px JBM, monospace' : '800 34px JBM, monospace';
     const all = wrap(ctx, ab || get('c'), W - 2 * P - 44), lines = all.slice(0, 2);
     if (all.length > 2) lines[1] = clip(ctx, lines[1] + ' …', W - 2 * P - 44);
