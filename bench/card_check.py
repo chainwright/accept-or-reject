@@ -45,7 +45,8 @@ CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, ...a) {
 BAD = re.compile(r"%[0-9A-Fa-f]{2}|\bundefined\b|\bNaN\b|\bnull\b|�")
 out = []
 with sync_playwright() as p:
-    b = p.chromium.launch()
+    try: b = p.chromium.launch()
+    except Exception: b = p.chromium.launch(channel="chrome")   # no bundled browser: the system Chrome (19.12)
     ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     ctx.add_init_script(HOOK)
     for c in cards:

@@ -169,8 +169,8 @@ class BenchHarnessTest {
                     decode(url) != url -> "QR does not decode back"
                     f["n"] != tag -> "tag decodes as '${f["n"]}'"
                     f["o"] != outcome -> "outcome '${f["o"]}'"
-                    f["c"].isNullOrEmpty() || !wantCode.startsWith(f["c"]!!) -> "code decodes as '${f["c"]}'"
-                    f["w"] != null && !why.trim().startsWith(f["w"]!!) -> "sentence decodes as '${f["w"]}'"
+                    f["c"].isNullOrEmpty() || !wantCode.startsWith(Qr.unpack(f["c"]!!)) -> "code decodes as '${Qr.unpack(f["c"]!!)}'"
+                    f["w"] != null && !why.trim().startsWith(f["w"]!!.removeSuffix("...").trimEnd()) -> "sentence decodes as '${f["w"]}'"
                     Regex("%[0-9A-Fa-f]?$").containsMatchIn(url.substringBefore("&w=")) -> "cut inside a %-escape"
                     else -> null
                 }
