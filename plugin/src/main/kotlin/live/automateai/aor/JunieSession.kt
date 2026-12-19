@@ -39,6 +39,27 @@ object JunieSession {
         return kept.take(at) + note + kept.drop(at)
     }
 
+    /** The ready screen, once the pair is ready (review r10 ADV-01R-7 / ADV-03-6 / ADV-01-7: the raw log under the fan's eyes was
+     *  "a wall of monospace a fan can't parse in 10 s"; Air folds an agent's steps into one "Worked for" row). One row says how
+     *  long Junie worked, how many runs and how the pair was checked; then the two changed lines; then the ready line. While
+     *  Junie is still writing, the full log stays ([view]). */
+    fun folded(rows: List<Row>): List<Row> {
+        val ready = rows.lastOrNull { it.ready } ?: return view(rows)
+        val runs = rows.mapNotNull { r -> runRe.find(r.say)?.groupValues?.get(1) }.toSet().size
+        val notUsed = view(rows).firstOrNull { it.note && it.say.endsWith(" not used") }?.say?.substringBefore(" draft")?.toIntOrNull() ?: 0
+        val tested = rows.any { it.say.contains("5 test fights") }
+        val head = buildList {
+            // from the ask, not from the scouting before it: the ready line's "written and tested in 39 s" counts the same way
+            // (fix_run9: "worked for 46 s" above "tested in 39 s")
+            val asked = rows.firstOrNull { it.say.startsWith("asked Junie") }?.t ?: 0.0
+            add("worked for ${Math.round(ready.t - asked)} s")
+            if (runs > 0) add("$runs run${if (runs == 1) "" else "s"}")
+            if (notUsed > 0) add("$notUsed not used")
+            if (tested) add("tested in 5 fights ✓")
+        }.joinToString(" · ")
+        return listOf(Row(ready.t, "▸ Junie $head")) + rows.filter { it.diff } + ready
+    }
+
     private val re = Regex("\"t\":\\s*([\\d.]+),\\s*\"say\":\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 
     fun parse(lines: List<String>): List<Row> = lines.mapNotNull { l -> re.find(l)?.let { Row(it.groupValues[1].toDouble(), unescape(it.groupValues[2])) } }

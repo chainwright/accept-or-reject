@@ -782,7 +782,8 @@ class ArenaPanel : JPanel() {
         else { g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM; center(if (over) "S FOUGHT" else "OF 20 S", px(116)) }
         }
         if (ht == null && winnerSide == 0) {   // review r9 ADV-03-5 / ADV-13-9: whose booth this is, small, where the fight clock sits during a fight; not beside a result's winner line
-            g.font = Booth.mono(Font.BOLD, px(24).toFloat()); g.color = Booth.DIM
+            // r10 ADV-03-4: the grey line read as filler; no logos (rules: no third-party marks without permission), so white text
+            g.font = Booth.mono(Font.BOLD, px(28).toFloat()); g.color = Booth.TEXT
             center(BRAND, px(56)); lastBrand = java.awt.Rectangle(width / 2 - g.fontMetrics.stringWidth(BRAND) / 2, px(56) - g.fontMetrics.ascent, g.fontMetrics.stringWidth(BRAND), g.fontMetrics.height)
         } else lastBrand = null
         val barY = px(112); val barH = px(30); val barW = boxX - pad - px(80)

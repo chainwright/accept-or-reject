@@ -77,4 +77,24 @@ class JunieSessionTest {
         assertEquals(listOf("asked Junie for two one-line changes · 2 runs at once", "run 1 · bot_A.js: me.near ? 'shield' :",
             "run 1 · Junie finished in 12.0 s", "1 draft not used"), JunieSession.view(mixed).map { it.say })
     }
+
+    @Test fun aReadyPairFoldsTheLogIntoOneWorkedForRow() {
+        val rows = JunieSession.parse("""
+            {"t":8.3,"say":"asked Junie for two one-line changes · 2 runs at once"}
+            {"t":17.9,"say":"run 1 · bot_A.js: me.near ? 'attack' :"}
+            {"t":36.5,"say":"run 1 · not used: choice does not matter (0.2 vs 0.4)"}
+            {"t":42.6,"say":"run 2 · Junie finished in 36.7 s"}
+            {"t":43.0,"say":"run 2 · 5 test fights: one wins 5/5, the other 0/5 ✓"}
+            {"t":43.0,"say":"+ me.near && enemy.cooldown < 2 ? 'dodge' :"}
+            {"t":43.0,"say":"+ me.near && me.cooldown < 1 ? 'shield' :"}
+            {"t":43.0,"say":"ready · LIVE pair, written and tested in 37 s"}
+        """.trimIndent().lines())
+        val f = JunieSession.folded(rows)
+        assertEquals("▸ Junie worked for 35 s · 2 runs · 1 not used · tested in 5 fights ✓", f[0].say)   // 43.0 − 8.3, as the lane counts
+        assertEquals(listOf(true, true), f.drop(1).take(2).map { it.diff })
+        assertEquals(true, f.last().ready)
+        assertEquals(4, f.size)
+        // still writing: the whole log, as before
+        assertEquals(JunieSession.view(rows.take(4)), JunieSession.folded(rows.take(4)))
+    }
 }

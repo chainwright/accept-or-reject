@@ -208,8 +208,9 @@ class Game(private val project: Project) : Disposable {
         val fit = (sed.scrollingModel.visibleArea.height / sed.lineHeight).takeIf { it > 0 } ?: 8
         // review r9: failed runs ("stopped at the 45-s limit", "not used: missing file") were red rows on the fan's first screen;
         // they fold into one grey "N drafts not used" row (JunieSession.view)
-        val rows = JunieSession.view(JunieSession.read(File(work, "next/session.jsonl"))).takeLast(fit)
         val done = next?.isDone == true
+        val all = JunieSession.read(File(work, "next/session.jsonl"))
+        val rows = (if (done) JunieSession.folded(all) else JunieSession.view(all)).takeLast(fit)
         challTitle.foreground = if (done) Booth.LIVE else Booth.TEXT
         challTitle.text = if (done) "  JUNIE · the next pair is ready · press A or B"
             else if (ReadyCopy.junieOnline()) "  JUNIE · writing the next pair · ${(System.currentTimeMillis() - writingSince) / 1000} s"
