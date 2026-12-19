@@ -275,6 +275,8 @@ class ArenaPanel : JPanel() {
      *  fan's line with its tag sliding in, and the line it now runs before (or the one it replaced, struck). The QR stays. */
     class TitlePlate(val headline: String, val newLine: String, val newTag: String, val oldLine: String, val oldTag: String, val struck: Boolean,
                      val at: Long = System.currentTimeMillis())
+    /** r10c 03 ADV-03-6: today's champions in order (KAI first); drawn as pennants behind the fighters, the holder in gold */
+    var lineage: List<String> = listOf("KAI")
     var plate: TitlePlate? = null
         set(v) { field = v; plateTimer?.stop()
             if (v != null) plateTimer = Timer(40) { if (System.currentTimeMillis() - v.at > PLATE_MS) { plateTimer?.stop(); if (plate === v) field = null }; repaint() }.apply { start() }
@@ -990,6 +992,7 @@ class ArenaPanel : JPanel() {
             drawFlash(g, ax, ay, aw, ah)
             g.dispose(); return
         }
+        dressRing(g, ax, ay, aw, ah, floorY, ::px)
         // the brawlers (Brawler, direction B): as tall as the island allows, at most the mockup's 0.86 of 1920
         // 72 % of the island's height, so the event word fits above the heads (09.12 frames: HIT −10 sat on both faces)
         val fsc = minOf(0.86 * s, 0.72 * (floorY - ay - px(16)) / Brawler.HEIGHT)
@@ -1104,5 +1107,50 @@ class ArenaPanel : JPanel() {
         g.font = Booth.mono(Font.BOLD, (48 * s).toFloat()); g.color = c
         val w = g.fontMetrics.stringWidth(word); val reach = (178 * fsc).toInt()   // past the glove of an attack
         g.drawString(word, if (left) (feet - reach - w).toInt() else (feet + reach).toInt(), floor - (110 * fsc).toInt())
+    }
+    /** r10c 03 ADV-03-6 ("a grey void behind the fighters", checklist e): a ring and a room, kept dim so the fighters, words and
+     *  tracers stay the brightest things. A mat under the floor line, three ropes with corner posts, a strip of crowd heads along
+     *  the bottom edge, and today's champions as pennants across the top, the holder in gold. */
+    private fun dressRing(g: Graphics2D, ax: Int, ay: Int, aw: Int, ah: Int, floorY: Int, px: (Int) -> Int) {
+        val g2 = g.create() as Graphics2D
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g2.clip(RoundRectangle2D.Double(ax.toDouble(), ay.toDouble(), aw.toDouble(), ah.toDouble(), px(20).toDouble(), px(20).toDouble()))
+            val bottom = ay + ah
+            // the mat: from the floor line to the island's bottom edge, a shade lighter than the island
+            g2.paint = java.awt.GradientPaint(0f, floorY.toFloat(), Color(0x262A33), 0f, bottom.toFloat(), Color(0x1D2027))
+            g2.fillRect(ax + px(24), floorY, aw - px(48), bottom - floorY - px(10))
+            // crowd: heads and shoulders along the bottom edge, in front of the mat, very dim
+            g2.color = Color(0x15171C)
+            var x = ax + px(30); var k = 0
+            while (x < ax + aw - px(30)) {
+                val r = px(if (k % 3 == 0) 15 else 13); val hy = bottom - px(26) + (if (k % 2 == 0) 0 else px(4))
+                g2.fillOval(x - r, hy - r, 2 * r, 2 * r); g2.fillRoundRect(x - r - px(8), hy + r - px(4), 2 * r + px(16), px(30), px(16), px(16))
+                x += px(46); k++
+            }
+            // ropes and corner posts
+            val l = ax + px(60); val r = ax + aw - px(60)
+            val ropes = listOf(floorY - px(70), floorY - px(130), floorY - px(190)).filter { it > ay + px(70) }
+            g2.stroke = BasicStroke(px(3).toFloat(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+            ropes.forEachIndexed { i, y -> g2.color = if (i == 0) Color(0x3A2A2E) else Color(0x2C2F38); g2.drawLine(l, y, r, y) }
+            g2.color = Color(0x2C2F38)
+            for (px0 in listOf(l, r)) g2.fillRoundRect(px0 - px(6), (ropes.lastOrNull() ?: floorY) - px(14), px(12), floorY - (ropes.lastOrNull() ?: floorY) + px(14), px(6), px(6))
+            // today's champions: pennants across the top of the island, oldest on the left, the holder last and gold
+            val names = lineage.takeLast(8)
+            if (names.isNotEmpty()) {
+                val pw = px(74); val ph = px(54); val gap = px(16); val total = names.size * pw + (names.size - 1) * gap
+                var px1 = ax + (aw - total) / 2; val top = ay + px(10)
+                g2.font = Booth.mono(Font.BOLD, px(18).toFloat())
+                names.forEachIndexed { i, n ->
+                    val holder = i == names.lastIndex
+                    val flag = java.awt.geom.Path2D.Double().apply { moveTo(px1.toDouble(), top.toDouble()); lineTo((px1 + pw).toDouble(), top.toDouble())
+                        lineTo((px1 + pw).toDouble(), (top + ph).toDouble()); lineTo((px1 + pw / 2).toDouble(), (top + ph - px(14)).toDouble()); lineTo(px1.toDouble(), (top + ph).toDouble()); closePath() }
+                    g2.color = if (holder) Color(0x4A3D1E) else Color(0x23262E); g2.fill(flag)
+                    g2.color = if (holder) Booth.GOLD else Color(0x6B7080)
+                    val t = n.take(3); g2.drawString(t, px1 + (pw - g2.fontMetrics.stringWidth(t)) / 2, top + px(26))
+                    px1 += pw + gap
+                }
+            }
+        } finally { g2.dispose() }
     }
 }

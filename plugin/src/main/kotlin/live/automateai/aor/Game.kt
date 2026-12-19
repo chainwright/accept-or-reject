@@ -609,6 +609,7 @@ class Game(private val project: Project) : Disposable {
                     ve.inlayModel.addAfterLineEndElement(ve.document.getLineEndOffset(c), true, NameTag("← YOU")) } }
                 champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
                 arena.challJersey = letter   // the coral brawler wears the change it fights with, then the visitor's tag
+                arena.lineage = (listOf("KAI") + Journal.titles(journal)).let { l -> if (l.last() != champName) l + champName else l }   // r10c 03 ADV-03-6
                 fightArena()
                 arena.play(r, champName, reignLine(), "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
