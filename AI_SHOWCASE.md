@@ -79,7 +79,7 @@ We wanted the TV to show Junie typing. Junie's CLI with `--output-format json-st
 
 ## IntelliJ IDEA is the stage
 
-The game is an IntelliJ IDEA plugin (2026.2.5), not a web page made to look like an IDE. The two versions sit in real editors. Every new title is a real git commit of `bot.js` authored by the fan's tag, so the Annotate column shows which visitor wrote which line, and the gutter counts how often each line fired in the fight.
+The game is an IntelliJ IDEA plugin (2026.2.5), not a web page made to look like an IDE. The two versions sit in real editors. Every new title is a real git commit of `bot.js` authored by the fan's tag, so the Annotate column shows which visitor picked which line, and the gutter counts how often each line fired in the fight.
 
 ![A new title: the fan's line goes in, named in Annotate](media/title_result.png)
 
