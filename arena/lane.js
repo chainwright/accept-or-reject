@@ -121,8 +121,9 @@ function askJunie(champ, last, report, run = 1) {
       // the token goes in Junie's own JUNIE_API_KEY, not in argv, where any `ps` on the booth machine could read it (review r10 P1;
       // checked 19.12: the CLI authenticates from JUNIE_API_KEY alone and asks for it when it is unset)
       p = spawn('junie', ['--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, report)],
-        // low reasoning effort (r10 "LIVE 5 of 9, missing file"; bench 19.12, same champion, interleaved: default effort 0 of 4
-        // preparations ended inside 45 s, 6 of 8 runs stalled after reading bot.js; JUNIE_EFFORT=low 4 of 4 in 18-20 s, 2 LIVE)
+        // low effort in the environment as well as the flag (r10 "LIVE 5 of 9, missing file"). Bench 19.12, same champion,
+        // interleaved: with --effort=low alone 0 of 4 preparations ended inside 45 s (6 of 8 runs stalled after reading bot.js);
+        // with JUNIE_EFFORT=low added, 4 of 4 in 18-20 s, 2 LIVE. Why the flag alone did not do it is not known (n = 4 + 4).
         { cwd: work, stdio: 'ignore', detached: true, env: { ...process.env, JUNIE_API_KEY: process.env.JUNIE_TOKEN, JUNIE_EFFORT: process.env.JUNIE_EFFORT || 'low' } });
       p.on('exit', finish); p.on('error', () => { missing = true; finish(); });   // error: not installed
     } catch (e) { missing = true; finish(); }
