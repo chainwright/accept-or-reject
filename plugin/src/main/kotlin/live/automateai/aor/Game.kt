@@ -808,7 +808,7 @@ class Game(private val project: Project) : Disposable {
      *  1920 frame) and IntelliJ draws the Annotate gutter in its own small font (7 px), so no crop showed "her name among theirs".
      *  In the wall view every code line starts with its author in the chip font: the starter's KAI dim, older fans grey, the new
      *  holder coral. The same data as Annotate (Lineage = the booth's git authors). The new holder's cell is empty for
-     *  [WallView.STAMP_MS], then the name lands in one frame: the slot fills, nothing is swapped. */
+     *  [WallView.STAMP_MS] (1.0 s: film review r8 want the empty slot to read, with three squeaks over it), then the name lands in one frame: the slot fills, nothing is swapped. */
     private val railInlays = mutableListOf<com.intellij.openapi.editor.Inlay<*>>()
     private var railTimer: javax.swing.Timer? = null
     private fun showRail(ed: Editor, newLine: Int?) {
@@ -994,7 +994,7 @@ object WallView {
     const val FONT = 44
     const val HOLD_MS = 6000
     /** the new holder's rail cell stays empty this long, then her name lands in one frame */
-    const val STAMP_MS = 700
+    const val STAMP_MS = 1000
     /** the starter bot's author in the booth's git (BoothGit.commit) */
     const val STARTER = "KAI"
 }
