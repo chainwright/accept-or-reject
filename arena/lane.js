@@ -271,6 +271,37 @@ function tags(champ, out, h) {
   return { A: `${head}: YOU ${YOU[a] || a.toUpperCase()}`, B: `${head}: YOU ${YOU[b] || b.toUpperCase()}` };
 }
 
+// r10b (05 ADV-05-4, 03 ADV-03-5): both tags often "answer" the habit (YOU DODGE / YOU SHIELD) and the thing that decides the
+// fight is the condition, in small code: where the conditions differed, the line keyed on the champion being ready won 4 of 5. The
+// condition of the changed line in plain words ("{who} CAN HIT", "YOU CAN HIT"), only when the two differ, so the booth can show
+// it as big as the tag. me.near is in nearly every line and says nothing; an unknown condition gives null (the booth shows tags).
+function condOf(line) {
+  const c = (line || '').split('//')[0].split('?')[0];
+  const out = [];
+  for (const m of c.matchAll(/(!?)\b(me|enemy)\.(cooldown|dodgeCooldown|hp|guardBroken)\b\s*(<=|>=|<|>|===|==)?\s*(\d+(?:\.\d+)?)?/g)) {
+    const [, not, who0, k, op, nn] = m, who = who0 === 'me' ? 'YOU' : '{who}', n = nn === undefined ? null : +nn;
+    const be = who === 'YOU' ? "YOU'RE" : `${who} IS`, low = op === '<' || op === '<=', high = op === '>' || op === '>=';
+    if (k === 'cooldown' && low) out.push(n <= 1 ? `${who} CAN HIT` : (who === 'YOU' ? "YOU'RE ABOUT TO HIT" : `${who} IS ABOUT TO HIT`));
+    else if (k === 'cooldown' && high) out.push(`${who} CAN'T HIT`);
+    else if (k === 'dodgeCooldown' && low) out.push(`${who} CAN DODGE`);
+    else if (k === 'dodgeCooldown' && high) out.push(`${who} CAN'T DODGE`);
+    else if (k === 'hp' && low) out.push(`${be} HURT`);
+    else if (k === 'hp' && high) out.push(`${be} FRESH`);
+    else if (k === 'guardBroken' && !op) out.push(not ? `${who === 'YOU' ? 'YOUR' : who + "'S"} GUARD HOLDS` : `${who === 'YOU' ? 'YOUR' : who + "'S"} GUARD IS BROKEN`);
+    else return null;
+  }
+  if (!out.length && /\bme\.near\b/.test(c)) return 'ANY TIME UP CLOSE';
+  return out.length ? out.join(' & ') : null;
+}
+function conds(champ, out) {
+  const A = path.join(out, 'A.js'), B = path.join(out, 'B.js');
+  if (!fs.existsSync(A) || !fs.existsSync(B)) return null;
+  // "condition|ACTION": {who} CAN HIT|DODGE (the booth draws the action big and the condition under it)
+  const at = f => { const o = ownLine(champ, f); const c = o && condOf(fs.readFileSync(f, 'utf8').split('\n')[o.no - 1]); return c ? { c, act: YOU[o.act] || o.act.toUpperCase() } : null; };
+  const a = at(A), b = at(B);
+  return a && b && a.c !== b.c ? { A: `${a.c}|${a.act}`, B: `${b.c}|${b.act}` } : null;
+}
+
 // The habit tape (READ THE CHAMP step 4b): 4 s of a scout fight (champion vs the plain starter bot, the "you" of the habit)
 // around the first moment the champion shows its habit, in the arena's --lines format so the booth plays it with the same
 // parser and replay as a fight. 40 ticks at the replay's 2x = 2 s. null when the habit never shows in that fight.
@@ -667,6 +698,7 @@ function shuffle(out, meta) {
   if (meta.winrate) meta.winrate = { A: meta.winrate.B, B: meta.winrate.A };
   if (meta.lines) meta.lines = { A: meta.lines.B, B: meta.lines.A };
   if (meta.tags) meta.tags = { A: meta.tags.B, B: meta.tags.A };
+  if (meta.conds) meta.conds = { A: meta.conds.B, B: meta.conds.A };
   if (meta.flat) meta.flat = meta.flat.replace(/^[AB]\b/, k => k === 'A' ? 'B' : 'A');   // the flag names the side after the swap
   meta.swapped = true;
   return meta;
@@ -683,6 +715,7 @@ function write(out, meta) {
   try { fs.unlinkSync(path.join(out, 'tape.txt')); } catch (e) {}
   if (HABIT) {
     meta.habit = HABIT; const tg = CHAMP && tags(CHAMP, out, HABIT); if (tg) meta.tags = tg;
+    const cd = CHAMP && conds(CHAMP, out); if (cd) meta.conds = cd;
     const tp = CHAMP && tape(CHAMP, HABIT); if (tp) try { fs.writeFileSync(path.join(out, 'tape.txt'), tp); } catch (e) { /* best effort */ }
   }
   meta = shuffle(out, meta); fs.writeFileSync(path.join(out, 'pair.json'), JSON.stringify(meta, null, 1));
@@ -692,7 +725,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, habit, habitFrom, tagFor, tape, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, habit, habitFrom, tagFor, condOf, conds, tape, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);

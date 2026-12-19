@@ -73,4 +73,14 @@ class ChoiceHabitTest {
         val c = ArenaPanel.Choice("LEO", "a", "b", "s", 100, habit = h, tagA = a, tagB = b)
         assertEquals("LEO SWINGS WHENEVER YOU'RE CLOSE", c.habitLine); assertEquals("WHEN LEO SWINGS: YOU SWING", c.tag(1))
     }
+
+    @Test fun conditionsReadFromThePairAndShownAsActionAndWhen() {
+        val meta = """{ "source": "LIVE", "conds": { "A": "{who} CAN HIT|DODGE", "B": "YOU CAN HIT|SHIELD" } }"""
+        assertEquals("{who} CAN HIT|DODGE" to "YOU CAN HIT|SHIELD", Engine.readConds(meta))
+        assertEquals(null to null, Engine.readConds("""{ "source": "AUTO" }"""))
+        val c = ArenaPanel.Choice("KAI", "a", "b", "", 100, condA = "{who} CAN HIT|DODGE", condB = "ANY TIME UP CLOSE|SWING")
+        assertEquals("YOU DODGE" to "WHEN KAI CAN HIT", c.cond(0))
+        assertEquals("YOU SWING" to "ANY TIME UP CLOSE", c.cond(1))
+        assertEquals(null, ArenaPanel.Choice("KAI", "a", "b", "", 100).cond(0))
+    }
 }

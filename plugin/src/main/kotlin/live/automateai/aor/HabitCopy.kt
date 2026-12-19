@@ -8,6 +8,18 @@ object HabitCopy {
         return if (won) "beat $name's habit · $t" else "$name's habit held · $t"
     }
 
+    /** r10b (03 ADV-03-1, P0): a loser was never told why. When the change the fan did not pick won most of the 5 test fights,
+     *  the result says what that one did: "winning read: dodge when kai can hit · 5/5 in tests". [otherCond] is
+     *  lane.js conds() ("{who} CAN HIT|DODGE"), else [otherTag]; null when neither says anything or the other did not win. */
+    fun lesson(name: String, otherWin: Double?, otherCond: String?, otherTag: String?): String? {
+        if (otherWin == null || otherWin < 0.8) return null
+        val what = otherCond?.split('|')?.takeIf { it.size == 2 }?.let { (c, act) ->
+            val w = c.replace("{who}", name); "${act.lowercase()} ${if (w.startsWith("ANY TIME")) w.lowercase() else "when " + w.lowercase()}" }
+            ?: otherTag?.lowercase()?.replace("{who}", name.lowercase())?.replace(": you ", ", you ") ?: return null
+        // short: it shares a 2-line row on the result card with the QR beside it (r10b fix_run11)
+        return "winning read: $what · ${Math.round(otherWin * 5)}/5 in tests"
+    }
+
     /** The visitor card's top line: "WHEN KAI SWINGS: YOU SHIELD" → "A · YOU SHIELD WHEN KAI SWINGS". The verdict under it
      *  ("LEO WON") then reads as the because (IDE run 6: the banner's because line sat behind the result cards). */
     fun label(letter: String, tag: String?): String? {

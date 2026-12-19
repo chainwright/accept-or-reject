@@ -462,7 +462,7 @@ class Game(private val project: Project) : Disposable {
             "CACHED" -> "NO CODING · Junie wrote both earlier · both tried 5× on $champName · yours fights $champName"
             else -> "NO CODING · the arena's own changes · both tried 5× on $champName · yours fights $champName"
         }
-        val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100, habit = offer.habit, tagA = offer.tagA, tagB = offer.tagB)
+        val c = ArenaPanel.Choice(champName, offer.whyA, offer.whyB, sub, 100, habit = offer.habit, tagA = offer.tagA, tagB = offer.tagB, condA = offer.condA, condB = offer.condB)
         arena.choice = c
         val shown = System.currentTimeMillis()
         lateinit var tick: javax.swing.Timer
@@ -608,7 +608,8 @@ class Game(private val project: Project) : Disposable {
                     else if (r.reason == "standoff") arena.setBanner("STANDOFF", "no blow in 5 s · $champName keeps the title", Booth.MUTED)
                     // both at 0 hp: the arena gives a tie to the champion (arena.js); never "DEFENDS 0–0" (review r9 hound S6)
                     else if (r.champHp <= 0 && r.challHp <= 0) arena.setBanner("DOUBLE KO", "$champName keeps the title · a tie goes to the champion", Booth.GOLD)
-                    else arena.setBanner("$champName DEFENDS ×$reign", because ?: "$champName holds the title · next: press A or B", Booth.GOLD)
+                    else arena.setBanner("$champName DEFENDS ×$reign", HabitCopy.lesson(champName, if (choice == 2) offer.winA else offer.winB,
+                        if (choice == 2) offer.condA else offer.condB, if (choice == 2) offer.tagA else offer.tagB) ?: because ?: "$champName holds the title · next: press A or B", Booth.GOLD)
                     resultUntil = System.currentTimeMillis() + 6000
                     // review r7: ONE outcome record for every line of the result and the next ready screen (cards, QR, caption, header)
                     val kind = if (r.challengerWon) "won" else if (r.reason == "standoff") "standoff" else "lost"
@@ -622,6 +623,8 @@ class Game(private val project: Project) : Disposable {
                         replaced = if (!r.challengerWon) "" else Engine.change(oldChampion.readLines(), challenger.readLines())?.replaces?.let { oldChampion.readLines().getOrNull(it) }.orEmpty(),
                         habitTag = (if (choice == 2) offer.tagB else offer.tagA)?.replace("{who}", champName).orEmpty(),
                         foughtOn = foughtAt.atZone(java.time.ZoneId.systemDefault()).toLocalDate())
+                    if (!r.challengerWon) o.lesson = HabitCopy.lesson(champName, if (choice == 2) offer.winA else offer.winB,
+                        if (choice == 2) offer.condA else offer.condB, if (choice == 2) offer.tagA else offer.tagB).orEmpty()
                     outcome = o
                     showOutcome(o)
                     tallArena(true)   // room for the visitor's QR at 6 px per module (review r7 change 2)

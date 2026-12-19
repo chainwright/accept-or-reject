@@ -43,7 +43,11 @@ class ResultCardFitTest {
     /** review r9 13_result: both at 0 hp, the champion keeps the title on the tie (RUN.txt visitor 3) */
     private val doubleKo = Outcome(3, "DOT", "B", "Attack when near and the enemy has low health.", "me.near && enemy.hp < 41 ? 'attack' :", "lost", 0, 0, "AMY", 1, 8, "7.4",
         "    me.near && me.cooldown < 1 ? 'attack' : // Attack when near and your attack is ready.", "Attack when near and your attack is ready.")
-    private val all = listOf("won" to longWin, "lost" to lost, "standoff" to standoff, "doubleko" to doubleKo)
+    /** r10b ADV-03-1: a loss with the lesson row (the longest wording: two conditions) */
+    private val lostLesson = Outcome(7, "MAY", "B", "Raise shield when close and the enemy cannot dodge.", "me.near && enemy.dodgeCooldown > 0 ? 'shield' :", "lost", 96, 0, "IVY", 3, 24, "9.8",
+        "    me.near && me.cooldown < 1 ? 'attack' : // Attack up close when the attack is ready.", "Attack up close when the attack is ready.").apply {
+        lesson = HabitCopy.lesson("IVY", 1.0, "YOU'RE HURT & {who} IS ABOUT TO HIT|BACK OFF", null)!! }
+    private val all = listOf("won" to longWin, "lost" to lost, "standoff" to standoff, "doubleko" to doubleKo, "lostlesson" to lostLesson)
 
     private fun panel(w: Int, h: Int, o: Outcome): ArenaPanel = ArenaPanel().apply {
         family

@@ -79,7 +79,10 @@ class Outcome(
     /** Right: the visitor's own card, the one their QR opens. */
     /** ADV-01-7: on a defence or a standoff the visitor's line did not go into the code, so it is struck out. */
     fun pickCard(): ArenaPanel.PickCard = ArenaPanel.PickCard(tag, verdict(), letter, (if (won) "beat " else "vs ") + rival, pick, "$challHp – $champHp · $secs s", struck = !won,
-        label = HabitCopy.label(letter, habitTag.ifBlank { null }))
+        label = HabitCopy.label(letter, habitTag.ifBlank { null }), lesson = lesson.ifBlank { null })
+
+    /** r10b: set by Game on a loss when the other change won most of its tests (HabitCopy.lesson) */
+    var lesson = ""
 
     fun verdict() = when (kind) { "won" -> "WON"; "standoff" -> "STANDOFF"; else -> if (doubleKo) "DOUBLE KO" else "CHALLENGED" }
 

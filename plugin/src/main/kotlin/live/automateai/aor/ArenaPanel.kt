@@ -94,9 +94,13 @@ class ArenaPanel : JPanel() {
     class Choice(val name: String, val whyA: String, val whyB: String, val sub: String, var left: Int, var picked: Int = 0,
                  /** READ THE CHAMP (review r9 P0 "the pick is a guess"): the champion's habit, gold, instead of the generic head;
                   *  and what each option does in that moment, above its sentence. {who} is the champion's name. */
-                 val habit: String? = null, val tagA: String? = null, val tagB: String? = null) {
+                 val habit: String? = null, val tagA: String? = null, val tagB: String? = null,
+                 val condA: String? = null, val condB: String? = null) {
         val habitLine get() = habit?.replace("{who}", name)
         fun tag(k: Int) = (if (k == 0) tagA else tagB)?.replace("{who}", name)
+        /** r10b: (ACTION, condition) when the two options wait for different things: "DODGE" / "WHEN KAI CAN HIT" */
+        fun cond(k: Int): Pair<String, String>? = (if (k == 0) condA else condB)?.replace("{who}", name)?.split('|')
+            ?.takeIf { it.size == 2 && it.all(String::isNotBlank) }?.let { (c, act) -> "YOU $act" to if (c.startsWith("ANY TIME")) c else "WHEN $c" }
     }
     var choice: Choice? = null
         set(v) { field = v; if (v != null) { timer?.stop(); stopReplay(); banner = "" }; repaint() }
@@ -131,6 +135,24 @@ class ArenaPanel : JPanel() {
             val letter = if (k == 0) "A" else "B"
             g.drawString(letter, x + px(30) + key / 2 - g.fontMetrics.stringWidth(letter) / 2, top + (ch - key) / 2 + key - px(24))
             val tx = x + px(30) + key + px(28); val tw = x + cw - tx - px(24)
+            // r10b (05 ADV-05-4, 03 ADV-03-5): when the two options wait for different things, that is what decides the fight; the
+            // action and its condition are the hero text, the condition in the key's colour, the sentence small under them
+            val cd = c.cond(k)
+            if (cd != null) {
+                subFont(g, cd.first, tw, px(64), px(30)); g.color = Booth.GOLD
+                val h1 = g.fontMetrics.ascent; val f1 = g.font
+                subFont(g, cd.second, tw, px(48), px(24)); val f2 = g.font; val h2 = g.fontMetrics.ascent
+                g.font = Booth.mono(Font.PLAIN, px(28).toFloat())
+                val sl = wrap(g, if (k == 0) c.whyA else c.whyB, tw).take(2)
+                val total = h1 + px(18) + h2 + px(26) + sl.size * px(36)
+                var y = top + (ch - total) / 2 + h1
+                g.font = f1; g.color = Booth.GOLD; g.drawString(cd.first, tx, y)
+                y += px(18) + h2; g.font = f2; g.color = col.brighter(); g.drawString(cd.second, tx, y)
+                y += px(26); g.font = Booth.mono(Font.PLAIN, px(28).toFloat()); g.color = Booth.MUTED
+                sl.forEach { y += px(36); g.drawString(it, tx, y - px(8)) }
+                g.composite = java.awt.AlphaComposite.SrcOver
+                continue
+            }
             // the tag (what this option does when the champion shows its habit) sits above the sentence, gold like the habit
             val tag = c.tag(k)
             g.font = Booth.mono(Font.BOLD, px(38).toFloat())
@@ -223,7 +245,9 @@ class ArenaPanel : JPanel() {
      *  WON / LOST / STANDOFF and the score, with their QR, so what the TV labels is what the phone opens. */
     class PickCard(val tag: String, val verdict: String, val letter: String, val rival: String, val line: String, val score: String, val struck: Boolean = false,
                    /** READ THE CHAMP: "A · YOU SHIELD WHEN KAI SWINGS" in place of "ACCEPTED A · REJECTED B" when the pair had a habit */
-                   val label: String? = null)
+                   val label: String? = null,
+                   /** r10b (03 ADV-03-1): on a loss, what the other change did that won ("the read that wins: …") */
+                   val lesson: String? = null)
     var pick: PickCard? = null
         set(v) { field = v; repaint() }
     private var cornerAt = 0L
@@ -486,8 +510,9 @@ class ArenaPanel : JPanel() {
             g.color = Booth.TEXT; g.drawString(capText, tx, capBase); box(pickTexts, capText, tx, capBase)
             val capTop = capBase - capHeightOf(g)
             if (p != null) {
-                class PRows(val labF: Font, val lab: String, val tagF: Font, val verF: Font, val verBelow: Boolean, val codeF: Font, val code: List<String>, val lead: Int, val scoreF: Font, val score: String, val gap: Int, val bandPad: Int, val h: Int)
-                fun measureP(k: Double, maxCode: Int): PRows {
+                class PRows(val labF: Font, val lab: String, val tagF: Font, val verF: Font, val verBelow: Boolean, val codeF: Font, val code: List<String>, val lead: Int, val scoreF: Font, val score: String, val gap: Int, val bandPad: Int, val h: Int,
+                            val lesF: Font? = null, val les: List<String> = emptyList())
+                fun measureP(k: Double, maxCode: Int, lesson: Boolean = true): PRows {
                     fun f(v: Int) = Booth.mono(Font.BOLD, (px(v) * k).toFloat())
                     val gap = (px(14) * k).toInt()
                     // review r8: the game's name as the action on screen; rival + score sit on the champion card
@@ -500,12 +525,16 @@ class ArenaPanel : JPanel() {
                     val code = wrapMax(g, p.line, tw - 2 * bandPad - px(6), maxCode); val lead = g.fontMetrics.height
                     if (code.isNotEmpty()) h += gap + capHeightOf(g) + (code.size - 1) * lead + 2 * bandPad
                     g.font = f(40); val scoreF = g.font; val score = ellipsize(g, p.score, tw); h += gap + capHeightOf(g) + g.fontMetrics.descent
-                    return PRows(labF, lab, tagF, verF, verBelow, codeF, code, lead, scoreF, score, gap, bandPad, h)
+                    var lesF: Font? = null; var les = emptyList<String>()
+                    if (lesson && !p.lesson.isNullOrBlank()) { g.font = f(28); lesF = g.font; les = wrapMax(g, p.lesson.uppercase(), tw, 2); h += gap + capHeightOf(g) + (les.size - 1) * g.fontMetrics.height }
+                    return PRows(labF, lab, tagF, verF, verBelow, codeF, code, lead, scoreF, score, gap, bandPad, h, lesF, les)
                 }
                 val room = capTop - px(12) - top
                 var pr = measureP(1.0, 2); var pk = 1.0
                 if (pr.h > room) pr = measureP(1.0, 1)
                 while (pr.h > room && pk > 0.5) { pk -= 0.05; pr = measureP(pk, 1) }
+                // a short arena: the lesson row goes before the rest is squeezed further (r10b ADV-03-1; the score stays)
+                if (pr.h > room) { pk = 1.0; pr = measureP(1.0, 1, lesson = false); while (pr.h > room && pk > 0.5) { pk -= 0.05; pr = measureP(pk, 1, lesson = false) } }
                 var py = top
                 g.font = pr.labF; g.color = Booth.MUTED; py += capHeightOf(g); g.drawString(pr.lab, tx, py); box(pickTexts, pr.lab, tx, py)
                 py += g.fontMetrics.descent
@@ -527,6 +556,10 @@ class ArenaPanel : JPanel() {
                 }
                 g.font = pr.scoreF; g.color = Booth.MUTED; py += pr.gap + capHeightOf(g); caps["pick.score"] = capPx(g)
                 g.drawString(pr.score, tx, py); box(pickTexts, pr.score, tx, py)
+                if (pr.lesF != null && pr.les.isNotEmpty()) {
+                    py += g.fontMetrics.descent; g.font = pr.lesF; g.color = Booth.GOLD; py += pr.gap; caps["pick.lesson"] = capPx(g)
+                    pr.les.forEachIndexed { n, l -> val b = py + capHeightOf(g) + n * g.fontMetrics.height; g.drawString(l, tx, b); box(pickTexts, l, tx, b) }
+                }
             }
         }
         g.composite = AlphaComposite.SrcOver

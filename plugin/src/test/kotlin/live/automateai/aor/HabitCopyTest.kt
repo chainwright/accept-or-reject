@@ -31,4 +31,14 @@ class HabitCopyTest {
         assertTrue(u, u.contains("&a=as&")); assertTrue(u.toByteArray().size <= Qr.MAX_URL)
         assertTrue(!Outcome(3, "LEO", "A", "x", "me.near ? 'shield' :", "won", 0, 102, "KAI", 0, 0, "10.5", "", "").cardUrl().contains("&a="))
     }
+
+    @Test fun aLoserIsToldTheReadThatWins() {
+        assertEquals("winning read: dodge when kai can hit · 5/5 in tests",
+            HabitCopy.lesson("KAI", 1.0, "{who} CAN HIT|DODGE", "WHEN {who} SWINGS: YOU DODGE"))
+        assertEquals("winning read: when kai swings, you shield · 4/5 in tests", HabitCopy.lesson("KAI", 0.8, null, "WHEN {who} SWINGS: YOU SHIELD"))
+        assertEquals("winning read: swing any time up close · 5/5 in tests", HabitCopy.lesson("KAI", 1.0, "ANY TIME UP CLOSE|SWING", null))
+        // the other change did not win either, or nothing to say: no lesson
+        assertEquals(null, HabitCopy.lesson("KAI", 0.4, "{who} CAN HIT|DODGE", null))
+        assertEquals(null, HabitCopy.lesson("KAI", 1.0, null, null))
+    }
 }

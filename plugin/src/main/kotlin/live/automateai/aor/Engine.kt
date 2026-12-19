@@ -15,7 +15,9 @@ data class Offer(val a: File, val b: File, val source: String, val secs: Double,
                  /** READ THE CHAMP: the champion's habit ("{who} SWINGS WHENEVER YOU'RE CLOSE") and what each option does then */
                  val habit: String? = null, val tagA: String? = null, val tagB: String? = null,
                  /** 2 s of the champion showing that habit, played before the clock starts */
-                 val tape: FightResult? = null)
+                 val tape: FightResult? = null,
+                 /** r10b: "condition|ACTION" per option ("{who} CAN HIT|DODGE"), only when the two conditions differ */
+                 val condA: String? = null, val condB: String? = null)
 
 /** Thin bridge to the Node side (arena/arena.js and arena/lane.js). Everything heavy runs off the UI thread. */
 object Engine {
@@ -74,7 +76,8 @@ object Engine {
         fun why(n: String) = File(out, n).takeIf { it.exists() }?.readText()?.trim().orEmpty()
         val matters = !meta.contains("\"matters\": false")
         val (habit, tagA, tagB) = readCopy(meta)
-        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb, why("why_A.txt"), why("why_B.txt"), matters, habit, tagA, tagB, tape(out))
+        val (condA, condB) = readConds(meta)
+        return Offer(File(out, "A.js"), File(out, "B.js"), source, secs, wa, wb, why("why_A.txt"), why("why_B.txt"), matters, habit, tagA, tagB, tape(out), condA, condB)
     }
 
     /** pair.json's habit text and the two option tags (lane.js write(); null when the lane found no clear habit) */
@@ -82,6 +85,12 @@ object Engine {
         val habit = Regex("\"habit\":\\s*\\{[^}]*?\"text\":\\s*\"([^\"]*)\"").find(meta)?.groupValues?.get(1)
         val t = Regex("\"tags\":\\s*\\{\\s*\"A\":\\s*\"([^\"]*)\",\\s*\"B\":\\s*\"([^\"]*)\"").find(meta)
         return Triple(habit, t?.groupValues?.get(1), t?.groupValues?.get(2))
+    }
+
+    /** r10b: lane.js conds(): what each changed line waits for, in plain words, with its action ("{who} CAN HIT|DODGE"). */
+    fun readConds(meta: String): Pair<String?, String?> {
+        val t = Regex("\"conds\":\\s*\\{\\s*\"A\":\\s*\"([^\"]*)\",\\s*\"B\":\\s*\"([^\"]*)\"").find(meta) ?: return null to null
+        return t.groupValues[1] to t.groupValues[2]
     }
 
     /** The one line that differs between the champion and a variant, for the scoreboard. */

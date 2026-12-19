@@ -78,5 +78,16 @@ t('tape: habit ticks are marked, and the window holds more of them than one open
   assert.ok(marked.every(r => r[3] === h.act), 'a marked tick is one where the champion does its habit');
   assert.ok(rows.slice(0, 4).every(r => !r[7].includes('habit')) || rows.length < 40);
 });
+t('condOf: the changed line condition in plain words; unknown ones give null (r10b ADV-05-4)', () => {
+  const { condOf } = require('./lane.js');
+  assert.equal(condOf("    me.near && enemy.cooldown < 1 ? 'dodge' : // x"), '{who} CAN HIT');
+  assert.equal(condOf("    me.near && me.cooldown < 1 ? 'shield' :"), 'YOU CAN HIT');
+  assert.equal(condOf("    me.near && enemy.cooldown < 2 ? 'dodge' :"), '{who} IS ABOUT TO HIT');
+  assert.equal(condOf("    me.near && enemy.dodgeCooldown > 0 ? 'attack' :"), "{who} CAN'T DODGE");
+  assert.equal(condOf("    me.near && me.hp < 40 && enemy.cooldown < 1 ? 'retreat' :"), "YOU'RE HURT & {who} CAN HIT");
+  assert.equal(condOf("    me.near ? 'attack' :"), 'ANY TIME UP CLOSE');
+  assert.equal(condOf("    me.x > 3 ? 'forward' :"), null);
+  assert.equal(condOf("    me.near && me.hp % 2 ? 'dodge' :"), null);
+});
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${n} passed`);
