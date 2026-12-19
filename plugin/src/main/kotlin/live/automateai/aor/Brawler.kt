@@ -15,7 +15,7 @@ import java.awt.geom.Point2D
 import java.awt.geom.RoundRectangle2D
 
 /**
- * The two fighters, direction B "Title Fight" (design/fighters_r1, team brief): a heavy gold champion with a crown and a title
+ * The two fighters, direction B "Title Fight" (design study fighters_r1): a heavy gold champion with a crown and a title
  * belt, a lanky coral challenger with an antenna and the visitor's tag on the jersey. Faces are visors whose eyes change with
  * the pose. A port of the fighter sketches brawler(): the same numbers, one Java2D call per SVG shape.
  *
