@@ -90,12 +90,22 @@ class JunieSessionTest {
             {"t":43.0,"say":"ready · LIVE pair, written and tested in 37 s"}
         """.trimIndent().lines())
         val f = JunieSession.folded(rows)
-        assertEquals("▸ Junie worked for 35 s · 2 runs · 1 not used · tested in 5 fights ✓", f[0].say)   // 43.0 − 8.3, as the lane counts
+        assertEquals("▸ Junie worked for 35 s · 2 runs · 1 not used · tested 5× each ✓", f[0].say)   // 43.0 − 8.3, as the lane counts
         assertEquals(listOf(true, true), f.drop(1).take(2).map { it.diff })
         assertEquals(true, f.last().ready)
         assertEquals(4, f.size)
         // r10b: given the lane's seconds, the row says the same number as the ticker ("written and tested in 37 s")
-        assertEquals("▸ Junie worked for 37 s · 2 runs · 1 not used · tested in 5 fights ✓", JunieSession.folded(rows, 36.7)[0].say)
+        assertEquals("▸ Junie worked for 37 s · 2 runs · 1 not used · tested 5× each ✓", JunieSession.folded(rows, 36.7)[0].say)
+        // r10c ADV-03-8: a CACHED pair shows where it came from, not today's failed runs
+        val cached = JunieSession.parse(listOf(
+            """{"t": 1.0, "say": "asked Junie for two one-line changes · 2 runs at once"}""",
+            """{"t": 46.0, "say": "run 1 · stopped at the 45-s limit"}""",
+            """{"t": 46.0, "say": "run 2 · stopped at the 45-s limit"}""",
+            """{"t": 47.0, "say": "+ me.near ? 'shield' :"}""",
+            """{"t": 47.0, "say": "ready · a pair Junie wrote earlier, tested again on this champion"}"""))
+        val fc = JunieSession.folded(cached, 45.0)
+        assertEquals("▸ a pair Junie wrote earlier", fc[0].say)
+        assertTrue(fc.none { it.say.contains("not used") || it.say.contains("worked for") })
         // still writing: the whole log, as before
         assertEquals(JunieSession.view(rows.take(4)), JunieSession.folded(rows.take(4)))
     }

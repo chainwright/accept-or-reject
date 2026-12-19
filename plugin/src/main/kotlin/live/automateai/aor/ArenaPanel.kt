@@ -886,8 +886,10 @@ class ArenaPanel : JPanel() {
         val secs = if (ht == null) "20.0" else if (over) String.format("%.1f", minOf(20.0, (i + 1) / 10.0)) else String.format("%.1f", maxOf(0.0, 20.0 - (i + 1) / 10.0))
         g.font = Booth.mono(Font.BOLD, (px(72) * pulse).toFloat()); g.color = if (late) Booth.CORAL else Booth.TEXT
         center(secs, px(86))
-        if (sdAt in 0..i) { g.font = Booth.mono(Font.BOLD, px(16).toFloat()); g.color = Booth.CORAL; center("SUDDEN DEATH", px(116)) }
-        else { g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM; center(if (over) "S FOUGHT" else "OF 20 S", px(116)) }
+        // review r10c 05: "17.0 OF 20 S" read as elapsed time, and "11.6 / SUDDEN DEATH" on a result as 11.6 s of sudden death
+        if (sdAt in 0..i && over) { g.font = Booth.mono(Font.BOLD, px(13).toFloat()); g.color = Booth.CORAL; center("S FOUGHT · SUDDEN DEATH", px(116)) }
+        else if (sdAt in 0..i) { g.font = Booth.mono(Font.BOLD, px(14).toFloat()); g.color = Booth.CORAL; center("S LEFT · SUDDEN DEATH", px(116)) }
+        else { g.font = Booth.mono(Font.PLAIN, px(16).toFloat()); g.color = Booth.DIM; center(if (over) "S FOUGHT" else "S LEFT", px(116)) }
         }
         if (ht == null && winnerSide == 0) {   // review r9 ADV-03-5 / ADV-13-9: whose booth this is, small, where the fight clock sits during a fight; not beside a result's winner line
             // r10 ADV-03-4: the grey line read as filler; no logos (rules: no third-party marks without permission), so white text
