@@ -101,6 +101,13 @@ class ArenaPanel : JPanel() {
         /** r10b: (ACTION, condition) when the two options wait for different things: "DODGE" / "WHEN KAI CAN HIT" */
         fun cond(k: Int): Pair<String, String>? = (if (k == 0) condA else condB)?.replace("{who}", name)?.split('|')
             ?.takeIf { it.size == 2 && it.all(String::isNotBlank) }?.let { (c, act) -> "YOU $act" to if (c.startsWith("ANY TIME")) c else "WHEN $c" }
+        /** r10c 03 ADV-03-4: when both tags wait for the same moment ("WHEN KAI SWINGS: YOU DODGE" / "…: YOU STEP IN"), the moment is
+         *  the gold headline already, so each card's hero is the bare move ("YOU DODGE"); null when the moments differ or a tag is missing */
+        fun move(k: Int): String? {
+            val a = tag(0)?.split(": ", limit = 2) ?: return null; val b = tag(1)?.split(": ", limit = 2) ?: return null
+            if (a.size != 2 || b.size != 2 || a[0] != b[0] || a[1] == b[1]) return null
+            return if (k == 0) a[1] else b[1]
+        }
     }
     var choice: Choice? = null
         set(v) { field = v; if (v != null) { timer?.stop(); stopReplay(); banner = "" }; repaint() }
@@ -138,6 +145,19 @@ class ArenaPanel : JPanel() {
             // r10b (05 ADV-05-4, 03 ADV-03-5): when the two options wait for different things, that is what decides the fight; the
             // action and its condition are the hero text, the condition in the key's colour, the sentence small under them
             val cd = c.cond(k)
+            val mv = if (cd == null) c.move(k) else null
+            if (mv != null) {
+                subFont(g, mv, tw, px(96), px(40)); g.color = Booth.GOLD
+                val h1 = g.fontMetrics.ascent; val f1 = g.font
+                g.font = Booth.mono(Font.PLAIN, px(28).toFloat())
+                val sl = wrap(g, if (k == 0) c.whyA else c.whyB, tw).take(2)
+                var y = top + (ch - (h1 + px(26) + sl.size * px(36))) / 2 + h1
+                g.font = f1; g.color = Booth.GOLD; g.drawString(mv, tx, y)
+                y += px(26); g.font = Booth.mono(Font.PLAIN, px(28).toFloat()); g.color = Booth.MUTED
+                sl.forEach { y += px(36); g.drawString(it, tx, y - px(8)) }
+                g.composite = java.awt.AlphaComposite.SrcOver
+                continue
+            }
             if (cd != null) {
                 subFont(g, cd.first, tw, px(64), px(30)); g.color = Booth.GOLD
                 val h1 = g.fontMetrics.ascent; val f1 = g.font

@@ -51,6 +51,25 @@ class ChoiceHabitTest {
         }
     }
 
+    /** r10c 03 ADV-03-4: both tags wait for the same moment, so each card's hero is the bare move, inside its card */
+    @Test fun sameMomentShowsTheBareMoveBig() {
+        val c = ArenaPanel.Choice("KAI", "Dodge when close and the enemy is ready to attack.", "Step forward when close and the enemy can attack.",
+            "NO CODING · Junie wrote both just now · both tried 5× on KAI", 100, habit = "{who} SWINGS WHENEVER YOU'RE CLOSE",
+            tagA = "WHEN {who} SWINGS: YOU DODGE", tagB = "WHEN {who} SWINGS: YOU STEP IN")
+        assertEquals("YOU DODGE", c.move(0)); assertEquals("YOU STEP IN", c.move(1))
+        assertNull(ArenaPanel.Choice("MAX", "a", "b", "s", 100, tagA = tagA, tagB = tagB).move(0))   // different moments: tags as before
+        for ((w, h) in listOf(1920 to 514, 1222 to 327)) {
+            val img = shot(w, h, c)
+            val s = (w / 1920.0).coerceIn(0.5, 2.0); fun px(v: Int) = (v * s).toInt()
+            val pad = px(24); val top = px(192); val cw = (w - 2 * pad - px(24)) / 2
+            var tall = 0; var x0 = -1
+            for (y in top until h) { var row = false; for (x in pad until pad + cw) if (gold(img.getRGB(x, y))) { row = true; if (x0 < 0 || x < x0) x0 = x }; if (row) tall++ }
+            assertTrue("the move is drawn big at $w (gold rows $tall)", tall >= px(50))
+            for (y in top until h) for (x in listOf(pad + cw + px(4), pad + cw + px(20), w - pad + px(2)).filter { it < w })
+                assertTrue("the move leaves its card at $w: x=$x y=$y", !gold(img.getRGB(x, y)))
+        }
+    }
+
     @Test fun withoutAHabitTheOldHeadStays() {
         val c = ArenaPanel.Choice("MAX", "a", "b", "NO CODING · Junie wrote both", 100)
         assertNull(c.habitLine); assertNull(c.tag(0))
