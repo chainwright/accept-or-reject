@@ -203,6 +203,12 @@ class DevAutoplay : ProjectActivity {
                     var rw = 0
                     while (rw < 20_000 && !game.arena.replaying) { Thread.sleep(100); rw += 100 }
                     if (game.arena.replaying) { Thread.sleep(1500); shot("replay") }
+                    // the wall view after a title (film review r6): the champion's file alone, big, with the Annotate names
+                    if (ev > roundStart) {
+                        var ww = 0
+                        while (ww < 30_000 && !game.wallShowing) { Thread.sleep(100); ww += 100 }
+                        if (game.wallShowing) { Thread.sleep(1500); shot("wall") } else thisLogger().warn("AOR autoplay: no wall view after the title")
+                    }
                 }
                 played++
                 thisLogger().warn("AOR autoplay: round $played clicked $pick")

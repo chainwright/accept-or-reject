@@ -61,7 +61,7 @@ object BoothGit {
 object BoothAnnotate {
     private val log = com.intellij.openapi.diagnostic.Logger.getInstance(BoothAnnotate::class.java)
 
-    fun refresh(project: com.intellij.openapi.project.Project, editor: com.intellij.openapi.editor.Editor, dir: File, file: File, attempt: Int = 0) {
+    fun refresh(project: com.intellij.openapi.project.Project, editor: com.intellij.openapi.editor.Editor, dir: File, file: File, attempt: Int = 0, onOn: (() -> Unit)? = null) {
         if (!File(dir, ".aor/git_ours").exists()) return   // only a history this booth wrote
         com.intellij.openapi.application.ApplicationManager.getApplication().executeOnPooledThread {
             if (attempt > 0) Thread.sleep(800L * attempt)
@@ -91,10 +91,15 @@ object BoothAnnotate {
                 val rev = annotation.currentRevision?.asString()
                 val stale = head != null && rev != null && !rev.startsWith(head) && !head.startsWith(rev)
                 if ((annotation.lineCount != lines || stale) && attempt < 4) {
-                    log.warn("AOR annotate: ${annotation.lineCount} lines for $lines, rev $rev head $head, again"); annotation.dispose(); refresh(project, editor, dir, file, attempt + 1); return@runCatching
+                    log.warn("AOR annotate: ${annotation.lineCount} lines for $lines, rev $rev head $head, again"); annotation.dispose(); refresh(project, editor, dir, file, attempt + 1, onOn); return@runCatching
                 }
                 com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater {
-                    if (!editor.isDisposed) { com.intellij.openapi.vcs.actions.AnnotateToggleAction.doAnnotate(editor, project, annotation, vcs); log.warn("AOR annotate: on ${file.name}, ${annotation.lineCount} lines") }
+                    if (!editor.isDisposed) {
+                        // the gutter shows the fan, not "Today": a column of "Today KAI / Today ZOE" made the name a third of each label (film review r6 WOW §6.3)
+                        com.intellij.vcsUtil.VcsUtil.setAspectAvailability(com.intellij.openapi.vcs.annotate.LineAnnotationAspect.DATE, false)
+                        com.intellij.openapi.vcs.actions.AnnotateToggleAction.doAnnotate(editor, project, annotation, vcs); log.warn("AOR annotate: on ${file.name}, ${annotation.lineCount} lines")
+                        onOn?.invoke()
+                    }
                 }
             }.onFailure { log.warn("AOR annotate failed (booth goes on without it)", it) }
         }

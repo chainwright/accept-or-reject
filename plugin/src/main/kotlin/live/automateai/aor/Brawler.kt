@@ -44,6 +44,9 @@ object Brawler {
              /** r10c 03 ADV-03-5: the crown leaves this champion (KO'd, or standing on a title on points) for the challenger (the arena draws it in flight) */ crownLeaves: Boolean = false,
              /** the challenger under a landing crown: no antenna poking through it */ antenna: Boolean = true) {
         val p = if (champ) GOLD else CORAL
+        // a collapsed arena (a tool window a few px high, run 19.12 wall_run1) gives sc ≈ 0: RadialGradientPaint throws on radius 0
+        // and the EDT exception stopped the dev autoplay's shots. Nothing to draw at that size.
+        if (sc * 190 < 1.0) return
         val g = g0.create() as Graphics2D
         try {
             g.translate(x, floor)

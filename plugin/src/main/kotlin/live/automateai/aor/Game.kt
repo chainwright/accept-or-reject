@@ -70,7 +70,7 @@ class Game(private val project: Project) : Disposable {
     private fun reignLine() = if (reign == 0 && journal.none { it.contains("crowned") }) "STARTER BOT · 0 DEFENDED" else if (reign == 0) "NEW TITLE" else "DEFENDED ×$reign · TIRED −${Engine.tired(reign)} HP"
     /** The result stays on screen at least 6 s, so the crowd sees who won before the next visitor can start (review r2 fan loop). */
     private var resultUntil = 0L
-    val readyForNext get() = nextButton.isEnabled && System.currentTimeMillis() >= resultUntil && !arena.cardOnResult
+    val readyForNext get() = nextButton.isEnabled && System.currentTimeMillis() >= resultUntil && !arena.cardOnResult && !wallOn
     private fun headerBetweenFights() = arena.setHeader(outcome?.holder ?: champName, outcome?.readyLine() ?: reignLine(), "NEXT: YOU", "", 150 - Engine.tired(reign))   // the big A/B keys under it say it (review r4: 20-px line too small for 2 m)
     val listeners = mutableListOf<() -> Unit>()
 
@@ -444,6 +444,7 @@ class Game(private val project: Project) : Disposable {
      *  the code below is the champion's bot.js with Junie's two changes as inline hunks A and B. */
     fun playRound() {
         if (choosing != null || System.currentTimeMillis() < resultUntil) return
+        endWall()
         val offer = next?.getNow(null)
         if (offer == null) { prepareNext(); return }
         nextButton.isEnabled = false
@@ -745,7 +746,7 @@ class Game(private val project: Project) : Disposable {
                 ApplicationManager.getApplication().executeOnPooledThread {
                     // then IntelliJ's own Annotate gutter on the champion's code shows every fan's commit (ADV-TWIN-1)
                     if (BoothGit.commit(dir, "bot.js", tag, "$tag took the title (visitor ${o.visitor}): $code", STARTER)) {
-                        editor?.let { BoothAnnotate.refresh(project, it, dir, champion) }
+                        editor?.let { BoothAnnotate.refresh(project, it, dir, champion) { ui { wallAfterResult(line) } } }
                         // the visitor's card names the commit (ADV-WOW-5): the QR on screen is redrawn with it
                         BoothGit.head(dir)?.let { h -> ui { o.commit = h; if (outcome === o && arena.qr != null) arena.qr = Qr.of(o.cardUrl()) } }
                     }
@@ -763,6 +764,46 @@ class Game(private val project: Project) : Disposable {
         if (next == null || (next?.isDone == true && next?.getNow(null) != null)) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
         listeners.forEach { it() }
     }
+    /** WALL VIEW (film review r6: WOW ADV-WOW-1, 06 P0-2, 12 P0-2). After a title, once IntelliJ's Annotate is on, the arena
+     *  tab gives the whole screen to the champion's bot.js at a big font for [WallView.HOLD_MS]: the Annotate gutter becomes a
+     *  column of the fans' names, the new one in the middle. At the shipped split the gutter was ~6 px at 480p (gate test 19.12,
+     *  video/gate_annotate_34_result.png). It waits until the result card has gone to its corner (the QR needs its 6 s to scan);
+     *  A, B or Space ends it at once, and nothing else changes: same editor, same file, same gutter, only bigger. */
+    private var wallOn = false
+    private var wallSplit = 0f
+    private var wallTimer: javax.swing.Timer? = null
+    private fun wallAfterResult(line: Int?, waited: Int = 0) {
+        if (System.getProperty("aor.wall") == "off" || wallOn) return
+        val ready = !busy() && System.currentTimeMillis() >= resultUntil
+        if (!ready) { if (waited < 80) javax.swing.Timer(250) { wallAfterResult(line, waited + 1) }.apply { isRepeats = false; start() }; return }
+        wallView(line)
+    }
+    private fun wallView(line: Int?) {
+        val ed = editor ?: return; val sp = vsplit ?: return
+        if (ed.isDisposed || wallOn || choosing != null || fighting) return
+        wallOn = true; wallSplit = sp.proportion
+        arena.isVisible = false
+        (sp.secondComponent as? JBSplitter)?.secondComponent?.isVisible = false
+        ed.colorsScheme.editorFontSize = WallView.FONT
+        sp.revalidate(); sp.repaint()
+        line?.let { l -> ui { if (!ed.isDisposed && wallOn) ed.scrollingModel.scrollTo(com.intellij.openapi.editor.LogicalPosition(l, 0), com.intellij.openapi.editor.ScrollType.CENTER) } }
+        thisLogger().warn("AOR wall: on, line=${line?.plus(1)}, font=${WallView.FONT}")
+        wallTimer?.stop()
+        wallTimer = javax.swing.Timer(WallView.HOLD_MS) { endWall() }.apply { isRepeats = false; start() }
+        listeners.forEach { it() }
+    }
+    private fun endWall() {
+        if (!wallOn) return
+        wallOn = false; wallTimer?.stop(); wallTimer = null
+        arena.isVisible = true
+        (vsplit?.secondComponent as? JBSplitter)?.secondComponent?.isVisible = true
+        vsplit?.let { it.proportion = wallSplit; it.revalidate(); it.repaint() }
+        editor?.let { if (!it.isDisposed) fitFont(it, fitBase[it] ?: 22) }
+        thisLogger().warn("AOR wall: off")
+        listeners.forEach { it() }
+    }
+    val wallShowing get() = wallOn
+
     private var crowning = false
     private var resultGen = 0
 
@@ -815,6 +856,7 @@ class Game(private val project: Project) : Disposable {
     private val fitBase = java.util.WeakHashMap<Editor, Int>()
     private val fitGen = java.util.WeakHashMap<Editor, Int>()
     private fun fitFont(ed: Editor, size: Int = 22) {
+        if (wallOn && ed === editor) { ed.colorsScheme.editorFontSize = WallView.FONT; return }   // the wall view holds its own size
         if (fitBase.put(ed, size) == null) ed.component.addComponentListener(object : java.awt.event.ComponentAdapter() {
             private var lastH = -1
             override fun componentResized(e: java.awt.event.ComponentEvent) {
@@ -909,4 +951,10 @@ class GameToolWindowFactory : ToolWindowFactory {
         toolWindow.contentManager.addContent(ContentFactory.getInstance().createContent(game.root, null, false))
         game.start()
     }
+}
+
+/** The wall view's numbers: tag cap height ≥48 px in a 1080 master (film gate) needs a ~44-pt editor font on a 1920 frame. */
+object WallView {
+    const val FONT = 44
+    const val HOLD_MS = 6000
 }
