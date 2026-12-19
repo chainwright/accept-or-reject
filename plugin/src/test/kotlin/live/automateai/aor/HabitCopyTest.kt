@@ -60,7 +60,8 @@ class HabitCopyTest {
         assertEquals("dk5", HabitCopy.lessonCode(1.0, "{who} CAN HIT|DODGE"))
         assertEquals("rc4", HabitCopy.lessonCode(0.8, "ANY TIME UP CLOSE|BACK OFF"))
         assertEquals("", HabitCopy.lessonCode(0.4, "{who} CAN HIT|DODGE"))
-        assertEquals("", HabitCopy.lessonCode(1.0, "YOU'RE HURT & {who} CAN HIT|DODGE"))   // two conditions: not in the table
+        assertEquals("dhk5", HabitCopy.lessonCode(1.0, "YOU'RE HURT & {who} CAN HIT|DODGE"))   // r10c K6: two conditions, two letters
+        assertEquals("", HabitCopy.lessonCode(1.0, "YOU'RE HURT & {who} CAN HIT & YOU CAN DODGE|DODGE"))
         val o = Outcome(7, "MAY", "B", "Raise shield when close and the enemy cannot dodge, then strike when the champion is open.", "me.near && enemy.dodgeCooldown > 0 ? 'shield' :", "lost", 96, 0, "IVY", 3, 24, "9.8",
             "    me.near && me.cooldown < 1 ? 'attack' :", "").apply { lessonCode = "dk5" }
         val u = o.cardUrl()

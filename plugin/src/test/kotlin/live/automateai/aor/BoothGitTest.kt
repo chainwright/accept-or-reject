@@ -34,6 +34,11 @@ class BoothGitTest {
             "won", 0, 88, "AMY", fired = 7, date = "261209", today = 4, titleToday = 3, lasted = "11.6", commit = h!!)
         assertTrue(url, url.contains("&h=$h"))
         assertTrue("${url.toByteArray().size} bytes: $url", url.toByteArray().size <= Qr.MAX_URL)
+        // r10c K6: a loss whose winning read has two conditions keeps it (4 characters), still within the QR budget
+        val lost = Qr.card(5, "DOT", "A", "Dodge when hurt and the enemy can hit", "me.near && me.hp < 40 && enemy.cooldown < 1 ? 'dodge' :",
+            "lost", 88, 0, "MAY", fired = 7, date = "261219", today = 5, lasted = "11.6", read = "sd", lesson = "dhk4")
+        assertTrue(lost, lost.contains("&e=dhk4"))
+        assertTrue("${lost.toByteArray().size} bytes: $lost", lost.toByteArray().size <= Qr.MAX_URL)
         assertEquals(null, BoothGit.head(Files.createTempDirectory("other").toFile()))   // not a booth folder: no hash
     }
 

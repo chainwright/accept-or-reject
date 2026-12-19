@@ -33,7 +33,7 @@ object HabitCopy {
 
     /** The winning read for the phone card in 3 characters (QR budget): the move (a d s f r i), the condition (one letter, the same
      *  table as card/index.html LESSON) and the wins out of 5, e.g. "dk5" = DODGE WHEN KAI CAN HIT · 5/5. "" when [lesson] would be null
-     *  or the condition is not one of the table's (two conditions joined with &). */
+     *  or a condition is not one of the table's; two conditions joined with & take two letters. */
     val CONDS = mapOf("{who} CAN HIT" to 'k', "{who} CAN'T HIT" to 'K', "YOU CAN HIT" to 'y', "YOU CAN'T HIT" to 'Y', "{who} IS ABOUT TO HIT" to 'a',
         "YOU'RE ABOUT TO HIT" to 'u', "{who} CAN DODGE" to 'd', "{who} CAN'T DODGE" to 'D', "YOU CAN DODGE" to 'o', "YOU CAN'T DODGE" to 'O',
         "YOU'RE HURT" to 'h', "{who} IS HURT" to 'H', "YOU'RE FRESH" to 'f', "{who} IS FRESH" to 'F', "{who}'S GUARD IS BROKEN" to 'b',
@@ -41,7 +41,9 @@ object HabitCopy {
     fun lessonCode(otherWin: Double?, otherCond: String?): String {
         if (otherWin == null || otherWin < 0.8) return ""
         val (c, act) = otherCond?.split('|')?.takeIf { it.size == 2 } ?: return ""
-        val m = YOU[act] ?: return ""; val k = CONDS[c] ?: return ""
+        // r10c K6 / ADV-05-7: two conditions joined with & get two letters ("dhk5"), so a loss like visitor 5's still carries its read
+        val parts = c.split(" & "); if (parts.size > 2) return ""
+        val m = YOU[act] ?: return ""; val k = parts.map { CONDS[it] ?: return "" }.joinToString("")
         return "$m$k${Math.round(otherWin * 5)}"
     }
 

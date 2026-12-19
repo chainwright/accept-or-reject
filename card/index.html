@@ -254,10 +254,11 @@ async function draw() {
     ctx.fillStyle = C.ink; fit(ctx, line, W - 2 * P - s - 28, 36, 24, 800); ctx.fillText(line, P + s + 28, ky + 74);
   }
   // r10b ADV-03-1: on a loss, the read that wins (e= move + condition + wins of 5; HabitCopy.lessonCode)
-  const e = /^[adsfri][a-zA-Z][0-5]$/.test(get('e')) ? get('e') : '';
-  if (e && o !== 'won' && LESSON[e[1]]) {
-    const R = rival.toUpperCase().slice(0, 6), w = LESSON[e[1]].replace('{R}', R);
-    const t = 'WINNING READ · ' + MOVE[ACT[e[0]]] + (w.startsWith('ANY TIME') ? ' ' : ' WHEN ') + w + ' · ' + e[2] + '/5';
+  // r10c K6: one or two condition letters ("dhk5" = DODGE WHEN YOU'RE HURT & KAI CAN HIT · 5/5)
+  const e = /^[adsfri][a-zA-Z]{1,2}[0-5]$/.test(get('e')) ? get('e') : '', ek = e.slice(1, -1).split('');
+  if (e && o !== 'won' && ek.every(c => LESSON[c])) {
+    const R = rival.toUpperCase().slice(0, 6), w = ek.map(c => LESSON[c].replace('{R}', R)).join(' & ');
+    const t = 'WINNING READ · ' + MOVE[ACT[e[0]]] + (w.startsWith('ANY TIME') ? ' ' : ' WHEN ') + w + ' · ' + e.slice(-1) + '/5';
     ctx.fillStyle = C.gold; fit(ctx, t, W - 2 * P, 30, 20, 800); ctx.fillText(t, P, H - 96);
   }
 

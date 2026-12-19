@@ -45,8 +45,8 @@ object Qr {
             (if (commit.isNotEmpty()) listOf("h" to commit.take(7)) else emptyList()) +
             // READ THE CHAMP on the phone card: "as" = the champion swings, you shield (HabitCopy.code), before the sentence budget
             (if (Regex("[adsfri]{2}").matches(read)) listOf("a" to read) else emptyList()) +
-            // r10b ADV-03-1: on a loss, the read that wins in 3 characters (HabitCopy.lessonCode), before the sentence budget
-            (if (Regex("[adsfri][a-zA-Z][0-5]").matches(lesson)) listOf("e" to lesson) else emptyList()) +
+            // r10b ADV-03-1: on a loss, the read that wins in 3–4 characters (HabitCopy.lessonCode), before the sentence budget
+            (if (Regex("[adsfri][a-zA-Z]{1,2}[0-5]").matches(lesson)) listOf("e" to lesson) else emptyList()) +
             listOf("c" to code)).joinToString("&") { (k, v) -> "$k=${enc(v)}" }
         // dense code (every & and < is 3 bytes) is shortened by whole characters, never cut inside a %-escape (08.12 bench: head.take(190)
         // left "%2" at the end and the phone showed it raw)
