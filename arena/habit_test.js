@@ -52,6 +52,15 @@ t('tags: what each option does at the champion\'s real swings, same form for bot
   // an option that swings anyway reads "YOU SWING", not hidden by the champion's cooldown ticks
   assert.equal(tagFor(starter, opt('o_swing', "me.near && me.cooldown < 1 ? 'attack' :"), h), 'attack');
 });
+t('tags: a line that rarely fires, or whose action is not the answer, gets no tag (r10 P0-1)', () => {
+  const champ = bot('turtle2', "    me.near && enemy.cooldown > 0 ? 'shield' :\n    me.near ? 'attack' :\n    'forward'");
+  const h = habit(champ), src = fs.readFileSync(champ, 'utf8');
+  const opt = (name, line) => { const f = path.join(tmp, name + '.js'); fs.writeFileSync(f, src.replace(/return \(\n/, `return (\n    ${line}\n`)); return f; };
+  // an attack line that only fires near death: at the champion's shield moments the option does its old moves, so no "YOU SWING"
+  assert.equal(tagFor(champ, opt('o_rare', "me.hp < 5 ? 'attack' :"), h), null);
+  // a line that does answer the habit keeps its tag
+  assert.equal(tagFor(champ, opt('o_wait', "me.near && enemy.cooldown > 0 ? 'retreat' :"), h), 'retreat');
+});
 t('tape: 40 ticks in the --lines format, and the champion shows its habit in them', () => {
   const f = bot('dodger2', "    me.near && enemy.cooldown < 1 ? 'dodge' :\n    me.near ? 'attack' :\n    'forward'");
   const h = habit(f), tp = tape(f, h).trim().split('\n');

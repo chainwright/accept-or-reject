@@ -509,7 +509,7 @@ class Game(private val project: Project) : Disposable {
         val changed = oldChampion.readLines().let { old -> challenger.readLines().indices.firstOrNull { challenger.readLines()[it] != old.getOrNull(it) } }
         fighting = true
         status.text = "  Visitor $round: \"$why\"${if (timedOut) " (time ran out, picked at random)" else ""}"
-        CompletableFuture.supplyAsync { Engine.fight(home, oldChampion, challenger, round, reign) }.whenComplete { r, err ->
+        CompletableFuture.supplyAsync { Engine.fight(home, oldChampion, challenger, Engine.liveSeed(round), reign) }.whenComplete { r, err ->
             ui {
                 if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
                 lastFight = Engine.describe(r)

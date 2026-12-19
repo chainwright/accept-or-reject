@@ -183,18 +183,38 @@ function habitFrom(by) {
 // says which one wins ("never IGNORES IT", r9). Measured in the option's own fights, at the ticks where the champion did its
 // habit: "WHEN {who} SWINGS: YOU DODGE". Two options doing the same thing there get null (the booth then shows their sentences).
 const YOU = { attack: 'SWING', dodge: 'DODGE', shield: 'SHIELD', forward: 'STEP IN', retreat: 'BACK OFF', idle: 'WAIT' };
+// The option's own changed line: its 1-based number in f and the action it returns (null when there is no single new line).
+function ownLine(champ, f) {
+  const a = fs.readFileSync(champ, 'utf8').split('\n'), b = fs.readFileSync(f, 'utf8').split('\n');
+  const pool = new Map(); a.forEach(l => pool.set(l, (pool.get(l) || 0) + 1));
+  const idx = b.findIndex(l => { const n = pool.get(l) || 0; if (n) { pool.set(l, n - 1); return false; } return true; });
+  if (idx < 0) return null;
+  const acts = [...b[idx].split('//')[0].matchAll(/(['"])(forward|retreat|attack|dodge|shield|idle)\1/g)].map(x => x[2]);
+  return acts.length ? { no: idx + 1, act: acts[acts.length - 1] } : null;
+}
+// r10 P0-1 (11/11 seats): the tag was what the bot did at the habit moments, even when another, old line did it, so an attack
+// line read "YOU SHIELD" (10_offer A, 24_offer B, card_12 a=ss). Now the tag is the changed line's own action, and only when
+// that line is what answers the habit: it is the most common answer there AND it fired on at least OWN_SHARE of those ticks.
+// Otherwise null, and the booth shows the two sentences instead of a tag that contradicts the line under it.
+const OWN_SHARE = 0.25;
 function tagFor(champ, f, h, seeds = SEEDS) {
   const m = MOMENTS.find(x => x.when === h.when);
   const inMoment = h.when === 'always' ? () => true : h.when === 'close' ? s => s.near : m.test;
-  const acts = {};
+  const own = ownLine(champ, f);
+  if (!own) return null;
+  const acts = {}; let n = 0, mine = 0;
   for (const seed of seeds) for (const t of fight(champ, f, { seed }).trace) {
     if (t.ev.includes('suddendeath')) break;
     // a swing counts only when it is a real one (champion's attack ready): starter "attacks" every tick up close, and on the
     // cooldown ticks both options swing too, which hid the difference (18.12: dodge vs step-in both read "YOU SWING")
-    if (t.seen && inMoment(t.seen) && t.a.act === h.act && (h.act !== 'attack' || t.seen.cd[0] < 1)) acts[t.b.act] = (acts[t.b.act] || 0) + 1;
+    if (t.seen && inMoment(t.seen) && t.a.act === h.act && (h.act !== 'attack' || t.seen.cd[0] < 1)) {
+      acts[t.b.act] = (acts[t.b.act] || 0) + 1; n++;
+      if (t.b.line && +t.b.line.split(':')[0] === own.no) mine++;
+    }
   }
   const top = Object.entries(acts).sort((a, b) => b[1] - a[1])[0];
-  return top ? top[0] : null;
+  if (!top || top[0] !== own.act || mine < OWN_SHARE * n) return null;
+  return own.act;
 }
 function tags(champ, out, h) {
   if (!h) return null;
