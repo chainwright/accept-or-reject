@@ -129,8 +129,9 @@ function art(won, stand, mine, theirs, myAct, tag) {
   else if (theirs === 0) champ = 'ko';
   const esc = s => s.replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${AW}" height="${AH}" viewBox="0 0 ${AW} ${AH}">${fighterDefs()}` +
-    fighter(me, { side:'coral', champ:false, tag:esc(tag.slice(0, 3)) }, AW * 0.3, floor, sc, false) +
-    fighter(champ, { side:'gold', champ:true, tag:'' }, AW * 0.72, floor, sc, true) + '</svg>';
+    // r10c 03 ADV-03-5: on a title the crown passes: the fan is drawn gold and crowned, the old champion lies KO'd in coral, crownless
+    fighter(me, { side: won ? 'gold' : 'coral', champ:false, crowned:won, tag:esc(tag.slice(0, 3)) }, AW * 0.3, floor, sc, false) +
+    fighter(champ, { side: won ? 'coral' : 'gold', champ:!won, tag:'' }, AW * 0.72, floor, sc, true) + '</svg>';
   return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null);
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
 }

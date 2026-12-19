@@ -61,7 +61,8 @@ function brawler(pose, w) {
   else if (pose === 'attack' || pose === 'forward') up += P(`M${ex1 - 11} ${ey - 8} L${ex1 + 11} ${ey - 2} L${ex1 + 11} ${ey + 10} Q${ex1} ${ey + 16} ${ex1 - 11} ${ey + 8} Z M${ex2 - 11} ${ey - 2} L${ex2 + 11} ${ey - 8} L${ex2 + 11} ${ey + 8} Q${ex2} ${ey + 16} ${ex2 - 11} ${ey + 10} Z`, p.l);
   else if (pose === 'shield') up += R(ex1 - 11, ey - 3, 22, 8, 4, p.l) + R(ex2 - 11, ey - 3, 22, 8, 4, p.l);
   else { const look = pose === 'dodge' ? 5 : 0; up += E(ex1 + look, ey, 10, 14, p.l) + E(ex2 + look, ey, 10, 14, p.l); }
-  if (ch) up += G(`rotate(${pose === 'hit' ? -24 : -8} 0 ${top})`, crown(-4, top - 34, 66, 36, p.c, p.k));
+  // r10c 03 ADV-03-5: a fan who took the title wears the crown over the jersey with their tag (w.crowned), in gold
+  if (ch || w.crowned) up += G(`rotate(${pose === 'hit' ? -24 : -8} 0 ${top})`, crown(-4, top - 34, 66, 36, p.c, p.k));
   else up += R(-W / 2 + 30, top - 30, 6, 32, 3, p.d) + E(-W / 2 + 33, top - 34, 9, 9, p.l);
   up += glove(GL[1][0], GL[1][1], false);
   if (pose === 'shield') up += S(`M${W / 2 + 56} ${top - 6} Q${W / 2 + 92} ${top + H / 2} ${W / 2 + 56} ${top + H + 30}`, p.c, 9, { opacity: .9 }) + S(`M${W / 2 + 76} ${top + 10} Q${W / 2 + 106} ${top + H / 2} ${W / 2 + 76} ${top + H + 14}`, p.c, 5, { opacity: .4 });
