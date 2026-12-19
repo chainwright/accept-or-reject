@@ -27,6 +27,18 @@ object Eviction {
         return "OUT · ${fallen.tag} · held ${if (held < 1) "<1" else "$held"} min"
     }
 
+    /** An inserted line took no one's place: it now stands above the old champion's lines and is checked first. The beat says
+     *  that, with no strike (19.12 IDE run: 6 of 6 titles were inserts, so a strike-only beat would almost never play). */
+    fun overLabel(oldChamp: String) = "OVER · $oldChamp"
+
+    /** r10 K4: did the title take a line's place? An inserted branch leaves the line that stood at [line] in [oldBot] alive in
+     *  [newBot] (one line lower), so nothing is out and "OUT · TOM" with TOM's line still there was false. */
+    fun tookAPlace(oldBot: String, newBot: String, line: Int?): Boolean {
+        val was = oldBot.split("\n").getOrNull(line ?: -1)?.let(Lineage::key)?.takeIf { it.isNotBlank() } ?: return false
+        val now = newBot.split("\n").map(Lineage::key)
+        return now.count { it == was } < oldBot.split("\n").map(Lineage::key).count { it == was }
+    }
+
     /** The fallen line the new one replaced: the one that stood at [line] in [oldBot], else the newest fallen, else none. */
     fun replaced(fallen: List<Lineage.Fallen>, oldBot: String, line: Int?): Lineage.Fallen? {
         val was = oldBot.split("\n").getOrNull(line ?: -1)?.let(Lineage::key)

@@ -229,18 +229,28 @@ function tags(champ, out, h) {
 // The habit tape (READ THE CHAMP step 4b): 4 s of a scout fight (champion vs the plain starter bot, the "you" of the habit)
 // around the first moment the champion shows its habit, in the arena's --lines format so the booth plays it with the same
 // parser and replay as a fight. 40 ticks at the replay's 2x = 2 s. null when the habit never shows in that fight.
-const TAPE_TICKS = 40, TAPE_LEAD = 12;
+// r10 P0-3 (10/11 seats): the window opened 12 ticks before the FIRST habit moment, so most of it was walking in and ordinary
+// swings, and 5 of 8 stills showed the opposite of the caption (TOM "shields when you're ready": 11 of 40 ticks shield). Now the
+// window is the 40 ticks with the most habit moments (from a 4-tick lead-in), and each habit tick carries the event "habit" so
+// the booth can hold it for a beat.
+const TAPE_TICKS = 40, TAPE_LEAD = 4;
 function tape(champ, h, seed = 21) {
   if (!h) return null;
   const r = fight(champ, path.join(__dirname, 'bots/starter.js'), { seed });
   const m = MOMENTS.find(x => x.when === h.when);
   const inMoment = h.when === 'always' ? () => true : h.when === 'close' ? s => s.near : m.test;
-  const k = r.trace.findIndex(t => t.seen && inMoment(t.seen) && t.a.act === h.act && (h.act !== 'attack' || t.seen.cd[0] < 1) && !t.ev.includes('suddendeath'));
-  if (k < 0) return null;
-  const from = Math.max(0, Math.min(k - TAPE_LEAD, r.trace.length - TAPE_TICKS)), win = r.trace.slice(from, from + TAPE_TICKS);
-  const last = win[win.length - 1];
+  let sd = r.trace.findIndex(t => t.ev.includes('suddendeath')); if (sd < 0) sd = r.trace.length;
+  const hit = r.trace.map((t, i) => i < sd && !!t.seen && inMoment(t.seen) && t.a.act === h.act && (h.act !== 'attack' || t.seen.cd[0] < 1));
+  if (!hit.includes(true)) return null;
+  let from = 0, best = -1;
+  for (let s = 0; s + 1 <= Math.max(1, sd - TAPE_TICKS + 1); s++) {
+    const n = hit.slice(s + TAPE_LEAD, s + TAPE_TICKS).filter(Boolean).length - (hit.slice(s, s + TAPE_LEAD).some(Boolean) ? 0.5 : 0);
+    if (n > best) { best = n; from = s; }
+  }
+  const win = r.trace.slice(from, from + TAPE_TICKS), last = win[win.length - 1];
   return [`RESULT tape tape ${last.a.hp} ${last.b.hp} ${win.length}`,
-    ...win.map(t => `T ${t.a.x.toFixed(2)} ${t.a.hp} ${t.a.act} ${t.b.x.toFixed(2)} ${t.b.hp} ${t.b.act} ${t.ev.join(',').replace(/\s+/g, '_') || '-'} ${t.a.line || '-'} ${t.b.line || '-'}`)].join('\n') + '\n';
+    ...win.map((t, j) => { const ev = [...t.ev, ...(hit[from + j] ? ['habit'] : [])];
+      return `T ${t.a.x.toFixed(2)} ${t.a.hp} ${t.a.act} ${t.b.x.toFixed(2)} ${t.b.hp} ${t.b.act} ${ev.join(',').replace(/\s+/g, '_') || '-'} ${t.a.line || '-'} ${t.b.line || '-'}`; })].join('\n') + '\n';
 }
 
 function check(champ, A, B) {

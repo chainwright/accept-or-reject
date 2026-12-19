@@ -295,9 +295,10 @@ class Game(private val project: Project) : Disposable {
             g2.fillRoundRect(r.x + 8, r.y + 2, r.width - 8, r.height - 4, 8, 8)
             g2.font = font(inlay)
             val base = r.y + (r.height + g2.fontMetrics.ascent - g2.fontMetrics.descent) / 2
-            g2.color = if (frame.look == Eviction.Look.STRUCK) Booth.CORAL else Booth.STAGE
+            val out = frame.text.startsWith("OUT · ")   // "OVER · TOM" (an inserted line) is gold and never struck: nothing left
+            g2.color = if (frame.look == Eviction.Look.STRUCK) (if (out) Booth.CORAL else Booth.GOLD) else Booth.STAGE
             g2.drawString(frame.text, r.x + 16, base)
-            if (frame.look == Eviction.Look.STRUCK) {
+            if (frame.look == Eviction.Look.STRUCK && out) {
                 // the strike runs across the old tag's name only, not the "held" part: the name is what got evicted
                 val name = frame.text.removePrefix("OUT · ").substringBefore(" · ")
                 val x0 = r.x + 16 + g2.fontMetrics.stringWidth("OUT · ")
@@ -385,7 +386,9 @@ class Game(private val project: Project) : Disposable {
         val tape = offer.tape
         if (tape != null && habitLine != null) {
             taping = true
-            arena.replayEnd(tape, "WATCH · $habitLine", pops = false) { taping = false; offerChoice(offer) }
+            // r10 K2: the tape's other bot is the plain starter, "you" in the habit line; it wore the last visitor's name (or TOM's own)
+            arena.setHeader(champName, "THE CHAMPION", "YOU", "A PLAIN BOT", 150); arena.challJersey = "?"   // 19.12 run: the plain bot wore "DOT"
+            arena.replayEnd(tape, "WATCH · $habitLine", pops = false) { taping = false; headerBetweenFights(); offerChoice(offer) }
         } else offerChoice(offer)
     }
 
@@ -649,7 +652,9 @@ class Game(private val project: Project) : Disposable {
                 val fallen = lineage.crown(old, new, line, tag, java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")))
                 // the eviction beat (review r9 ADV-12-7): the tag this title replaced is struck, then the fan's types in
                 val gone = Eviction.replaced(fallen, old, line)
-                evict = (gone?.tag ?: oldName) to Eviction.outLabel(gone, oldName)
+                // no fan's line fell and none took a place (an inserted branch): nothing is out; the beat says the line went OVER
+                evict = if (gone != null || Eviction.tookAPlace(old, new, line)) (gone?.tag ?: oldName) to Eviction.outLabel(gone, oldName)
+                        else oldName to Eviction.overLabel(oldName)
                 // the same title as a git commit by the fan: IntelliJ's Annotate and `git log bot.js` show the crowd's history
                 val code = new.split("\n").getOrNull(line ?: -1)?.let(Lineage::key).orEmpty()
                 ApplicationManager.getApplication().executeOnPooledThread {

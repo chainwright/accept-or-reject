@@ -28,6 +28,16 @@ class EvictionTest {
         assertEquals(null, Eviction.replaced(emptyList(), old, 1))
     }
 
+    @Test fun anInsertedLineTakesNoPlace() {
+        val old = "a\n    me.near ? 'attack' : // swing\n    'forward'"
+        // a new branch above: the swing line is still there one lower, so nothing is out (r10 K4: "OUT · TOM" while TOM's line stayed)
+        assertEquals(false, Eviction.tookAPlace(old, "a\n    me.hp < 50 ? 'shield' :\n    me.near ? 'attack' : // swing\n    'forward'", 1))
+        // the swing line changed in place: it took that line's place
+        assertEquals(true, Eviction.tookAPlace(old, "a\n    me.near ? 'dodge' : // dodge\n    'forward'", 1))
+        assertEquals(false, Eviction.tookAPlace(old, old, null))
+        assertEquals("OVER · TOM", Eviction.overLabel("TOM"))
+    }
+
     @Test fun beatRunsOldThenStruckThenTypesAndEndsWithinTheBudget() {
         val f = { t: Long -> Eviction.frame(t, "LEO", "OUT · LEO · held 4 min", "AMY") }
         assertEquals(Eviction.Frame("LEO", Eviction.Look.OLD), f(0))

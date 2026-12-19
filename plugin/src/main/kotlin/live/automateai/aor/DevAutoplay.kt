@@ -178,17 +178,24 @@ class DevAutoplay : ProjectActivity {
                 var waited = 0
                 while (waited < 60_000 && !(game.arena.cardOnResult && !InitialsDialog.showing)) { Thread.sleep(50); waited += 50 }
                 if (waited < 60_000) {
-                    Thread.sleep(800)   // a new champion's initials dialog opens just after the card (08.12 run: the shot caught the dialog)
-                    while (InitialsDialog.showing) Thread.sleep(20)
-                    // a new title's eviction beat (1.2 s): shoot the struck "OUT · …" and the typing, timed from its real start
-                    // (18.12 run8: a fixed 350 ms after the dialog landed at ~1.2 s, after the beat had ended)
-                    var ew = 0
-                    while (ew < 1500 && game.evictAt <= roundStart) { Thread.sleep(20); ew += 20 }
+                    // a new title's eviction beat (1.2 s): shoot the struck "OUT · …" and the typing, timed from its real start.
+                    // Watched from the card on, not after a fixed 800 ms + dialog: r10 run, the 2nd beat began inside that wait and
+                    // both shots (18, 19) came after it ended. The initials dialog opens just after the card (08.12), so the
+                    // watch ends 1.5 s after the dialog is gone with no beat (a defence has none).
+                    var ew = 0; var quiet = 0
+                    while (ew < 15_000 && game.evictAt <= roundStart) {
+                        if (ew >= 800 && !InitialsDialog.showing) quiet += 20 else quiet = 0
+                        if (quiet >= 1500) break
+                        Thread.sleep(20); ew += 20
+                    }
                     val ev = game.evictAt
                     if (ev > roundStart) {
+                        val late = System.currentTimeMillis() - ev
+                        if (late > 400) thisLogger().warn("AOR autoplay: evict shot late by ${late - 400} ms")
                         Thread.sleep(maxOf(0L, ev + 400 - System.currentTimeMillis())); shot("evict")
                         Thread.sleep(maxOf(0L, ev + 850 - System.currentTimeMillis())); shot("typing")
                     }
+                    while (InitialsDialog.showing) Thread.sleep(20)
                     Thread.sleep(900); shot("result")
                     // ADV-WOW-7: the 2× replay of the last 4 s starts when the card moves to the corner
                     var rw = 0

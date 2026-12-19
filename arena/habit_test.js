@@ -70,5 +70,13 @@ t('tape: 40 ticks in the --lines format, and the champion shows its habit in the
   assert.ok(tp.slice(1).some(l => l.split(' ')[3] === 'dodge'), 'the champion dodges on its own tape');
   assert.equal(tape(f, null), null);
 });
+t('tape: habit ticks are marked, and the window holds more of them than one opened at the first habit moment (r10 P0-3)', () => {
+  const f = bot('tomlike', "    me.near && enemy.cooldown < 2 ? 'shield' :\n    me.near ? 'attack' :\n    'forward'");
+  const h = habit(f), rows = tape(f, h).trim().split('\n').slice(1).map(l => l.split(' '));
+  const marked = rows.filter(r => r[7].split(',').includes('habit'));
+  assert.ok(marked.length >= 6, `habit ticks on the tape: ${marked.length}`);
+  assert.ok(marked.every(r => r[3] === h.act), 'a marked tick is one where the champion does its habit');
+  assert.ok(rows.slice(0, 4).every(r => !r[7].includes('habit')) || rows.length < 40);
+});
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`${n} passed`);

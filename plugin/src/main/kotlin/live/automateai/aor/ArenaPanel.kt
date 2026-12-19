@@ -165,12 +165,16 @@ class ArenaPanel : JPanel() {
     fun replayEnd(fight: FightResult?, label: String, pops: Boolean = true, then: () -> Unit) {
         stopReplay()
         if (fight == null || fight.ticks.size < 5) { then(); return }
-        ticks = fight.ticks; i = maxOf(0, ticks.size - 80) - 1; banner = ""; bannerLine = ""; pop = null; sparks.clear(); hold = 0
+        ticks = fight.ticks; i = maxOf(0, ticks.size - 80) - 1; banner = ""; bannerLine = ""; pop = null; sparks.clear(); hold = 0; held = 0
         glideMs = 50.0; replayLabel = label
         replay = Timer(50) {
             if (hold > 0) { hold--; return@Timer }
             // the habit tape (pops = false) keeps its long label clear: "HIT 10" sat on top of it (run4_tape/01), sparks stay
-            if (i < ticks.size - 1) { i++; tickAt = System.currentTimeMillis(); react(ticks[i]); if (!pops) pop = null; repaint(); return@Timer }
+            if (i < ticks.size - 1) { i++; tickAt = System.currentTimeMillis(); react(ticks[i]); if (!pops) pop = null
+                // r10 P0-3: on the habit tape a tick where the champion does its habit holds 150 ms (first 6), so the eye lands on
+                // the move the caption names, not on the ordinary swings between (5 of 8 stills showed the opposite)
+                if (!pops && "habit" in ticks[i].events && held < HABIT_HOLDS) { hold = 3; held++ }
+                repaint(); return@Timer }
             replay?.stop()
             val done = { if (replay != null) { replay = null; glideMs = 100.0; i = -1; then() } }   // i = -1: the old fight must not lend its hp and clock to the ready header (shots22/15: 72/57, 0.0 OF 20 S)
             if (fight.reason == "ko") { flash = 1.0; shake = 18.0; koAt = System.currentTimeMillis(); Sfx.play(Sfx.Kind.KO)
@@ -179,6 +183,8 @@ class ArenaPanel : JPanel() {
         }.also { it.start() }
         repaint()
     }
+    private var held = 0
+    private val HABIT_HOLDS = 6
     fun stopReplay() { if (replay != null) i = -1; replay?.stop(); replay = null; glideMs = 100.0; koAt = 0L }
     /** how long a position glides from one tick to the next: one tick (100 ms live, 50 ms in the 2× replay) */
     private var glideMs = 100.0
