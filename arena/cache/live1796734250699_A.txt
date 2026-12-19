@@ -1,1 +1,0 @@
-Dodge incoming enemy attacks when close.

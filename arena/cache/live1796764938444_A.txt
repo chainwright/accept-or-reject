@@ -1,1 +1,0 @@
-Attack nearby enemy when weapon is ready.

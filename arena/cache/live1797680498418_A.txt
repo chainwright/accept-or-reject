@@ -1,0 +1,1 @@
+Steps forward when close and enemy attack is on cooldown.

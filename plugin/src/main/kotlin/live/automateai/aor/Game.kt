@@ -280,9 +280,11 @@ class Game(private val project: Project) : Disposable {
         val doc = ed.document
         fun at(n: Int) = if (n < doc.lineCount) doc.charsSequence.subSequence(doc.getLineStartOffset(n), doc.getLineEndOffset(n)).toString().substringBefore("//").trim() else ""
         val replaced = out.startsWith("OUT · ")
+        // r10c 03 ADV-03-2: the lines in words on the plate (the code was cut before its move word); the code stays in the pane below
+        fun said(code: String) = HabitCopy.words(code) ?: code
         arena.plate = ArenaPanel.TitlePlate(
             if (replaced) "$newTag'S LINE TOOK ${oldTag}'S PLACE" else "$newTag'S LINE NOW RUNS FIRST",
-            at(line), newTag, if (replaced) out.removePrefix("OUT · ") else at(line + 1), if (replaced) "OUT" else "then $oldTag's", replaced)
+            said(at(line)), newTag, said(if (replaced) out.removePrefix("OUT · ") else at(line + 1)), if (replaced) "OUT" else "then $oldTag's", replaced)
         val tag = EvictTag(oldTag)
         val inlay = ed.inlayModel.addAfterLineEndElement(ed.document.getLineEndOffset(line), true, tag) ?: return
         // the same beat, big, in a band under the new line (r10: the pill alone was unreadable at 2 m)

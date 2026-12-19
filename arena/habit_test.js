@@ -87,6 +87,7 @@ t('condOf: the changed line condition in plain words; unknown ones give null (r1
   assert.equal(condOf("    me.near && me.hp < 40 && enemy.cooldown < 1 ? 'retreat' :"), "YOU'RE HURT & {who} CAN HIT");
   assert.equal(condOf("    me.near ? 'attack' :"), 'ANY TIME UP CLOSE');
   assert.equal(condOf("    me.x > 3 ? 'forward' :"), null);
+  assert.equal(condOf("    me.near && enemy.x > 3 ? 'attack' :"), null);   // r10c: was 'ANY TIME UP CLOSE'
   assert.equal(condOf("    me.near && me.hp % 2 ? 'dodge' :"), null);
 });
 fs.rmSync(tmp, { recursive: true, force: true });

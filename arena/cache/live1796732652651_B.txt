@@ -1,1 +1,0 @@
-Raise shield while the champion cannot dodge away.

@@ -73,4 +73,34 @@ object HabitCopy {
         val a = THEY[m.groupValues[1]] ?: return ""; val b = YOU[m.groupValues[2]] ?: return ""
         return "$a$b"
     }
+    /** r10c 03 ADV-03-2: the title plate showed the champion's lines as code cut before the move ("me.near && enemy.cooldown < 1 ? 'd…").
+     *  A line of bot.js in words, the way lane.js condOf() reads it, for whoever the champion fights next: "DODGE WHEN THE ENEMY CAN HIT",
+     *  "SWING WHEN HURT", "SHIELD ANY TIME UP CLOSE". null when a part of the condition is not one we can say. */
+    fun words(line: String): String? {
+        val c = line.substringBefore("//")
+        val act = Regex("\\?\\s*'(\\w+)'").find(c)?.groupValues?.get(1) ?: return null
+        val move = mapOf("attack" to "SWING", "dodge" to "DODGE", "shield" to "SHIELD", "forward" to "STEP IN", "retreat" to "BACK OFF", "idle" to "WAIT")[act] ?: return null
+        val cond = c.substringBefore("?")
+        val out = mutableListOf<String>()
+        for (m in Regex("(!?)\\b(me|enemy)\\.(cooldown|dodgeCooldown|hp|guardBroken)\\b\\s*(<=|>=|<|>|===|==)?\\s*(\\d+(?:\\.\\d+)?)?").findAll(cond)) {
+            val (not, who0, k, op, nn) = m.destructured
+            val en = who0 == "enemy"; val low = op == "<" || op == "<="; val high = op == ">" || op == ">="
+            val n = nn.toDoubleOrNull()
+            out += when {
+                k == "cooldown" && low -> if (en) (if (n != null && n <= 1) "THE ENEMY CAN HIT" else "THE ENEMY IS ABOUT TO HIT") else (if (n != null && n <= 1) "READY TO HIT" else "ABOUT TO HIT")
+                k == "cooldown" && high -> if (en) "THE ENEMY CAN'T HIT" else "RECOVERING"
+                k == "dodgeCooldown" && low -> if (en) "THE ENEMY CAN DODGE" else "ABLE TO DODGE"
+                k == "dodgeCooldown" && high -> if (en) "THE ENEMY CAN'T DODGE" else "UNABLE TO DODGE"
+                k == "hp" && low -> if (en) "THE ENEMY IS HURT" else "HURT"
+                k == "hp" && high -> if (en) "THE ENEMY IS FRESH" else "FRESH"
+                k == "guardBroken" && op.isEmpty() -> if (en) (if (not == "!") "THE ENEMY'S GUARD HOLDS" else "THE ENEMY'S GUARD IS BROKEN") else (if (not == "!") "GUARD UP" else "GUARD BROKEN")
+                else -> return null
+            }
+        }
+        // a field we do not read (enemy.x, me.lastAction) must not vanish into "ANY TIME UP CLOSE"
+        val rest = cond.replace(Regex("(!?)\\b(me|enemy)\\.(cooldown|dodgeCooldown|hp|guardBroken)\\b"), "").replace(Regex("\\bme\\.near\\b"), "")
+        if (Regex("\\b(me|enemy)\\.\\w+").containsMatchIn(rest)) return null
+        if (out.isEmpty()) return if (Regex("\\bme\\.near\\b").containsMatchIn(cond)) "$move ANY TIME UP CLOSE" else null
+        return "$move WHEN ${out.joinToString(" & ")}"
+    }
 }

@@ -1,1 +1,0 @@
-Raise shield when close and the enemy cannot dodge.

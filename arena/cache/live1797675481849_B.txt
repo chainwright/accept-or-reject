@@ -1,0 +1,1 @@
+Raise shield when near and your attack is ready.

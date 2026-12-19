@@ -1,0 +1,1 @@
+Move forward when near and enemy attack is ready.

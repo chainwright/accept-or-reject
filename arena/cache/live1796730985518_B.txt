@@ -1,1 +1,0 @@
-Evade attacks smoothly when the enemy is ready to strike.

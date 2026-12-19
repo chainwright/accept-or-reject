@@ -1,0 +1,1 @@
+Attacks when close and enemy attack is ready within one tick.

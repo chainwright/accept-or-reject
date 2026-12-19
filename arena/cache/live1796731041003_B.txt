@@ -1,1 +1,0 @@
-Block damage while trailing behind in health points.

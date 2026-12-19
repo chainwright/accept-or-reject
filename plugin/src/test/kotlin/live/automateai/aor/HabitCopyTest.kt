@@ -67,4 +67,14 @@ class HabitCopyTest {
         val u = o.cardUrl()
         assertTrue(u, u.contains("&e=dk5&")); assertTrue("${u.toByteArray().size} bytes", u.toByteArray().size <= Qr.MAX_URL)
     }
+
+    /** r10c 03 ADV-03-2: the title plate says the champion's lines in words */
+    @Test fun aLineOfBotJsInWords() {
+        assertEquals("DODGE WHEN THE ENEMY CAN HIT", HabitCopy.words("    me.near && enemy.cooldown < 1 ? 'dodge' :"))
+        assertEquals("SWING ANY TIME UP CLOSE", HabitCopy.words("me.near ? 'attack' :"))
+        assertEquals("SHIELD WHEN HURT & THE ENEMY IS ABOUT TO HIT", HabitCopy.words("me.near && me.hp < 40 && enemy.cooldown < 3 ? 'shield' : // KIM"))
+        assertEquals("SWING WHEN THE ENEMY'S GUARD IS BROKEN", HabitCopy.words("me.near && enemy.guardBroken ? 'attack' :"))
+        assertEquals(null, HabitCopy.words("me.near && enemy.x > 3 ? 'attack' :"))   // a part we cannot say: the code as it is
+        assertEquals(null, HabitCopy.words("return 'idle';"))
+    }
 }

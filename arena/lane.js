@@ -290,6 +290,8 @@ function condOf(line) {
     else if (k === 'guardBroken' && !op) out.push(not ? `${who === 'YOU' ? 'YOUR' : who + "'S"} GUARD HOLDS` : `${who === 'YOU' ? 'YOUR' : who + "'S"} GUARD IS BROKEN`);
     else return null;
   }
+  // a field we do not read (enemy.x, me.lastAction) must not vanish into "ANY TIME UP CLOSE" (r10c, found by HabitCopy.words' test)
+  if (/\b(me|enemy)\.\w+/.test(c.replace(/\b(me|enemy)\.(cooldown|dodgeCooldown|hp|guardBroken)\b/g, '').replace(/\bme\.near\b/g, ''))) return null;
   if (!out.length && /\bme\.near\b/.test(c)) return 'ANY TIME UP CLOSE';
   return out.length ? out.join(' & ') : null;
 }
