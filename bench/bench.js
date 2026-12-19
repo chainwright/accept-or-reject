@@ -14,7 +14,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), { spawn, s
 
 const BENCH = __dirname, ROOT = path.resolve(BENCH, '..');
 const REPO = path.resolve(process.env.AOR_REPO || ROOT);
-const TMP = process.env.AOR_BENCH_TMP || '/tmp/aor-bench';
+const TMP = process.env.AOR_BENCH_TMP || require('path').join(require('os').tmpdir(), 'aor-bench');
 const RUN = path.join(TMP, `run-${Date.now()}`);
 fs.mkdirSync(RUN, { recursive: true });
 const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };

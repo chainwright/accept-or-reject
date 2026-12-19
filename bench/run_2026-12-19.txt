@@ -1,5 +1,5 @@
 bench: code under test <repo>
-bench: case homes under /tmp/aor-bench/run-1797678919400
+bench: case homes under <tmp>/aor-bench/run-1797678919400
 pass F double KO: both reach 0 on one tick, champion keeps the title
 pass F double KO: hp never below 0 and always whole
 pass F hp exactly 0 ends the fight that tick (KO)
@@ -218,7 +218,7 @@ pass H still full screen
 pass H no plugin ERROR in the IDE log
 pass H history.log consistent (every fight line has winner=)
 
-204 cases, 181 pass, 23 fail. Every case: /tmp/aor-bench/run-1797678919400/results.json
+204 cases, 181 pass, 23 fail. Every case: <tmp>/aor-bench/run-1797678919400/results.json
 
 | class | cases | pass | fail | fixed |
 |---|---|---|---|---|

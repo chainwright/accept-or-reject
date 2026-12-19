@@ -4,7 +4,7 @@
 # touched. Writes bench/monkey_result.json, which bench.js folds into the table. Stops the IDE and the gradle daemon at the end.
 set -u
 REPO=${0:A:h:h}
-S=${AOR_BENCH_TMP:-/tmp/aor-bench}
+S=${AOR_BENCH_TMP:-${TMPDIR:-/tmp}/aor-bench}
 MIN=${AOR_MONKEY_MIN:-10}
 M=$S/monkey-$(date +%s)
 mkdir -p $M/proj
