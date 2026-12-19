@@ -249,7 +249,8 @@ async function draw() {
     ctx.fillStyle = '#14120A'; ctx.font = '800 58px JBM, monospace'; ctx.fillText(k, P + (s - ctx.measureText(k).width) / 2, ky + 62);
     const read = /^[adsfri]{2}$/.test(get('a')) ? get('a') : '';
         const head = read ? 'YOUR READ' : 'YOUR PICK';
-    const line = read ? rival.toUpperCase() + ' ' + THEY[ACT[read[0]]] + ' → YOU ' + MOVE[ACT[read[1]]] : 'YOU ACCEPTED ' + k;
+    // r10c 03 ADV-03-3: the booth's own words (result "B · YOU SHIELD WHEN KIM DODGES"), not a second "KIM DODGES → YOU SHIELD" framing
+    const line = read ? 'YOU ' + MOVE[ACT[read[1]]] + ' WHEN ' + rival.toUpperCase() + ' ' + THEY[ACT[read[0]]] : 'YOU ACCEPTED ' + k;
     ctx.fillStyle = C.muted; ctx.font = '800 28px JBM, monospace'; ctx.fillText(head, P + s + 28, ky + 30);
     ctx.fillStyle = C.ink; fit(ctx, line, W - 2 * P - s - 28, 36, 24, 800); ctx.fillText(line, P + s + 28, ky + 74);
   }
