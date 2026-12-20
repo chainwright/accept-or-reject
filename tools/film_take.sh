@@ -17,7 +17,7 @@ for i in $(seq 1 "$TRIES"); do
      -PaorRecord="$T/frames" -PaorRecordMs=41 -PaorRecordScale=2 "-PaorFilm=$FILM" > "$T/run.log" 2>&1) &
   GP=$!
   while kill -0 "$GP" 2>/dev/null; do
-    if grep -qE "autoplay: done|AOR film: RETAKE|refusing the film" "$T/run.log"; then break; fi
+    if grep -qE "autoplay: done|AOR film: RETAKE|refusing the film|Plugin to blame: Accept or Reject" "$T/run.log"; then break; fi
     sleep 3
   done
   sleep 3; pkill -f aor.autoplay; wait "$GP" 2>/dev/null
@@ -25,7 +25,7 @@ for i in $(seq 1 "$TRIES"); do
     echo "$(date +%H:%M:%S) try $i ON SCRIPT: $T"; grep "AOR film" "$T/run.log" | sed 's/.*DevAutoplay - //'
     exit 0
   fi
-  echo "$(date +%H:%M:%S) try $i off script: $(grep -E 'AOR film: RETAKE|refusing' "$T/run.log" | sed 's/.*DevAutoplay - //' | head -1)"
+  echo "$(date +%H:%M:%S) try $i off script: $(grep -E 'AOR film: RETAKE|refusing|Plugin to blame: Accept or Reject' "$T/run.log" | sed 's/.*DevAutoplay - //' | head -1)"
   rm -rf "$T/frames"
 done
 echo "no take on script after $TRIES tries"; exit 1

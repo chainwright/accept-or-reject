@@ -20,13 +20,13 @@ package live.automateai.aor
 object FilmScript {
     data class Visitor(val tag: String, val win: Boolean, val word: String?, val keep: String? = null, val fire: String? = null)
 
+    // before [visitors]: an object initialises in order, and parse() below runs at init (20.12 takes3 try 1: null here, the IDE sat idle 30 min)
+    private val rule = Regex("^(KEEP|FIRE):([A-Za-z]{1,3})$")
     val visitors: List<Visitor> = parse(System.getProperty("aor.film"))
     @Volatile var round = 0   // 0-based autoplay round, set by DevAutoplay before each round
 
     val on get() = visitors.isNotEmpty()
     fun current(): Visitor? = visitors.getOrNull(round)
-
-    private val rule = Regex("^(KEEP|FIRE):([A-Za-z]{1,3})$")
 
     fun parse(s: String?): List<Visitor> = s.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).mapNotNull { e ->
         val m = Regex("^([A-Za-z]{1,3})([+-])([A-Za-z :/]*)$").find(e) ?: return@mapNotNull null

@@ -106,4 +106,18 @@ class FilmScriptTest {
         assertEquals(3, FilmScript.firedOn(setOf(3, 4), ticks))
         assertEquals(0, FilmScript.firedOn(emptySet(), ticks))
     }
+
+    /** 20.12 takes3 try 1: with -Daor.film set, FilmScript's own init threw (a Regex declared after the list it parses), the
+     *  IDE sat idle and the take never started. Unit calls to parse() run after init and never saw it, so: a fresh JVM. */
+    @Test fun initParsesTheFilmPropertyInAFreshJvm() {
+        val java = java.io.File(System.getProperty("java.home"), "bin/java").path
+        val p = ProcessBuilder(java, "-cp", System.getProperty("java.class.path"), "-Daor.film=AMY-,ZOE+SHIELD,MAY+KEEP:ZOE,DAN-FIRE:ZOE",
+            FilmScriptInitProbe::class.java.name).redirectErrorStream(true).start()
+        val out = p.inputStream.bufferedReader().readText(); p.waitFor()
+        assertEquals("4 ZOE ZOE", out.trim())
+    }
+}
+
+object FilmScriptInitProbe {
+    @JvmStatic fun main(args: Array<String>) = print("${FilmScript.visitors.size} ${FilmScript.visitors[2].keep} ${FilmScript.visitors[3].fire}")
 }
