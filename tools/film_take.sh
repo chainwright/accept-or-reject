@@ -2,7 +2,7 @@
 # Film take driver (SCRIPT_v9 Production 2). Runs the scripted 4K autoplay take until one stays on script, at most N tries.
 # A round off script logs "AOR film: RETAKE" and the IDE exits; this script deletes that try's frames and runs again.
 # Usage: tools/film_take.sh <out-root> <tries> "<film script>"   (JUNIE_TOKEN must be exported; the plugin refuses without it)
-# Example: tools/film_take.sh /tmp/takes 8 "AMY-,ZOE+DODGE,BEN-,CAL-,MAY+,DAN-"
+# Example: tools/film_take.sh /tmp/takes 8 "AMY-,ZOE+SHIELD,BEN-,CAL-,MAY+KEEP:ZOE,DAN-FIRE:ZOE"  (rules: FilmScript KDoc)
 set -u
 OUT=$1; TRIES=$2; FILM=$3
 REPO="$(cd "$(dirname "$0")/.." && pwd)"

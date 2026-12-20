@@ -191,12 +191,25 @@ class DevAutoplay : ProjectActivity {
                         var w = 0
                         while (w < 20_000 && (game.lastOffer == null || game.lastOffer === offerBefore)) { Thread.sleep(100); w += 100 }
                         Thread.sleep(2500)   // a visitor's few seconds of reading, so the take shows the offer
+                        var keepNote = ""
                         game.lastOffer?.let { o ->
-                            val k = FilmScript.choose(v, o.winA, o.winB, o.tagA, o.tagB)
+                            // KEEP:ZOE: which option keeps her line through the title, by the game's own title steps on the real files
+                            var ka = true; var kb = true
+                            v.keep?.let { fan ->
+                                val champ = game.championCode(); val keys = game.linesBy(fan, champ).values.toSet()
+                                ka = FilmScript.keeps(keys, champ, o.a.readText()); kb = FilmScript.keeps(keys, champ, o.b.readText())
+                                keepNote = " keep:$fan lines=${keys.size} A=${if (ka) "keeps" else "evicts"} B=${if (kb) "keeps" else "evicts"}"
+                            }
+                            val k = FilmScript.choose(v, o.winA, o.winB, o.tagA, o.tagB, ka, kb)
+                            if (k == null) {
+                                thisLogger().warn("AOR film: RETAKE round $played ${v.tag}: no offered option keeps ${v.keep}'s line ($keepNote)")
+                                ApplicationManager.getApplication().invokeLater { ApplicationManager.getApplication().exit(true, true, false) }
+                                return@Thread
+                            }
                             pick = if (k == 1) "Accept A" else "Accept B"
                             filmPicked = listOfNotNull(if (k == 1) o.tagA else o.tagB, if (k == 1) o.whyA else o.whyB).joinToString(" | ")
                         }
-                        thisLogger().warn("AOR film: round $played ${v.tag}${if (v.win) "+" else "-"}${v.word ?: ""} wa=${game.lastOffer?.winA} wb=${game.lastOffer?.winB} -> $pick [$filmPicked]")
+                        thisLogger().warn("AOR film: round $played ${v.tag}${if (v.win) "+" else "-"}${v.word ?: ""}${v.keep?.let { "/KEEP:$it" } ?: ""}${v.fire?.let { "/FIRE:$it" } ?: ""} wa=${game.lastOffer?.winA} wb=${game.lastOffer?.winB}$keepNote -> $pick [$filmPicked]")
                     }
                     ApplicationManager.getApplication().invokeLater { game.pick(if (pick == "Accept A") 1 else 2) }
                 }.start()
@@ -242,7 +255,13 @@ class DevAutoplay : ProjectActivity {
                 // film script: a take that left the script ends here (the driver tools/film_take.sh deletes it and runs again)
                 FilmScript.current()?.let { v ->
                     val last = File(project.basePath ?: "", ".aor/history.log").takeIf { it.exists() }?.readLines()?.lastOrNull { "pick=" in it }.orEmpty()
-                    val why = FilmScript.verdict(v, filmPicked, "winner=challenger" in last)
+                    // KEEP: her line must still be in bot.js after the round, by the lineage (the code as written, not as planned)
+                    val kept = v.keep?.let { fan -> game.linesBy(fan).isNotEmpty() }
+                    // FIRE: her line fired for the champion in this fight (the arena's own per-tick line numbers)
+                    val fired = v.fire?.let { fan -> game.lastFightRun?.let { (champ, r) -> FilmScript.firedOn(game.linesBy(fan, champ).keys, r.ticks) } ?: 0 }
+                    if (kept != null || fired != null) thisLogger().warn("AOR film: round $played ${v.tag} checks kept=$kept fired=$fired" +
+                        (game.lastFightRun?.let { (champ, r) -> v.fire?.let { fan -> " ${fan}Lines=${game.linesBy(fan, champ).keys.map { it + 1 }} acts=${r.ticks.filter { t -> t.aLine?.substringBefore(':')?.toIntOrNull()?.minus(1) in game.linesBy(fan, champ).keys }.map { it.aact }.groupingBy { it }.eachCount()}" } } ?: ""))
+                    val why = FilmScript.verdict(v, filmPicked, "winner=challenger" in last, kept, fired)
                     if (why != null) {
                         thisLogger().warn("AOR film: RETAKE round $played ${v.tag}: $why")
                         ApplicationManager.getApplication().invokeLater { ApplicationManager.getApplication().exit(true, true, false) }

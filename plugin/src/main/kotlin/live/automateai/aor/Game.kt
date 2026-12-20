@@ -468,6 +468,13 @@ class Game(private val project: Project) : Disposable {
 
     /** the offer on screen now (dev autoplay's film script reads its test results) */
     @Volatile var lastOffer: Offer? = null
+    /** dev autoplay's film script: the champion's code and the result of the last fight, as fought (read-only) */
+    @Volatile var lastFightRun: Pair<String, FightResult>? = null
+
+    fun championCode(): String = champion.readText()
+    /** dev autoplay's film script: the lines of [bot] (the champion's code now by default) that [fan] brought in, by index */
+    fun linesBy(fan: String, bot: String = champion.readText()): Map<Int, String> =
+        bot.split("\n").let { l -> lineage.authors(bot).filterValues { it.tag == fan }.keys.associateWith { Lineage.key(l[it]) } }
 
     private fun offerChoice(offer: Offer) {
         lastOffer = offer
@@ -594,6 +601,7 @@ class Game(private val project: Project) : Disposable {
             ui {
                 if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
                 lastFight = Engine.describe(r)
+                lastFightRun = oldChampion.readText() to r
                 // one instant for the fight: its history line, the day's counts and the card's date (r10 F-9: a fight at 23:59:47
                 // got a card dated the next day with no "TITLE #2", since the date and counts were taken later, past midnight)
                 val foughtAt = Instant.now()
