@@ -1,0 +1,31 @@
+#!/bin/bash
+# Film take driver (SCRIPT_v9 Production 2). Runs the scripted 4K autoplay take until one stays on script, at most N tries.
+# A round off script logs "AOR film: RETAKE" and the IDE exits; this script deletes that try's frames and runs again.
+# Usage: tools/film_take.sh <out-root> <tries> "<film script>"   (JUNIE_TOKEN must be exported; the plugin refuses without it)
+# Example: tools/film_take.sh /tmp/takes 8 "AMY-,ZOE+DODGE,BEN-,CAL-,MAY+,DAN-"
+set -u
+OUT=$1; TRIES=$2; FILM=$3
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+ROUNDS=$(echo "$FILM" | tr ',' '\n' | grep -c .)
+[ -n "${JUNIE_TOKEN:-}" ] || { echo "JUNIE_TOKEN not set"; exit 2; }
+mkdir -p "$OUT"
+for i in $(seq 1 "$TRIES"); do
+  T="$OUT/try$i"; mkdir -p "$T/proj" "$T/shots" "$T/frames"
+  echo "$(date +%H:%M:%S) try $i start"
+  (cd "$REPO/plugin" && ./gradlew runIde --offline --no-configuration-cache -PaorAutoplay="$ROUNDS" -PaorKiosk=true -PaorFrame=ide \
+     -PaorShots="$T/shots" -PaorProject="$T/proj" -PaorHome="$REPO/arena" -PaorEndwait=3 \
+     -PaorRecord="$T/frames" -PaorRecordMs=41 -PaorRecordScale=2 "-PaorFilm=$FILM" > "$T/run.log" 2>&1) &
+  GP=$!
+  while kill -0 "$GP" 2>/dev/null; do
+    if grep -qE "autoplay: done|AOR film: RETAKE|refusing the film" "$T/run.log"; then break; fi
+    sleep 3
+  done
+  sleep 3; pkill -f aor.autoplay; wait "$GP" 2>/dev/null
+  if grep -q "autoplay: done" "$T/run.log"; then
+    echo "$(date +%H:%M:%S) try $i ON SCRIPT: $T"; grep "AOR film" "$T/run.log" | sed 's/.*DevAutoplay - //'
+    exit 0
+  fi
+  echo "$(date +%H:%M:%S) try $i off script: $(grep -E 'AOR film: RETAKE|refusing' "$T/run.log" | sed 's/.*DevAutoplay - //' | head -1)"
+  rm -rf "$T/frames"
+done
+echo "no take on script after $TRIES tries"; exit 1

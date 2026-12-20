@@ -26,4 +26,13 @@ class FilmScriptTest {
         assertEquals(1, FilmScript.choose(win.copy(win = false), 0.6, 0.6, "YOU STEP IN", "YOU DODGE"))
         assertEquals(1, FilmScript.choose(win.copy(word = null), 0.6, 0.6, "YOU STEP IN", "YOU DODGE"))
     }
+
+    @Test fun verdictFlagsOffScriptRounds() {
+        val zoe = FilmScript.Visitor("ZOE", true, "DODGE"); val amy = FilmScript.Visitor("AMY", false, null)
+        assertEquals(null, FilmScript.verdict(zoe, "WHEN KAI SWINGS: YOU DODGE | Dodge when near", true))
+        assertEquals("the visitor lost", FilmScript.verdict(zoe, "YOU DODGE", false))
+        assertEquals(true, FilmScript.verdict(zoe, "Shield when near and the enemy is ready", true)!!.startsWith("the picked option is not DODGE"))
+        assertEquals(null, FilmScript.verdict(amy, "anything", false))
+        assertEquals("the visitor won", FilmScript.verdict(amy, "anything", true))
+    }
 }

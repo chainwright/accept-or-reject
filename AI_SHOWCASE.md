@@ -75,7 +75,7 @@ If the booth Wi-Fi drops, or there's no Junie token, the game keeps going on CAC
 
 ## Showing Junie at work without faking it
 
-We wanted the TV to show Junie typing. Junie's CLI with `--output-format json-stream` reports finished steps ("Edited files: Created bot_A.js"), not tokens. So the booth doesn't fake a typing animation. The strip at the bottom shows the line Junie just wrote, `bot_B.js: <the new line>`, the moment each file exists.
+We wanted the TV to show Junie typing. Junie's CLI with `--output-format json-stream` reports finished steps ("Edited files: Created bot_A.js"), not tokens. So the booth shows Junie's real steps instead of a typing animation. The strip at the bottom shows the line Junie just wrote, `bot_B.js: <the new line>`, the moment each file exists.
 
 ## IntelliJ IDEA is the stage
 

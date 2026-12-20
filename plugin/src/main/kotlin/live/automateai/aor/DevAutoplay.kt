@@ -20,6 +20,11 @@ import javax.swing.SwingUtilities
 class DevAutoplay : ProjectActivity {
     override suspend fun execute(project: Project) {
         val rounds = System.getProperty("aor.autoplay")?.toIntOrNull() ?: return
+        // 20.12 take1: launched without JUNIE_TOKEN, every pair came from the cache ("missing file") and the film needs LIVE ones
+        if (FilmScript.on && !ReadyCopy.junieOnline()) {
+            thisLogger().error("AOR film: JUNIE_TOKEN is not set, so no LIVE pairs; refusing the film take (export JUNIE_TOKEN first)")
+            return
+        }
         val shots = System.getProperty("aor.shots")?.let { File(it).apply { mkdirs() } }
         ApplicationManager.getApplication().invokeLater {
             if (System.getProperty("aor.kiosk") == "true") Kiosk.open(project)
@@ -167,6 +172,7 @@ class DevAutoplay : ProjectActivity {
         Thread {
             val game = waitForGame(project)
             var played = 0; var step = 0
+            var filmPicked = ""   // the film pick's tag + sentence, written by the pick thread, read after the round
             fun shot(tag: String) = shots?.let { d -> SwingUtilities.invokeAndWait { snap(File(d, "%02d_%s.png".format(step++, tag))) } }
             while (played < rounds) {
                 while (!game.readyForNext) Thread.sleep(500)
@@ -185,8 +191,12 @@ class DevAutoplay : ProjectActivity {
                         var w = 0
                         while (w < 20_000 && (game.lastOffer == null || game.lastOffer === offerBefore)) { Thread.sleep(100); w += 100 }
                         Thread.sleep(2500)   // a visitor's few seconds of reading, so the take shows the offer
-                        game.lastOffer?.let { o -> pick = if (FilmScript.choose(v, o.winA, o.winB, o.tagA, o.tagB) == 1) "Accept A" else "Accept B" }
-                        thisLogger().warn("AOR film: round $played ${v.tag}${if (v.win) "+" else "-"}${v.word ?: ""} wa=${game.lastOffer?.winA} wb=${game.lastOffer?.winB} -> $pick")
+                        game.lastOffer?.let { o ->
+                            val k = FilmScript.choose(v, o.winA, o.winB, o.tagA, o.tagB)
+                            pick = if (k == 1) "Accept A" else "Accept B"
+                            filmPicked = listOfNotNull(if (k == 1) o.tagA else o.tagB, if (k == 1) o.whyA else o.whyB).joinToString(" | ")
+                        }
+                        thisLogger().warn("AOR film: round $played ${v.tag}${if (v.win) "+" else "-"}${v.word ?: ""} wa=${game.lastOffer?.winA} wb=${game.lastOffer?.winB} -> $pick [$filmPicked]")
                     }
                     ApplicationManager.getApplication().invokeLater { game.pick(if (pick == "Accept A") 1 else 2) }
                 }.start()
@@ -228,6 +238,17 @@ class DevAutoplay : ProjectActivity {
                         while (ww < 30_000 && !game.wallShowing) { Thread.sleep(100); ww += 100 }
                         if (game.wallShowing) { Thread.sleep(1500); shot("wall") } else thisLogger().warn("AOR autoplay: no wall view after the title")
                     }
+                }
+                // film script: a take that left the script ends here (the driver tools/film_take.sh deletes it and runs again)
+                FilmScript.current()?.let { v ->
+                    val last = File(project.basePath ?: "", ".aor/history.log").takeIf { it.exists() }?.readLines()?.lastOrNull { "pick=" in it }.orEmpty()
+                    val why = FilmScript.verdict(v, filmPicked, "winner=challenger" in last)
+                    if (why != null) {
+                        thisLogger().warn("AOR film: RETAKE round $played ${v.tag}: $why")
+                        ApplicationManager.getApplication().invokeLater { ApplicationManager.getApplication().exit(true, true, false) }
+                        return@Thread
+                    }
+                    thisLogger().warn("AOR film: round $played ${v.tag} on script")
                 }
                 played++
                 thisLogger().warn("AOR autoplay: round $played clicked $pick")

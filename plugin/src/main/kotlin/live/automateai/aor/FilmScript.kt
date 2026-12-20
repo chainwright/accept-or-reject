@@ -20,6 +20,13 @@ object FilmScript {
         Visitor(m.groupValues[1].uppercase(), m.groupValues[2] == "+", m.groupValues[3].trim().uppercase().ifEmpty { null })
     }
 
+    /** null when the round went as scripted; otherwise why it did not (the take is retaken, never edited). */
+    fun verdict(v: Visitor, pickedText: String, challengerWon: Boolean): String? = when {
+        challengerWon != v.win -> if (v.win) "the visitor lost" else "the visitor won"
+        v.word != null && !pickedText.uppercase().contains(v.word) -> "the picked option is not ${v.word} ($pickedText)"
+        else -> null
+    }
+
     /** 1 = A, 2 = B. Wins are the pair's test-fight win rates (null = unknown, counted as 0). */
     fun choose(v: Visitor, winA: Double?, winB: Double?, tagA: String?, tagB: String?): Int {
         val a = winA ?: 0.0; val b = winB ?: 0.0
