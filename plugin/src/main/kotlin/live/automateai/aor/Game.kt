@@ -466,7 +466,11 @@ class Game(private val project: Project) : Disposable {
     /** true while the habit tape plays: a second press must not start the round twice */
     private var taping = false
 
+    /** the offer on screen now (dev autoplay's film script reads its test results) */
+    @Volatile var lastOffer: Offer? = null
+
     private fun offerChoice(offer: Offer) {
+        lastOffer = offer
         // review r8 ADV-13-2: say the pair was tested (the lane fought both in 5 test fights before showing them); r9 (hound S3):
         // "both tested ✓" read as "both passed" while B won 0 of 5 on four offers, so it says what was done, not how it went
         // fix_run12 visitor 8: with no pair that decides the fight, the lane offers one that does not (LIVE, wa = wb = 0) and the
@@ -718,7 +722,7 @@ class Game(private val project: Project) : Disposable {
             if (won) "TYPE YOUR INITIALS · your name goes into the champion's code" else "TYPE YOUR INITIALS · they go on your card")
         val taken = takenNames()
         // test tags: plain first names, none of them a game character (review r5: "ZED" three times, and Zed is a League champion)
-        if (System.getProperty("aor.autoplay") != null) javax.swing.Timer(1500) { dlg.typeForTest((TEST_TAGS.filter { it !in taken }.ifEmpty { listOf("AMY") }).random()) }.apply { isRepeats = false }.start()
+        if (System.getProperty("aor.autoplay") != null) javax.swing.Timer(1500) { dlg.typeForTest(FilmScript.current()?.tag ?: (TEST_TAGS.filter { it !in taken }.ifEmpty { listOf("AMY") }).random()) }.apply { isRepeats = false }.start()
         dlg.show()
         val tag = Tags.unique(Tags.clean(dlg.initials, o.visitor), taken)
         o.tag = tag

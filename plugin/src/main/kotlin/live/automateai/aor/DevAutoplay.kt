@@ -173,11 +173,21 @@ class DevAutoplay : ProjectActivity {
                 while (game.arena.replaying) Thread.sleep(200)
                 Thread.sleep(1200)   // past the 0.3-s shrink of the champion card into the corner
                 shot("ready")
-                val pick = if (Math.random() < 0.5) "Accept A" else "Accept B"
+                FilmScript.round = played
+                var pick = if (Math.random() < 0.5) "Accept A" else "Accept B"
+                val offerBefore = game.lastOffer
                 Thread {
                     Thread.sleep(1000); shot("tape")   // READ THE CHAMP: the 2-s habit tape plays before the clock
                     Thread.sleep(2500)
                     shot("offer")
+                    // film script: wait for this round's offer (the tape can run past 3.5 s), then pick by its test fights
+                    FilmScript.current()?.let { v ->
+                        var w = 0
+                        while (w < 20_000 && (game.lastOffer == null || game.lastOffer === offerBefore)) { Thread.sleep(100); w += 100 }
+                        Thread.sleep(2500)   // a visitor's few seconds of reading, so the take shows the offer
+                        game.lastOffer?.let { o -> pick = if (FilmScript.choose(v, o.winA, o.winB, o.tagA, o.tagB) == 1) "Accept A" else "Accept B" }
+                        thisLogger().warn("AOR film: round $played ${v.tag}${if (v.win) "+" else "-"}${v.word ?: ""} wa=${game.lastOffer?.winA} wb=${game.lastOffer?.winB} -> $pick")
+                    }
                     ApplicationManager.getApplication().invokeLater { game.pick(if (pick == "Accept A") 1 else 2) }
                 }.start()
                 val roundStart = System.currentTimeMillis()
