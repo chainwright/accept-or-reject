@@ -46,6 +46,7 @@ tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
             providers.gradleProperty("aorRecordMs").orNull?.let { "-Daor.recordMs=$it" },
             providers.gradleProperty("aorRecordScale").orNull?.let { "-Daor.recordScale=$it" },
             providers.gradleProperty("aorFilm").orNull?.let { "-Daor.film=$it" },
+            providers.gradleProperty("aorWallStampMs").orNull?.let { "-Daor.wallStampMs=$it" },
         )
     }
     providers.gradleProperty("aorProject").orNull?.let { args(listOf(it)) }

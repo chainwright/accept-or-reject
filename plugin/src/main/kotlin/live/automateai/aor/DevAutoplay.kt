@@ -249,7 +249,8 @@ class DevAutoplay : ProjectActivity {
                     if (ev > roundStart) {
                         var ww = 0
                         while (ww < 30_000 && !game.wallShowing) { Thread.sleep(100); ww += 100 }
-                        if (game.wallShowing) { Thread.sleep(1500); shot("wall") } else thisLogger().warn("AOR autoplay: no wall view after the title")
+                        // 0.5 s after the rail's cell fills (the film take holds it empty longer: -PaorWallStampMs=2600)
+                        if (game.wallShowing) { Thread.sleep(WallView.stampMs + 500L); shot("wall") } else thisLogger().warn("AOR autoplay: no wall view after the title")
                     }
                 }
                 // film script: a take that left the script ends here (the driver tools/film_take.sh deletes it and runs again)

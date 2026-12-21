@@ -36,7 +36,7 @@ object Booth {
 
 /**
  * The fight band: names, a boxed timer, mirrored hp bars, two fighters as flat colour blocks with their action word,
- * the event word popping between them, and "fired: line N" under each fighter.
+ * the event word popping between them, and "fired: line N · action · WHO" under each fighter.
  * Effects (team brief, "wow everywhere"): hit-stop + shake on every hit, sparks in the attacker's colour, hp bars that
  * drain with a white trail, event words that punch in, glow on the fighters, a pulsing coral timer in the last 5 s,
  * a white flash on KO, and the winning line of code lifting into the NEW CHAMPION banner.
@@ -278,6 +278,12 @@ class ArenaPanel : JPanel() {
      *  fan's line with its tag sliding in, and the line it now runs before (or the one it replaced, struck). The QR stays. */
     class TitlePlate(val headline: String, val newLine: String, val newTag: String, val oldLine: String, val oldTag: String, val struck: Boolean,
                      val at: Long = System.currentTimeMillis())
+    /** Whose line each fighter's code line is, for the fired label: 0-based line → tag, absent = the starter (KAI). Null: the
+     *  label names no one (the habit tape's plain bot). Set with each fight; the replay of that fight keeps them. */
+    var firedByA: Map<Int, String>? = null
+    var firedByB: Map<Int, String>? = null
+    /** the two fired labels the last frame drew (champion, challenger), for the label test */
+    var lastFired: Pair<String, String>? = null; private set
     /** r10c 03 ADV-03-6: today's champions in order (KAI first); drawn as pennants behind the fighters, the holder in gold */
     var lineage: List<String> = listOf("KAI")
     var plate: TitlePlate? = null
@@ -1066,10 +1072,14 @@ class ArenaPanel : JPanel() {
             g.transform = r0
             g.composite = AlphaComposite.SrcOver
         }
-        // what fired, under the track, in each fighter's colour
+        // what fired, under the track, in each fighter's colour, and whose line it is (film review r11: "· ZOE" reads at 480p,
+        // her chip in the code pane does not); each label keeps to its fighter's half, the action gives way, never the name
         g.font = Booth.mono(Font.BOLD, px(40).toFloat())   // review r8: 40 px to read it from 2 m
-        g.color = Booth.GOLD; g.drawString("fired: line ${acts.aLine?.substringBefore(':') ?: "–"} · ${acts.aact}", ax + px(40), floorY + px(44))
-        val fb = "fired: line ${acts.bLine?.substringBefore(':') ?: "–"} · ${acts.bact}"
+        val half = aw / 2 - px(40) - px(24)
+        val fa = FiredLabel.fit(acts.aLine, acts.aact, FiredLabel.author(acts.aLine, firedByA), half) { g.fontMetrics.stringWidth(it) }
+        val fb = FiredLabel.fit(acts.bLine, acts.bact, FiredLabel.author(acts.bLine, firedByB), half) { g.fontMetrics.stringWidth(it) }
+        lastFired = fa to fb
+        g.color = Booth.GOLD; g.drawString(fa, ax + px(40), floorY + px(44))
         g.color = Booth.CORAL; g.drawString(fb, ax + aw - px(40) - g.fontMetrics.stringWidth(fb), floorY + px(44))
 
         if (replay != null) {   // ADV-WOW-7: say it is a replay, so no one reads it as a new fight

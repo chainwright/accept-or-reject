@@ -459,6 +459,7 @@ class Game(private val project: Project) : Disposable {
             taping = true
             // r10 K2: the tape's other bot is the plain starter, "you" in the habit line; it wore the last visitor's name (or TOM's own)
             arena.setHeader(champName, "THE CHAMPION", "YOU", "A PLAIN BOT", 150); arena.challJersey = "?"   // 19.12 run: the plain bot wore "DOT"
+            arena.firedByA = tagsOf(champion.readText()); arena.firedByB = null   // the plain bot's label names no one
             arena.replayEnd(tape, "WATCH · $habitLine", pops = false) { taping = false; headerBetweenFights(); offerChoice(offer) }
         } else offerChoice(offer)
     }
@@ -472,6 +473,10 @@ class Game(private val project: Project) : Disposable {
     @Volatile var lastFightRun: Pair<String, FightResult>? = null
 
     fun championCode(): String = champion.readText()
+    /** whose line each branch of [bot] is, by 0-based index (fans only; the starter's lines are absent = KAI) */
+    private fun tagsOf(bot: String): Map<Int, String> = lineage.authors(bot).mapValues { it.value.tag }
+    /** the visitor's changed line in the challenger, 0-based, for the fight on now (null: none) */
+    private var challLine: Int? = null
     /** dev autoplay's film script: the lines of [bot] (the champion's code now by default) that [fan] brought in, by index */
     fun linesBy(fan: String, bot: String = champion.readText()): Map<Int, String> =
         bot.split("\n").let { l -> lineage.authors(bot).filterValues { it.tag == fan }.keys.associateWith { Lineage.key(l[it]) } }
@@ -623,6 +628,11 @@ class Game(private val project: Project) : Disposable {
                 champTrace?.reset(); challTrace?.reset(); champTrace?.arm(); challTrace?.arm()
                 arena.challJersey = letter   // the coral brawler wears the change it fights with, then the visitor's tag
                 arena.lineage = (listOf("KAI") + Journal.titles(journal)).let { l -> if (l.last() != champName) l + champName else l }   // r10c 03 ADV-03-6
+                // the fired labels name whose line fired (film review r11): the champion's fans by the lineage, the visitor's own line
+                // YOU until the tag is typed (as the "← YOU" pill on it), the lines the challenger kept from the champion as theirs
+                challLine = changed
+                arena.firedByA = tagsOf(oldChampion.readText())
+                arena.firedByB = tagsOf(chText) + listOfNotNull(changed?.let { it to "YOU" })
                 fightArena()
                 arena.play(r, champName, reignLine(), "VISITOR $round", "\"$why\"",
                     onTick = { t -> champTrace?.fired(t.aLine); challTrace?.fired(t.bLine) }) {
@@ -735,6 +745,7 @@ class Game(private val project: Project) : Disposable {
         val tag = Tags.unique(Tags.clean(dlg.initials, o.visitor), taken)
         o.tag = tag
         arena.challJersey = tag
+        challLine?.let { c -> arena.firedByB = arena.firedByB?.plus(c to tag) }   // the 2× replay names the visitor's line by the tag
         // one name on every surface: header, both cards, the QR and its caption, the challenger editor's title, the banner
         showOutcome(o)
         challTitle.text = challTitle.text.replace("visitor ${o.visitor}", tag)
@@ -820,7 +831,7 @@ class Game(private val project: Project) : Disposable {
      *  1920 frame) and IntelliJ draws the Annotate gutter in its own small font (7 px), so no crop showed "her name among theirs".
      *  In the wall view every code line starts with its author in the chip font: the starter's KAI dim, older fans grey, the new
      *  holder coral. The same data as Annotate (Lineage = the booth's git authors). The new holder's cell is empty for
-     *  [WallView.STAMP_MS] (1.0 s: film review r8 want the empty slot to read, with three squeaks over it), then the name lands in one frame: the slot fills, nothing is swapped. */
+     *  [WallView.stampMs] (1.0 s: film review r8 want the empty slot to read, with three squeaks over it; the film take sets 2.6 s), then the name lands in one frame: the slot fills, nothing is swapped. */
     private val railInlays = mutableListOf<com.intellij.openapi.editor.Inlay<*>>()
     private var railTimer: javax.swing.Timer? = null
     private fun showRail(ed: Editor, newLine: Int?) {
@@ -842,7 +853,7 @@ class Game(private val project: Project) : Disposable {
             if (cell.kind == RailCell.Kind.NEW) stamp = inlay to cell
         }
         stamp?.let { (inlay, cell) ->
-            railTimer = javax.swing.Timer(WallView.STAMP_MS) { if (!ed.isDisposed && inlay.isValid) { cell.text = cell.pending; inlay.repaint(); thisLogger().warn("AOR wall: stamp ${cell.text}") } }.apply { isRepeats = false; start() }
+            railTimer = javax.swing.Timer(WallView.stampMs) { if (!ed.isDisposed && inlay.isValid) { cell.text = cell.pending; inlay.repaint(); thisLogger().warn("AOR wall: stamp ${cell.text}") } }.apply { isRepeats = false; start() }
         }
     }
     private fun clearRail() {
@@ -1007,6 +1018,11 @@ object WallView {
     const val HOLD_MS = 6000
     /** the new holder's rail cell stays empty this long, then her name lands in one frame */
     const val STAMP_MS = 1000
+    /** The film take's empty hold: -Daor.wallStampMs (gradle -PaorWallStampMs), read once, 500..4000 ms. Film review r11 (12 P1-1):
+     *  2600 lets the camera push (0.8 s) and settle (0.8 s) run over the really empty cell before its 1.0-s hold, with no frozen
+     *  frame in the edit. Even at 4000 the filled name stays [HOLD_MS] − 4000 = 2.0 s before the wall ends. */
+    val stampMs: Int = stampFrom(System.getProperty("aor.wallStampMs"))
+    fun stampFrom(v: String?): Int = v?.trim()?.toIntOrNull()?.coerceIn(500, 4000) ?: STAMP_MS
     /** the starter bot's author in the booth's git (BoothGit.commit) */
     const val STARTER = "KAI"
 }
