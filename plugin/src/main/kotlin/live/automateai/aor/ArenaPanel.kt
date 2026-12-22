@@ -286,6 +286,8 @@ class ArenaPanel : JPanel() {
     var firedByB: Map<Int, String>? = null
     /** the two fired labels the last frame drew (champion, challenger), for the label test */
     var lastFired: Pair<String, String>? = null; private set
+    /** where the replay's title ends, and the event word's left and right edge beside it, for the layout test */
+    var lastPop: Triple<Int, Int, Int>? = null; private set
     /** r10c 03 ADV-03-6: today's champions in order (KAI first); drawn as pennants behind the fighters, the holder in gold */
     var lineage: List<String> = listOf("KAI")
     var plate: TitlePlate? = null
@@ -1066,7 +1068,14 @@ class ArenaPanel : JPanel() {
             val room = (wy - px(150)).coerceAtLeast(px(48))   // up to just under the hp bars (barY 112 + barH 30), never smaller than 48 px
             g.font = Booth.mono(Font.BOLD, (px(76) * scale).toFloat())
             if (g.fontMetrics.ascent > room) g.font = g.font.deriveFont(g.font.size2D * room / g.fontMetrics.ascent)
-            val wx = (xa + block + xb) / 2 - g.fontMetrics.stringWidth(p.first) / 2
+            // the replay's title starts top-left at the same height: BLOCKED −3 covered the last letter of the name (21.12), so there
+            // the word starts after the title, and a long one (SUDDEN DEATH · NO BLOCKING) shrinks to what is left of the island
+            val title = if (replay == null) 0 else ax + px(40) + g.getFontMetrics(Booth.mono(Font.BOLD, px(40).toFloat())).stringWidth(replayLabel)
+            if (title > 0) (ax + aw - title - px(48)).let { free ->
+                if (g.fontMetrics.stringWidth(p.first) > free) g.font = g.font.deriveFont(g.font.size2D * free / g.fontMetrics.stringWidth(p.first)) }
+            val ww = g.fontMetrics.stringWidth(p.first)
+            var wx = (xa + block + xb) / 2 - ww / 2
+            if (title > 0) { wx = wx.coerceAtMost(ax + aw - px(24) - ww).coerceAtLeast(title + px(24)); lastPop = Triple(title, wx, wx + ww) }
             val r0 = g.transform
             g.rotate(Math.toRadians(-3.0), wx.toDouble(), wy.toDouble())
             g.color = Color(0, 0, 0, 220); g.drawString(p.first, wx + px(6), wy + px(6))
