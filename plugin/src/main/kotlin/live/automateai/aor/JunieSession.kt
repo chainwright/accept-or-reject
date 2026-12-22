@@ -19,6 +19,9 @@ object JunieSession {
         val note get() = say.endsWith(" not used") || say.contains("not installed")
     }
 
+    /** the lane found no network for this pair (lane.js NO_NET), so Junie was not asked: nothing on screen may say he is writing */
+    fun offline(rows: List<Row>): Boolean = rows.any { it.say.startsWith("no network") }
+
     private val runRe = Regex("^run (\\d+) · ")
 
     /** What the booth screen shows (review r9: red "stopped at the 45-s limit" / "not used: missing file" rows on the fan's first

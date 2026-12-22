@@ -10,7 +10,7 @@
 const { fight: arenaFight, tiredHp } = require('./arena');
 let RULES = {}; // set by prepare(): the champion's hp after its defenses
 const fight = (a, b, r = {}) => arenaFight(a, b, { ...RULES, ...r });
-const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os'), net = require('net'), { spawn } = require('child_process');
 // every temp dir a preparation makes is removed when it ends (08.12 bench: 5 dirs and ~35 files left in TMPDIR per visitor)
 const temps = [];
 const tempDir = prefix => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); temps.push(d); return d; };
@@ -91,6 +91,28 @@ function junieSession(work, since) {
     } catch (e) { /* a session being written */ }
   }
   return best && best.ev;
+}
+
+// 21.12, an IDE with its network cut: Junie cannot answer, but both runs still held the booth until the 45-s cut, and the pair came at
+// 103 s. So before asking, open a plain TCP connection to three well-known hosts at once: the first answer means there is a network
+// (a refusal is an answer too), and only when every one fails inside NET_MS is Junie skipped and the tested reserve used at once. Asked
+// again for every pair, so live pairs come back with the Wi-Fi. A proxy hides the network from a plain socket, so with one set nothing is
+// skipped. AOR_NET_HOSTS (comma-separated host:port) replaces the list, for the test.
+const NO_NET = 'no network here · Junie is offline · tested reserve';   // the plugin reads its first two words (JunieSession.offline)
+const NET_MS = 2500, NET_HOSTS = (process.env.AOR_NET_HOSTS || 'www.jetbrains.com:443,1.1.1.1:443,8.8.8.8:443').split(',');
+function hasNetwork(hosts = NET_HOSTS, ms = NET_MS, env = process.env) {
+  if (['HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy'].some(k => env[k])) return Promise.resolve(true);
+  return new Promise(done => {
+    const socks = []; let left = hosts.length, timer = null;
+    const end = yes => { clearTimeout(timer); for (const k of socks) k.destroy(); done(yes); };
+    timer = setTimeout(() => end(false), ms);
+    for (const h of hosts) {
+      const at = h.lastIndexOf(':'), k = net.connect({ host: h.slice(0, at), port: +h.slice(at + 1) });
+      socks.push(k);
+      k.on('connect', () => end(true));
+      k.on('error', e => { if (e.code === 'ECONNREFUSED' || e.code === 'ECONNRESET') end(true); else if (--left === 0) end(false); });
+    }
+  });
 }
 
 function askJunie(champ, last, report, run = 1) {
@@ -442,7 +464,9 @@ async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, 
   let total = 0;
   let usable = null; // a clean pair whose choice did not change the result
   let rerun = null;  // a pair that matters but repeats a champion line or last round's option (ranked below clean pairs)
-  for (let k = 0; k < tries; k++) {
+  const offline = !!process.env.JUNIE_TOKEN && !(await hasNetwork());
+  if (offline) say(NO_NET);
+  for (let k = 0; k < tries && !offline; k++) {
     if (k > 0 && total > RETRY_IF_UNDER_S) break;
     const t0 = Date.now();
     say(process.env.JUNIE_TOKEN ? `asked Junie for two one-line changes · ${parallel} run${parallel > 1 ? 's' : ''} at once` : 'Junie is offline here (no token) · tested reserve');
@@ -727,7 +751,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, habit, habitFrom, tagFor, condOf, conds, tape, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, hasNetwork, habit, habitFrom, tagFor, condOf, conds, tape, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);

@@ -35,7 +35,7 @@ The screen always says where the two changes came from:
 | CACHED | Junie wrote it in an earlier live run (the reserve in `arena/cache`, which every live run adds to); the arena moved it onto this champion and tested it again | nothing |
 | AUTO | the arena tried small one-line changes and picked one that wins and one that loses | nothing |
 
-Without a token every pair is CACHED or AUTO, which is also what happens when the booth Wi-Fi drops. The game stays fully playable offline. To get live pairs:
+Without a token every pair is CACHED or AUTO, which is also what happens when the booth Wi-Fi drops: before each pair the lane checks for a network, and without one it goes straight to the reserve instead of waiting for Junie's 45-second limit ([arena/offline_test.js](arena/offline_test.js)). The game stays fully playable offline. To get live pairs:
 
 ```bash
 export JUNIE_TOKEN=<your token>

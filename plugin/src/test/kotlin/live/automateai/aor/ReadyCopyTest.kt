@@ -51,4 +51,12 @@ class ReadyCopyTest {
         val game = java.io.File("src/main/kotlin/live/automateai/aor/Game.kt").readText()
         assertFalse("a hard-coded 'Junie is writing' outside ReadyCopy", Regex("junieNote.text = \"Junie is writing").containsMatchIn(game))
     }
+
+    /** 21.12, an IDE with its network cut: the token was set, so the screen said "Junie is writing" while the lane used the reserve */
+    @Test fun noNetworkInTheLaneTurnsTheScreenOffline() {
+        val said = Regex("NO_NET = '([^']+)'").find(java.io.File("../arena/lane.js").readText())!!.groupValues[1]
+        assertTrue(JunieSession.offline(listOf(JunieSession.Row(2.0, said))))
+        assertFalse(JunieSession.offline(listOf(JunieSession.Row(2.0, "asked Junie for two one-line changes · 2 runs at once"))))
+        assertFalse("writing" in ReadyCopy.first(false))
+    }
 }

@@ -184,7 +184,7 @@ class Game(private val project: Project) : Disposable {
         idle.start()
         showChampion(null)
         prepareNext()
-        arena.setBanner("GET READY", if (ReadyCopy.junieOnline()) "Junie is writing the first pair…" else "picking the first pair from the tested reserve…", Booth.MUTED)
+        arena.setBanner("GET READY", ReadyCopy.first(ReadyCopy.junieOnline()), Booth.MUTED)
         headerBetweenFights()
         showSession()
     }
@@ -213,7 +213,7 @@ class Game(private val project: Project) : Disposable {
         val rows = (if (done) JunieSession.folded(all, next?.getNow(null)?.takeIf { it.source == "LIVE" }?.secs) else JunieSession.view(all)).takeLast(fit)
         challTitle.foreground = if (done) Booth.LIVE else Booth.TEXT
         challTitle.text = if (done) "  JUNIE · the next pair is ready · press A or B"
-            else if (ReadyCopy.junieOnline()) "  JUNIE · writing the next pair · ${(System.currentTimeMillis() - writingSince) / 1000} s"
+            else if (ReadyCopy.junieOnline() && !JunieSession.offline(all)) "  JUNIE · writing the next pair · ${(System.currentTimeMillis() - writingSince) / 1000} s"
             else "  JUNIE · offline · picking the next pair from the reserve · ${(System.currentTimeMillis() - writingSince) / 1000} s"
         val text = rows.joinToString("\n") { JunieSession.line(it) }
         if (sed.document.text == text) return
@@ -389,14 +389,20 @@ class Game(private val project: Project) : Disposable {
     private fun prepareNext(championText: String = champion.readText(), defenses: Int = reign) {
         nextButton.isEnabled = false
         // live run 18.12 (no token): the ticker said "JUNIE · Junie is writing the next pair… 24 s" while the pane said Junie was offline
-        val online = ReadyCopy.junieOnline()
+        // 21.12: with a token but no network the lane says so in its session, and the ticker, chip and banner follow it
+        var online = ReadyCopy.junieOnline()
         junieNote.text = ReadyCopy.writing(online); liveChip.text = if (online) " JUNIE " else " RESERVE "
         val began = System.currentTimeMillis()
         writingSince = began
         writing?.stop()
         writing = javax.swing.Timer(500) {
             // review r8 ADV-13-3: the line Junie just wrote, live, while the crowd watches the fight (JunieSession.wrote)
-            val wrote = JunieSession.wrote(JunieSession.read(File(work, "next/session.jsonl")))
+            val session = JunieSession.read(File(work, "next/session.jsonl"))
+            if (online && JunieSession.offline(session)) {
+                online = false; liveChip.text = " RESERVE "
+                if (arena.bannerText == "GET READY") arena.setSub(ReadyCopy.first(false)) else if (arena.subText == ReadyCopy.sub(null, true)) arena.setSub(ReadyCopy.sub(null, false))
+            }
+            val wrote = JunieSession.wrote(session)
             junieNote.text = "${ReadyCopy.writing(online)} ${(System.currentTimeMillis() - began) / 1000} s" + (wrote?.let { "  ·  $it" } ?: "")
             renderSession()
         }.apply { start() }
@@ -985,6 +991,9 @@ object ReadyCopy {
     fun junieOnline() = !System.getenv("JUNIE_TOKEN").isNullOrBlank()
     /** the ticker while the next pair is being prepared: never "Junie is writing" when Junie cannot run (live run 18.12, no token) */
     fun writing(online: Boolean) = if (online) "Junie is writing the next pair…" else "Junie is offline · picking the next pair from the tested reserve…"
+
+    /** under GET READY, before the day's first pair */
+    fun first(online: Boolean) = if (online) "Junie is writing the first pair…" else "picking the first pair from the tested reserve…"
 
     /** review r8 (B14): the game's name was never an action on screen. Say who wrote the two changes, then "accept one".
      *  playtest 12.12 (q1 right 60%): the verb leads; 18.12 (q2 "who wrote the changes" right 58%): name what Junie is.
