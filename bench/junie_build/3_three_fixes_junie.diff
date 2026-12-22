@@ -1,0 +1,162 @@
+diff --git a/arena/card_cond_check.js b/arena/card_cond_check.js
+new file mode 100644
+index 0000000..cbb9b33
+--- /dev/null
++++ b/arena/card_cond_check.js
+@@ -0,0 +1,25 @@
++// card/index.html ability() must say the same cooldown words as lane.js condOf, for every term in arena/cache/*_A.js and *_B.js
++const fs = require('fs'), path = require('path'), vm = require('vm');
++const { condOf } = require('./lane.js');
++const html = fs.readFileSync(path.join(__dirname, '../card/index.html'), 'utf8');
++const src = html.slice(html.indexOf('const MOVE'), html.indexOf('// a= (2 letters'));
++const ctx = {}; vm.runInNewContext(src + ';this.ability=ability', ctx);
++const dir = path.join(__dirname, 'cache'); let n = 0, bad = 0; const seen = new Set();
++const terms = c => (c.match(/(!?)\b(me|enemy)\.(cooldown|dodgeCooldown)\b\s*(<=|>=|<|>|===|==)?\s*\d+(?:\.\d+)?/g) || []);
++for (const f of fs.readdirSync(dir).filter(f => /_[AB]\.js$/.test(f))) {
++  for (const line of fs.readFileSync(path.join(dir, f), 'utf8').split('\n')) {
++    for (const t of terms(line.split('//')[0].split('?')[0])) {
++      if (seen.has(t)) continue; seen.add(t);
++      const booth = condOf(`${t} ? 'attack' :`), card = ctx.ability(`${t} ? 'attack' :`, 'Rex');
++      const b = booth && booth.replace('{who}', 'REX'), c = card && card.replace(/ → .*/, '');
++      n++; if (b !== c) { bad++; console.log('DIFF', t, '| booth:', b, '| card:', c); }
++    }
++  }
++}
++// also the full grid of operators and bounds, whatever the cache holds
++for (const k of ['cooldown', 'dodgeCooldown']) for (const who of ['me', 'enemy']) for (const op of ['<', '<=', '>', '>=', '==', '===']) for (const v of [0, 1, 2, 3, 5]) {
++  const t = `${who}.${k} ${op} ${v}`, booth = condOf(`${t} ? 'attack' :`), card = ctx.ability(`${t} ? 'attack' :`, 'Rex');
++  const b = booth && booth.replace('{who}', 'REX'), c = card && card.replace(/ → .*/, '');
++  n++; if (b !== c) { bad++; console.log('DIFF', t, '| booth:', b, '| card:', c); }
++}
++console.log(`${n} terms checked (${seen.size} from the cache), ${bad} differ`); process.exit(bad ? 1 : 0);
+diff --git a/card/index.html b/card/index.html
+index ce04a2d..2049499 100644
+--- a/card/index.html
++++ b/card/index.html
+@@ -98,14 +98,13 @@ function ability(code, foeName) {
+     if (/^me\.hp\s*>=?\s*enemy\.hp$/.test(t)) { said.push('AHEAD ON HP'); continue; }
+     const n = /^(!?)(me|enemy)\.(\w+)\s*(?:(<=|>=|===|==|<|>)\s*(\d+(?:\.\d+)?))?$/.exec(t); if (!n) return null;
+     const [, not, who, k, op, v] = n, foe = who === 'enemy', x = +v;
+-    const ready = (op === '<' && x <= 3) || (op === '<=' && x <= 2) || ((op === '==' || op === '===') && x === 0);
+-    const busy = (op === '>' && x <= 1) || (op === '>=' && x <= 1);
++    const low = op === '<' || op === '<=', high = op === '>' || op === '>=';   // the booth's condOf (lane.js) reads only these
+     let s = null;
+     if (k === 'near' && !op) s = not ? 'FAR' : 'CLOSE';
+-    else if (k === 'cooldown' && ready) s = foe ? `${F} CAN HIT` : 'YOU CAN HIT';
+-    else if (k === 'cooldown' && busy) s = foe ? `${F} CAN'T HIT` : "YOU CAN'T HIT";
+-    else if (k === 'dodgeCooldown' && ready) s = foe ? `${F} CAN DODGE` : 'YOU CAN DODGE';
+-    else if (k === 'dodgeCooldown' && busy) s = foe ? `${F} CAN'T DODGE` : "YOU CAN'T DODGE";
++    else if (k === 'cooldown' && low) s = x <= 1 ? (foe ? `${F} CAN HIT` : 'YOU CAN HIT') : (foe ? `${F} IS ABOUT TO HIT` : "YOU'RE ABOUT TO HIT");
++    else if (k === 'cooldown' && high) s = foe ? `${F} CAN'T HIT` : "YOU CAN'T HIT";
++    else if (k === 'dodgeCooldown' && low) s = foe ? `${F} CAN DODGE` : 'YOU CAN DODGE';
++    else if (k === 'dodgeCooldown' && high) s = foe ? `${F} CAN'T DODGE` : "YOU CAN'T DODGE";
+     else if (k === 'guardBroken' && !op && foe) s = not ? `${F}'S GUARD HOLDS` : `${F}'S GUARD IS BROKEN`;
+     else if (k === 'hp' && /^[<>]=?$/.test(op)) s = (foe ? 'ENEMY HP ' : 'HP ') + { '<':'<', '<=':'≤', '>':'>', '>=':'≥' }[op] + ' ' + v;
+     if (!s) return null; said.push(s);
+diff --git a/plugin/src/main/kotlin/live/automateai/aor/Game.kt b/plugin/src/main/kotlin/live/automateai/aor/Game.kt
+index fae2907..f51bd66 100644
+--- a/plugin/src/main/kotlin/live/automateai/aor/Game.kt
++++ b/plugin/src/main/kotlin/live/automateai/aor/Game.kt
+@@ -77,7 +77,6 @@ class Game(private val project: Project) : Disposable {
+     val arena = ArenaPanel()
+     private var vsplit: JBSplitter? = null
+     private val baseSplit = if (System.getProperty("aor.frame") == "ide") 0.54f else 0.46f
+-    private val status = JBLabel().apply { font = Booth.mono(Font.BOLD, 20f); foreground = Booth.TEXT }
+     private val title = JBLabel().apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.GOLD
+         addComponentListener(object : java.awt.event.ComponentAdapter() { override fun componentResized(e: java.awt.event.ComponentEvent) = fitTitle() }) }
+     /** the champion's name plate, longest first; the longest that fits the pane is shown, never a label cut with "…" */
+@@ -179,7 +178,7 @@ class Game(private val project: Project) : Disposable {
+         for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
+             root.registerKeyboardAction({ press(k) }, javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+         // staff key M: fight sounds off / on for the day (ADV-WOW-8)
+-        root.registerKeyboardAction({ val m = Sfx.toggle(); status.text = if (m) "  Sound off (M turns it back on)." else "  Sound on." },
++        root.registerKeyboardAction({ val m = Sfx.toggle(); junieNote.text = if (m) "Sound off (M turns it back on)." else "Sound on." },
+             javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_M, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
+         idle.start()
+         showChampion(null)
+@@ -425,7 +424,7 @@ class Game(private val project: Project) : Disposable {
+                            else -> "Next pair ready · tested by the arena" }
+                        // the ready banner may have gone up while Junie was still writing: say who wrote the pair now (09.12 frames, r9 05_ready)
+                        if (!busy() && ReadyCopy.refresh(arena, beatLine(), offer.source)) headerBetweenFights()
+-                       if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
++                       if (!fighting && !crowning) { nextButton.isEnabled = true } }
+                 listeners.forEach { it() }
+             }
+         }
+@@ -607,10 +606,18 @@ class Game(private val project: Project) : Disposable {
+         val oldChampion = File(work, "champion_in_fight.js").also { champion.copyTo(it, overwrite = true) }
+         val changed = oldChampion.readLines().let { old -> challenger.readLines().indices.firstOrNull { challenger.readLines()[it] != old.getOrNull(it) } }
+         fighting = true
+-        status.text = "  Visitor $round: \"$why\"${if (timedOut) " (time ran out, picked at random)" else ""}"
+         CompletableFuture.supplyAsync { Engine.fight(home, oldChampion, challenger, Engine.liveSeed(round), reign) }.whenComplete { r, err ->
+             ui {
+-                if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
++                if (r == null) {
++                    thisLogger().warn("AOR arena failed in round $round", err)
++                    round--   // the failed round does not count: the next visitor gets this number
++                    fighting = false; idle.restart()
++                    arena.stopReplay(); arena.choice = null
++                    arena.setBanner("THE FIGHT DID NOT HAPPEN", "Press A, B or Space to try again", Booth.CORAL, keys = true)
++                    junieNote.text = "The arena failed, no fight was played. Press A, B or Space."
++                    challTitle.text = "  press A, B or Space to try again"
++                    nextButton.isEnabled = true; return@ui
++                }
+                 lastFight = Engine.describe(r)
+                 lastFightRun = oldChampion.readText() to r
+                 // one instant for the fight: its history line, the day's counts and the card's date (r10 F-9: a fight at 23:59:47
+@@ -790,7 +797,7 @@ class Game(private val project: Project) : Disposable {
+         tallArena(true)
+         resultUntil = maxOf(resultUntil, System.currentTimeMillis() + 6000)   // the split card with the tag and its QR: 6 s to scan
+         crowning = false
+-        if (next == null || (next?.isDone == true && next?.getNow(null) != null)) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
++        if (next == null || (next?.isDone == true && next?.getNow(null) != null)) { nextButton.isEnabled = true }
+         listeners.forEach { it() }
+     }
+     /** WALL VIEW (film review r6: WOW ADV-WOW-1, 06 P0-2, 12 P0-2). After a title, once IntelliJ's Annotate is on, the arena
+diff --git a/plugin/src/main/kotlin/live/automateai/aor/InitialsDialog.kt b/plugin/src/main/kotlin/live/automateai/aor/InitialsDialog.kt
+index 9e05329..c503451 100644
+--- a/plugin/src/main/kotlin/live/automateai/aor/InitialsDialog.kt
++++ b/plugin/src/main/kotlin/live/automateai/aor/InitialsDialog.kt
+@@ -97,6 +97,7 @@ object Tags {
+     private val BLOCKED = setOf("ASS", "CUM", "DIK", "DIC", "FAG", "FCK", "FUC", "FUK", "FKU", "JIZ", "KKK", "KYS", "NAZ", "NGR", "NIG",
+         "PUS", "SEX", "SHT", "SUK", "TIT", "VAG", "WTF", "XXX", "HOE", "COK", "CUK", "POO", "FAP")
+     fun clean(initials: String, visitor: Int): String {
++        if (initials == "V$visitor") return initials   // the timeout fallback: the visitor number itself, digits included
+         // the one gate before the TV, the card and history.log (name=\S+): only A-Z, at most three (08.12 bench: "A B" split
+         // the journal's name, Cyrillic and emoji went through as typed)
+         val t = initials.uppercase().filter { it in 'A'..'Z' }.take(3)
+diff --git a/plugin/src/test/kotlin/live/automateai/aor/TagsTest.kt b/plugin/src/test/kotlin/live/automateai/aor/TagsTest.kt
+new file mode 100644
+index 0000000..cfb6925
+--- /dev/null
++++ b/plugin/src/test/kotlin/live/automateai/aor/TagsTest.kt
+@@ -0,0 +1,29 @@
++package live.automateai.aor
++
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotEquals
++import org.junit.Test
++
++class TagsTest {
++    @Test fun timeoutKeepsTheVisitorNumber() {
++        for (n in listOf(3, 7, 12)) assertEquals("V$n", Tags.clean("V$n", n))
++    }
++
++    @Test fun typedLettersAndBlockedListAsBefore() {
++        assertEquals("AMY", Tags.clean("amy", 5))
++        assertEquals("ABC", Tags.clean("a b c d", 5))
++        assertEquals("V5", Tags.clean("", 5))
++        assertEquals("V5", Tags.clean("SEX", 5))
++        assertEquals("V9", Tags.clean("12", 9))
++    }
++
++    @Test fun differentVisitorsNeverShareATag() {
++        val taken = mutableSetOf<String>()
++        for ((raw, n) in listOf("V1" to 1, "V" to 2, "V" to 3, "V2" to 2, "V3" to 3, "ZED" to 4, "ZED" to 5, "V12" to 12, "V" to 6)) {
++            val t = Tags.unique(Tags.clean(raw, n), taken)
++            assertNotEquals("duplicate $t", true, t in taken)
++            taken += t
++        }
++        assertEquals(9, taken.size)
++    }
++}

@@ -77,7 +77,6 @@ class Game(private val project: Project) : Disposable {
     val arena = ArenaPanel()
     private var vsplit: JBSplitter? = null
     private val baseSplit = if (System.getProperty("aor.frame") == "ide") 0.54f else 0.46f
-    private val status = JBLabel().apply { font = Booth.mono(Font.BOLD, 20f); foreground = Booth.TEXT }
     private val title = JBLabel().apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.GOLD
         addComponentListener(object : java.awt.event.ComponentAdapter() { override fun componentResized(e: java.awt.event.ComponentEvent) = fitTitle() }) }
     /** the champion's name plate, longest first; the longest that fits the pane is shown, never a label cut with "…" */
@@ -179,7 +178,7 @@ class Game(private val project: Project) : Disposable {
         for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
             root.registerKeyboardAction({ press(k) }, javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
         // staff key M: fight sounds off / on for the day (ADV-WOW-8)
-        root.registerKeyboardAction({ val m = Sfx.toggle(); status.text = if (m) "  Sound off (M turns it back on)." else "  Sound on." },
+        root.registerKeyboardAction({ val m = Sfx.toggle(); junieNote.text = if (m) "Sound off (M turns it back on)." else "Sound on." },
             javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_M, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
         idle.start()
         showChampion(null)
@@ -425,7 +424,7 @@ class Game(private val project: Project) : Disposable {
                            else -> "Next pair ready · tested by the arena" }
                        // the ready banner may have gone up while Junie was still writing: say who wrote the pair now (09.12 frames, r9 05_ready)
                        if (!busy() && ReadyCopy.refresh(arena, beatLine(), offer.source)) headerBetweenFights()
-                       if (!fighting && !crowning) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true } }
+                       if (!fighting && !crowning) { nextButton.isEnabled = true } }
                 listeners.forEach { it() }
             }
         }
@@ -607,10 +606,18 @@ class Game(private val project: Project) : Disposable {
         val oldChampion = File(work, "champion_in_fight.js").also { champion.copyTo(it, overwrite = true) }
         val changed = oldChampion.readLines().let { old -> challenger.readLines().indices.firstOrNull { challenger.readLines()[it] != old.getOrNull(it) } }
         fighting = true
-        status.text = "  Visitor $round: \"$why\"${if (timedOut) " (time ran out, picked at random)" else ""}"
         CompletableFuture.supplyAsync { Engine.fight(home, oldChampion, challenger, Engine.liveSeed(round), reign) }.whenComplete { r, err ->
             ui {
-                if (r == null) { fighting = false; status.text = "  The arena failed: ${err?.message}"; nextButton.isEnabled = true; return@ui }
+                if (r == null) {
+                    thisLogger().warn("AOR arena failed in round $round", err)
+                    round--   // the failed round does not count: the next visitor gets this number
+                    fighting = false; idle.restart()
+                    arena.stopReplay(); arena.choice = null
+                    arena.setBanner("THE FIGHT DID NOT HAPPEN", "Press A or B to try again", Booth.CORAL, keys = true)
+                    junieNote.text = "The arena failed, no fight was played. Press A, B or Space."
+                    challTitle.text = "  press A, B or Space to try again"
+                    nextButton.isEnabled = true; return@ui
+                }
                 lastFight = Engine.describe(r)
                 lastFightRun = oldChampion.readText() to r
                 // one instant for the fight: its history line, the day's counts and the card's date (r10 F-9: a fight at 23:59:47
@@ -790,7 +797,7 @@ class Game(private val project: Project) : Disposable {
         tallArena(true)
         resultUntil = maxOf(resultUntil, System.currentTimeMillis() + 6000)   // the split card with the tag and its QR: 6 s to scan
         crowning = false
-        if (next == null || (next?.isDone == true && next?.getNow(null) != null)) { status.text = "  Ready for the next visitor."; nextButton.isEnabled = true }
+        if (next == null || (next?.isDone == true && next?.getNow(null) != null)) { nextButton.isEnabled = true }
         listeners.forEach { it() }
     }
     /** WALL VIEW (film review r6: WOW ADV-WOW-1, 06 P0-2, 12 P0-2). After a title, once IntelliJ's Annotate is on, the arena

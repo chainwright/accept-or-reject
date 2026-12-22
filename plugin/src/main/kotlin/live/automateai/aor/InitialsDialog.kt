@@ -97,6 +97,7 @@ object Tags {
     private val BLOCKED = setOf("ASS", "CUM", "DIK", "DIC", "FAG", "FCK", "FUC", "FUK", "FKU", "JIZ", "KKK", "KYS", "NAZ", "NGR", "NIG",
         "PUS", "SEX", "SHT", "SUK", "TIT", "VAG", "WTF", "XXX", "HOE", "COK", "CUK", "POO", "FAP")
     fun clean(initials: String, visitor: Int): String {
+        if (initials == "V$visitor") return initials   // the timeout fallback: the visitor number itself, digits included
         // the one gate before the TV, the card and history.log (name=\S+): only A-Z, at most three (08.12 bench: "A B" split
         // the journal's name, Cyrillic and emoji went through as typed)
         val t = initials.uppercase().filter { it in 'A'..'Z' }.take(3)

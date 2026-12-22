@@ -83,6 +83,22 @@ The game is an IntelliJ IDEA plugin (2026.2.5), not a web page made to look like
 
 ![A new title: the fan's line goes in, named in Annotate](media/title_result.png)
 
+## We played our own game on the plugin
+
+On 22 December we turned it around. Junie proposed changes to the booth's own code, and we pressed accept or reject. Each task, answer and diff is in [bench/junie_build](bench/junie_build).
+
+**Accepted.** A pair that doesn't decide the fight used to read "both tried 5× on KAI", the same words a deciding pair gets. Junie traced the text, changed one line and added tests in 67 seconds. We cut three of its test lines, one a repeat and two for a case that can't happen, and kept the rest. The screen now says "both did about the same in tests".
+
+**Then we asked for a review.** Eight files, at most eight findings, proof required. Junie came back with three and listed what it had checked and dropped. All three were real, and our 204-case bench had missed them:
+
+- A visitor who let the initials clock run out was named V, V2, V3 in order of appearance, so visitor 7 could go into the git log as V2.
+- The phone card said "KAI CAN HIT" for a line that fires a moment earlier. The booth screen had it right: "ABOUT TO HIT".
+- If the arena process crashed, the only message went to a label that was on no screen. The booth just froze on the choice.
+
+**One accepted as proposed, one rejected and redone, one accepted with a request.** For the card, Junie wanted to fall back to raw code. A fan shouldn't have to read that, so we asked for the booth's own words, plus a check that both places now agree: [131 terms, 0 differ](arena/card_cond_check.js). Junie said plainly that it hadn't run the crash screen. We did, in the IDE, with an arena that dies on the second fight. The visitor sees "THE FIGHT DID NOT HAPPEN", and the next key starts a new round with the same visitor number. That run also showed a subline touching the keycaps, and the longer card text pushing Junie's sentence off the card. We fixed both by hand.
+
+The whole round took about ten minutes of Junie's time. It ran on Claude Sonnet through Junie's own-key option, as did the session in our video.
+
 ## What we didn't use Junie for
 
-To be straight about it: Junie writes the challenger code during the game. It did not write the plugin, the arena or the result card. We didn't use JetBrains Air either. Air is a workspace you click through in the IDE, and the booth needs a headless call it can make between rounds.
+The first two weeks of the plugin, the arena and the result card were not written by Junie. Its part in our own code is the round above. We didn't use JetBrains Air either. Air is a workspace you click through in the IDE, and the booth needs a headless call it can make between rounds.

@@ -98,14 +98,13 @@ function ability(code, foeName) {
     if (/^me\.hp\s*>=?\s*enemy\.hp$/.test(t)) { said.push('AHEAD ON HP'); continue; }
     const n = /^(!?)(me|enemy)\.(\w+)\s*(?:(<=|>=|===|==|<|>)\s*(\d+(?:\.\d+)?))?$/.exec(t); if (!n) return null;
     const [, not, who, k, op, v] = n, foe = who === 'enemy', x = +v;
-    const ready = (op === '<' && x <= 3) || (op === '<=' && x <= 2) || ((op === '==' || op === '===') && x === 0);
-    const busy = (op === '>' && x <= 1) || (op === '>=' && x <= 1);
+    const low = op === '<' || op === '<=', high = op === '>' || op === '>=';   // the booth's condOf (lane.js) reads only these
     let s = null;
     if (k === 'near' && !op) s = not ? 'FAR' : 'CLOSE';
-    else if (k === 'cooldown' && ready) s = foe ? `${F} CAN HIT` : 'YOU CAN HIT';
-    else if (k === 'cooldown' && busy) s = foe ? `${F} CAN'T HIT` : "YOU CAN'T HIT";
-    else if (k === 'dodgeCooldown' && ready) s = foe ? `${F} CAN DODGE` : 'YOU CAN DODGE';
-    else if (k === 'dodgeCooldown' && busy) s = foe ? `${F} CAN'T DODGE` : "YOU CAN'T DODGE";
+    else if (k === 'cooldown' && low) s = x <= 1 ? (foe ? `${F} CAN HIT` : 'YOU CAN HIT') : (foe ? `${F} IS ABOUT TO HIT` : "YOU'RE ABOUT TO HIT");
+    else if (k === 'cooldown' && high) s = foe ? `${F} CAN'T HIT` : "YOU CAN'T HIT";
+    else if (k === 'dodgeCooldown' && low) s = foe ? `${F} CAN DODGE` : 'YOU CAN DODGE';
+    else if (k === 'dodgeCooldown' && high) s = foe ? `${F} CAN'T DODGE` : "YOU CAN'T DODGE";
     else if (k === 'guardBroken' && !op && foe) s = not ? `${F}'S GUARD HOLDS` : `${F}'S GUARD IS BROKEN`;
     else if (k === 'hp' && /^[<>]=?$/.test(op)) s = (foe ? 'ENEMY HP ' : 'HP ') + { '<':'<', '<=':'≤', '>':'>', '>=':'≥' }[op] + ' ' + v;
     if (!s) return null; said.push(s);
@@ -209,7 +208,7 @@ async function draw() {
     const h = (get('h') || '').replace(/[^0-9a-f]/g, '').slice(0, 7);
     if (won && h) { const hs = 'commit ' + h; ctx.fillStyle = C.gold; ctx.fillText(hs, W - P - ctx.measureText(hs).width, y); }
     const ab = ability(get('c'), get('r'));
-    ctx.font = ab ? '800 44px JBM, monospace' : '800 34px JBM, monospace';
+    if (ab) fit(ctx, ab, W - 2 * P - 44, 44, 38, '800'); else ctx.font = '800 34px JBM, monospace';   // one line when it can: a second line pushes Junie's sentence off the card
     const all = wrap(ctx, ab || get('c'), W - 2 * P - 44), lines = all.slice(0, 2);
     if (all.length > 2) lines[1] = clip(ctx, lines[1] + ' …', W - 2 * P - 44);
     const lh = ab ? 56 : 46, bandH = lines.length * lh + 30;
