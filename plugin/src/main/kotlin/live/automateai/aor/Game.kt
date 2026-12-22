@@ -13,12 +13,9 @@ import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.openapi.wm.ToolWindow
-import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.ui.JBColor
 import com.intellij.ui.JBSplitter
 import com.intellij.ui.components.JBLabel
-import com.intellij.ui.content.ContentFactory
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Font
@@ -76,7 +73,7 @@ class Game(private val project: Project) : Disposable {
 
     val arena = ArenaPanel()
     private var vsplit: JBSplitter? = null
-    private val baseSplit = if (System.getProperty("aor.frame") == "ide") 0.54f else 0.46f
+    private val baseSplit = if (Kiosk.inIde) 0.54f else 0.46f
     private val title = JBLabel().apply { font = Booth.mono(Font.BOLD, 22f); foreground = Booth.GOLD
         addComponentListener(object : java.awt.event.ComponentAdapter() { override fun componentResized(e: java.awt.event.ComponentEvent) = fitTitle() }) }
     /** the champion's name plate, longest first; the longest that fits the pane is shown, never a label cut with "…" */
@@ -172,13 +169,13 @@ class Game(private val project: Project) : Disposable {
         })
         // the IDE status bar keeps its native height (08.12 run36: a 64-px ticker was clipped to ~20 px), so the big ticker stays at the bottom
         // of the arena tab and a native-height mirror goes into the status bar (TickerWidget, AD_R2 §6 fallback). The staff-only button leaves the visitor's view.
-        if (System.getProperty("aor.frame") == "ide") nextButton.isVisible = false
+        if (Kiosk.inIde) nextButton.isVisible = false
         root.add(ticker, BorderLayout.SOUTH)
         // at the booth there is no button to find: A, B or Space starts the next round
         for (k in listOf(java.awt.event.KeyEvent.VK_A, java.awt.event.KeyEvent.VK_B, java.awt.event.KeyEvent.VK_SPACE))
             root.registerKeyboardAction({ press(k) }, javax.swing.KeyStroke.getKeyStroke(k, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
         // staff key M: fight sounds off / on for the day (ADV-WOW-8)
-        root.registerKeyboardAction({ val m = Sfx.toggle(); junieNote.text = if (m) "Sound off (M turns it back on)." else "Sound on." },
+        root.registerKeyboardAction({ toggleSound() },
             javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_M, 0), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW)
         idle.start()
         showChampion(null)
@@ -435,6 +432,8 @@ class Game(private val project: Project) : Disposable {
     private var champTab: com.intellij.ui.tabs.TabInfo? = null
     private var challTab: com.intellij.ui.tabs.TabInfo? = null
     private var hunkRows: List<Int> = emptyList()
+
+    fun toggleSound() { val m = Sfx.toggle(); junieNote.text = if (m) "Sound off (M turns it back on)." else "Sound on." }
 
     /** The only booth keys: A or B picks during the choice; A, B or Space starts the next round otherwise. */
     fun press(keyCode: Int) {
@@ -1017,14 +1016,6 @@ object ReadyCopy {
         "GET READY" -> { if (source != null) arena.setBanner(beat, sub(source), keys = true); source != null }
         beat -> { arena.setSub(sub(source)); true }
         else -> false
-    }
-}
-
-class GameToolWindowFactory : ToolWindowFactory {
-    override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
-        val game = Game.of(project)
-        toolWindow.contentManager.addContent(ContentFactory.getInstance().createContent(game.root, null, false))
-        game.start()
     }
 }
 

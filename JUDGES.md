@@ -17,7 +17,7 @@ mkdir -p /tmp/booth
 ./gradlew runIde -PaorHome=$PWD/../arena -PaorProject=/tmp/booth
 ```
 
-The first launch downloads IntelliJ IDEA, so start it before you read on.
+The first launch downloads IntelliJ IDEA, so start it before you read on. The game opens full screen by itself.
 
 1. Press Space, then A or B. You have ten seconds.
 2. Take your hands off. The line that fires lights up in the code while the bots fight.

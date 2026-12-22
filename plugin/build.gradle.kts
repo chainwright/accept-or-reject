@@ -28,27 +28,28 @@ tasks.named<Test>("test") {
 
 // Spike 3 (07.12): headless check of the Accept path — open a project, auto-open the round, Robot-click a button.
 tasks.named<org.jetbrains.intellij.platform.gradle.tasks.RunIdeTask>("runIde") {
-    jvmArgumentProviders += CommandLineArgumentProvider {
-        listOfNotNull(
-            "-Djb.privacy.policy.text=<!--999.999-->", "-Djb.consents.confirmation.enabled=false",
-            "-Didea.trust.all.projects=true", "-Didea.initially.ask.config=never", "-Dide.show.tips.on.startup.default.value=false",
-            providers.gradleProperty("aorAutoplay").orNull?.let { "-Daor.autoplay=$it" },
-            providers.gradleProperty("aorShots").orNull?.let { "-Daor.shots=$it" },
-            providers.gradleProperty("aorHome").orNull?.let { "-Daor.home=$it" },
-            providers.gradleProperty("aorKiosk").orNull?.let { "-Daor.kiosk=$it" },
-            providers.gradleProperty("aorFrame").orNull?.let { "-Daor.frame=$it" },
-            providers.gradleProperty("aorLocktest").orNull?.let { "-Daor.locktest=$it" },
-            providers.gradleProperty("aorNolock").orNull?.let { "-Daor.nolock=$it" },
-            providers.gradleProperty("aorExittest").orNull?.let { "-Daor.exittest=$it" },
-            providers.gradleProperty("aorMonkey").orNull?.let { "-Daor.monkey=$it" },
-            providers.gradleProperty("aorEndwait").orNull?.let { "-Daor.endwait=$it" },
-            providers.gradleProperty("aorRecord").orNull?.let { "-Daor.record=$it" },
-            providers.gradleProperty("aorRecordMs").orNull?.let { "-Daor.recordMs=$it" },
-            providers.gradleProperty("aorRecordScale").orNull?.let { "-Daor.recordScale=$it" },
-            providers.gradleProperty("aorFilm").orNull?.let { "-Daor.film=$it" },
-            providers.gradleProperty("aorWallStampMs").orNull?.let { "-Daor.wallStampMs=$it" },
-        )
-    }
+    // read here, not inside the provider: a provider that holds the build script breaks the configuration cache and ends the run in BUILD FAILED
+    val flags = listOfNotNull(
+        "-Djb.privacy.policy.text=<!--999.999-->", "-Djb.consents.confirmation.enabled=false",
+        "-Didea.trust.all.projects=true", "-Didea.initially.ask.config=never", "-Dide.show.tips.on.startup.default.value=false",
+        providers.gradleProperty("aorAutoplay").orNull?.let { "-Daor.autoplay=$it" },
+        providers.gradleProperty("aorShots").orNull?.let { "-Daor.shots=$it" },
+        providers.gradleProperty("aorHome").orNull?.let { "-Daor.home=$it" },
+        providers.gradleProperty("aorKiosk").orNull?.let { "-Daor.kiosk=$it" },
+        providers.gradleProperty("aorFrame").orNull?.let { "-Daor.frame=$it" },
+        providers.gradleProperty("aorLocktest").orNull?.let { "-Daor.locktest=$it" },
+        providers.gradleProperty("aorNolock").orNull?.let { "-Daor.nolock=$it" },
+        providers.gradleProperty("aorExittest").orNull?.let { "-Daor.exittest=$it" },
+        providers.gradleProperty("aorMonkey").orNull?.let { "-Daor.monkey=$it" },
+        providers.gradleProperty("aorEndwait").orNull?.let { "-Daor.endwait=$it" },
+        providers.gradleProperty("aorRecord").orNull?.let { "-Daor.record=$it" },
+        providers.gradleProperty("aorRecordMs").orNull?.let { "-Daor.recordMs=$it" },
+        providers.gradleProperty("aorRecordScale").orNull?.let { "-Daor.recordScale=$it" },
+        providers.gradleProperty("aorFilm").orNull?.let { "-Daor.film=$it" },
+        providers.gradleProperty("aorWallStampMs").orNull?.let { "-Daor.wallStampMs=$it" },
+        "-Daor.open=true",   // the game opens by itself; an installed plugin waits for Tools > Accept or Reject: Booth Mode
+    )
+    jvmArgumentProviders += CommandLineArgumentProvider { flags }
     providers.gradleProperty("aorProject").orNull?.let { args(listOf(it)) }
     providers.environmentVariable("JUNIE_TOKEN").orNull?.let { environment("JUNIE_TOKEN", it) }
 }

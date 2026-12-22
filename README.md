@@ -23,9 +23,9 @@ mkdir -p /tmp/booth            # an empty folder becomes the booth project; the 
 ./gradlew runIde -PaorHome=$PWD/../arena -PaorProject=/tmp/booth
 ```
 
-IntelliJ opens with the booth tool window. Press Space (or the Next visitor button) to start a round, then A or B to accept a change.
+IntelliJ goes full screen with the arena open. Press Space to start a round, then A or B to accept a change. M turns the sound off, and Cmd+Q (Alt+F4 on Windows) quits as usual.
 
-Add `-PaorKiosk=true` for the booth look (no tool window stripes or status bar) and `-PaorAutoplay=6` to watch it play six visitors by itself.
+Add `-PaorAutoplay=6` to watch it play six visitors by itself. At a real booth add `-PaorKiosk=true`: only the game's keys work, and staff get the IDE back with Ctrl+Alt+Shift+Q.
 
 ## Live pairs need a Junie token
 

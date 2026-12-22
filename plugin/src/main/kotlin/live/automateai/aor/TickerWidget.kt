@@ -17,7 +17,7 @@ import javax.swing.Timer
 class TickerWidgetFactory : StatusBarWidgetFactory {
     override fun getId() = "aor.ticker"
     override fun getDisplayName() = "Accept or Reject ticker"
-    override fun isAvailable(project: Project) = System.getProperty("aor.frame") == "ide"
+    override fun isAvailable(project: Project) = Kiosk.inIde
     override fun createWidget(project: Project): StatusBarWidget = TickerWidget(project)
     override fun canBeEnabledOn(statusBar: StatusBar) = true
 }

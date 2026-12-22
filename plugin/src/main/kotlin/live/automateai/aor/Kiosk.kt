@@ -20,9 +20,16 @@ object Kiosk {
     private var frame: JFrame? = null
     private var ideMode: IdeBooth? = null
 
-    /** -Daor.frame=ide: the booth runs in the real IntelliJ main window (review r2 #1, behind a toggle); default is the kiosk window. */
-    fun open(project: Project) {
-        if (System.getProperty("aor.frame") == "ide") { if (ideMode == null) ideMode = IdeBooth(project).also { it.open() }; return }
+    /** The booth runs in the real IntelliJ main window; -Daor.frame=window gives the older separate window. */
+    val inIde: Boolean get() = System.getProperty("aor.frame") != "window"
+
+    /** [locked]: a real booth, where only the game's keys work. Unlocked, the IDE stays usable and the game listens for its keys. */
+    fun open(project: Project, locked: Boolean = true) {
+        if (inIde) {
+            if (ideMode?.locked == false && locked) close()
+            if (ideMode == null) ideMode = IdeBooth(project, locked && System.getProperty("aor.nolock") != "true").also { it.open() }
+            return
+        }
         if (frame != null) return
         val game = Game.of(project)
         if (game.root.componentCount == 0) game.start()
@@ -60,7 +67,7 @@ object Kiosk {
  * and an input lock at the event-queue level makes all real chrome look-only (review r2 #3: "ships with #1 or #1 doesn't ship").
  * Only A, B, Space and the staff chord Ctrl+Alt+Shift+Q get through; letters, Enter and Backspace too while a champion types initials.
  */
-private class IdeBooth(private val project: Project) {
+private class IdeBooth(private val project: Project, val locked: Boolean) {
     private val lock = com.intellij.openapi.util.Disposer.newDisposable("aor-booth-lock")
     private val file = ArenaFile(project)
     private var hidden = emptyList<String>()
@@ -79,14 +86,13 @@ private class IdeBooth(private val project: Project) {
         hidden = twm.toolWindowIds.filter { twm.getToolWindow(it)?.isVisible == true }
         hidden.forEach { twm.getToolWindow(it)?.hide() }
         (com.intellij.openapi.wm.WindowManager.getInstance().getIdeFrame(project) as? com.intellij.openapi.wm.ex.IdeFrameEx)?.toggleFullScreen(true)
-        if (System.getProperty("aor.nolock") != "true")   // nolock: dev control run for the lock test only
-            installFirst(com.intellij.ide.IdeEventQueue.EventDispatcher { e -> filter(e, game) })
+        installFirst(com.intellij.ide.IdeEventQueue.EventDispatcher { e -> if (locked) filter(e, game) else gameKey(e, game) })
         // double Shift / double Ctrl are caught by the IDE's own handler before any plugin dispatcher (08.12 lock test): switch them off for the booth
         // no balloons over the booth (update offers, indexing, plugin tips): the IDE's own "do not disturb"; restored on exit
-        if (System.getProperty("aor.nolock") != "true") com.intellij.notification.impl.NotificationsConfigurationImpl.getInstanceImpl().let { balloonsBefore = it.SHOW_BALLOONS; it.SHOW_BALLOONS = false }
-        if (System.getProperty("aor.nolock") != "true") { closePopups(); heal.start() }
-        if (System.getProperty("aor.nolock") != "true") doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().suppressAction(it) }
-        if (System.getProperty("aor.nolock") != "true") hideChrome()
+        com.intellij.notification.impl.NotificationsConfigurationImpl.getInstanceImpl().let { balloonsBefore = it.SHOW_BALLOONS; it.SHOW_BALLOONS = false }
+        if (locked) { closePopups(); heal.start() }
+        if (locked) doubleKeys.forEach { com.intellij.openapi.keymap.impl.ModifierKeyDoubleClickHandler.getInstance().suppressAction(it) }
+        if (locked) hideChrome()
     }
 
     /**
@@ -165,6 +171,20 @@ private class IdeBooth(private val project: Project) {
         val fem = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
         if (fem.selectedFiles.firstOrNull() != file) fem.openFile(file, true)
     }
+
+    /** Unlocked: A, B, Space and M reach the game wherever the focus is in the main window; every other key and the mouse stay the IDE's. */
+    private fun gameKey(e: java.awt.AWTEvent, game: Game): Boolean {
+        if (e !is KeyEvent || InitialsDialog.showing || e.modifiersEx != 0) return false
+        val typed = e.id == KeyEvent.KEY_TYPED
+        if (if (typed) e.keyChar.lowercaseChar() !in "abm " else e.keyCode !in gameKeys) return false
+        val frame = com.intellij.openapi.wm.WindowManager.getInstance().getFrame(project)
+        if (java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow != frame) return false   // a dialog or a popup
+        if (com.intellij.openapi.wm.ToolWindowManager.getInstance(project).activeToolWindowId != null) return false
+        if (com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).selectedFiles.firstOrNull() != file) return false
+        if (e.id == KeyEvent.KEY_PRESSED) { if (e.keyCode == KeyEvent.VK_M) game.toggleSound() else game.press(e.keyCode) }
+        return true
+    }
+    private val gameKeys = setOf(KeyEvent.VK_A, KeyEvent.VK_B, KeyEvent.VK_SPACE, KeyEvent.VK_M)
 
     private val dbg = System.getProperty("aor.monkey") != null
     private fun filter(e: java.awt.AWTEvent, game: Game): Boolean {

@@ -4,7 +4,6 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.startup.ProjectActivity
-import com.intellij.openapi.wm.ToolWindowManager
 import java.awt.Window
 import java.awt.image.BufferedImage
 import java.io.File
@@ -13,13 +12,18 @@ import javax.swing.AbstractButton
 import javax.swing.SwingUtilities
 
 /**
- * Development only. With -Daor.autoplay=N the game window opens by itself and plays N rounds with no one at the keyboard:
+ * With -Daor.open=true (gradle runIde sets it) the game opens when the project does. The rest is development only: with -Daor.autoplay=N the game window opens by itself and plays N rounds with no one at the keyboard:
  * a "visitor" clicks Accept A or B after 3 s. With -Daor.shots=<dir> it saves a picture of every window at each step,
  * painted by the IDE itself (so other windows on the screen never get in the way). Does nothing at a real booth.
  */
 class DevAutoplay : ProjectActivity {
     override suspend fun execute(project: Project) {
-        val rounds = System.getProperty("aor.autoplay")?.toIntOrNull() ?: return
+        val locked = System.getProperty("aor.kiosk") == "true"
+        val rounds = System.getProperty("aor.autoplay")?.toIntOrNull()
+        if (rounds == null) {
+            if (System.getProperty("aor.open") == "true") ApplicationManager.getApplication().invokeLater { Kiosk.open(project, locked) }
+            return
+        }
         // 20.12 take1: launched without JUNIE_TOKEN, every pair came from the cache ("missing file") and the film needs LIVE ones
         if (FilmScript.on && !ReadyCopy.junieOnline()) {
             thisLogger().error("AOR film: JUNIE_TOKEN is not set, so no LIVE pairs; refusing the film take (export JUNIE_TOKEN first)")
@@ -27,8 +31,7 @@ class DevAutoplay : ProjectActivity {
         }
         val shots = System.getProperty("aor.shots")?.let { File(it).apply { mkdirs() } }
         ApplicationManager.getApplication().invokeLater {
-            if (System.getProperty("aor.kiosk") == "true") Kiosk.open(project)
-            else ToolWindowManager.getInstance(project).getToolWindow("Accept or Reject")?.show()
+            Kiosk.open(project, locked)
         }
         // -Daor.record=<dir>: the IDE paints its own top window into numbered JPEGs at 10 fps, or every -Daor.recordMs ms (ffmpeg makes the video).
         // -Daor.recordScale=2 paints the same window at 2x (a 1920x1080 frame gives 3840x2160): text and Java2D are vector, so the film's
