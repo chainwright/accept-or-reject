@@ -22,6 +22,9 @@ bad_pair() {
   done
   return 1
 }
+# the story is on tape once the champion met ZOE's line and it fired; rounds after that are extra titles for the Git log
+# (21.12: an AUTO pair in extra round 9 deleted a take whose fire, 20 shields in round 7, was the shot we had waited for)
+story_done() { grep -qE "AOR film: round [0-9]+ [A-Z]+ checks .*fired=[1-9]" "$1/run.log"; }
 [ -n "${JUNIE_TOKEN:-}" ] || { echo "JUNIE_TOKEN not set"; exit 2; }
 mkdir -p "$OUT"
 for i in $(seq 1 "$TRIES"); do
@@ -37,7 +40,8 @@ for i in $(seq 1 "$TRIES"); do
     sleep 3
   done
   sleep 3; pkill -f aor.autoplay; wait "$GP" 2>/dev/null
-  if grep -q "autoplay: done" "$T/run.log"; then
+  if grep -q "autoplay: done" "$T/run.log" || story_done "$T"; then
+    grep -q "autoplay: done" "$T/run.log" || echo "ended early in an extra round: $(grep 'AOR film: RETAKE' "$T/run.log" | sed 's/.*DevAutoplay - //' | head -1)"
     echo "$(date +%H:%M:%S) try $i ON SCRIPT: $T"; grep "AOR film" "$T/run.log" | sed 's/.*DevAutoplay - //'
     exit 0
   fi
