@@ -102,4 +102,20 @@ class ChoiceHabitTest {
         assertEquals("YOU SWING" to "ANY TIME UP CLOSE", c.cond(1))
         assertEquals(null, ArenaPanel.Choice("KAI", "a", "b", "", 100).cond(0))
     }
+
+    /** 21.12 cold viewer: on the picked card (mint / violet field) the gold action could not be read; its text is dark now */
+    @Test fun pickedCardHasDarkText() {
+        val same = arrayOf("WHEN {who} SWINGS: YOU SHIELD", "WHEN {who} SWINGS: YOU SWING")
+        for (picked in 1..2) for (mode in 0..2) {   // bare move · action and condition · tag over the sentence
+            val c = ArenaPanel.Choice("KAI", "Shields when close and the enemy can strike now.", "Attacks when close and the enemy strikes soon.", "s", 80, picked,
+                habit = "{who} SWINGS WHENEVER YOU'RE CLOSE", tagA = if (mode == 2) tagA else same[0], tagB = if (mode == 2) tagB else same[1],
+                condA = if (mode == 1) "{who} CAN HIT|SHIELD" else null, condB = if (mode == 1) "{who} IS ABOUT TO HIT|SWING" else null)
+            val w = 1920; val img = shot(w, 514, c); val cw = (w - 48 - 24) / 2; val x0 = 24 + (picked - 1) * (cw + 24) + 190
+            var light = 0; var dark = 0
+            for (y in 200 until 490) for (x in x0 until x0 + cw - 200) { if (gold(img.getRGB(x, y))) light++
+                val v = img.getRGB(x, y); if ((v shr 16 and 0xFF) + (v shr 8 and 0xFF) + (v and 0xFF) < 120) dark++ }
+            assertEquals("gold left on the picked card $picked, mode $mode", 0, light)
+            assertTrue("no dark text on the picked card $picked, mode $mode: $dark", dark > 1500)
+        }
+    }
 }

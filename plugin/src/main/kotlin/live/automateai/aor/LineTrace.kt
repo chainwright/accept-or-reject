@@ -105,15 +105,16 @@ class KeyCapIcon(private val letter: String, private val color: Color) : GutterI
     override fun getTooltipText() = "press $letter"
     override fun equals(other: Any?) = other is KeyCapIcon && other.letter == letter
     override fun hashCode() = letter.hashCode()
-    override fun getIconWidth() = 30
-    override fun getIconHeight() = 26
+    // the gutter scales icons with the editor font (22 pt on the booth): 26 px came out 1.4 lines tall and B covered half of A
+    override fun getIconWidth() = 22
+    override fun getIconHeight() = 17
     override fun paintIcon(c: Component?, g0: Graphics, x: Int, y: Int) {
         val g = g0.create() as Graphics2D
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
-        g.color = color; g.fillRoundRect(x, y, 28, 26, 6, 6)
-        g.font = Font(Font.MONOSPACED, Font.BOLD, 20); g.color = Color(0x0E0F13)
-        g.drawString(letter, x + 14 - g.fontMetrics.stringWidth(letter) / 2, y + 20)
+        g.color = color; g.fillRoundRect(x, y, 20, 17, 4, 4)
+        g.font = Font(Font.MONOSPACED, Font.BOLD, 14); g.color = Color(0x0E0F13)
+        g.drawString(letter, x + 10 - g.fontMetrics.stringWidth(letter) / 2, y + 13)
         g.dispose()
     }
 }

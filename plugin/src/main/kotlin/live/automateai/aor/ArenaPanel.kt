@@ -135,6 +135,8 @@ class ArenaPanel : JPanel() {
             val x = pad + k * (cw + px(24))
             val col = if (k == 0) Booth.A_KEY else Booth.B_KEY
             val faded = c.picked != 0 && c.picked != k + 1
+            // the picked card is a bright field: everything on it turns dark (21.12 cold viewer: gold on mint could not be read)
+            val ink = if (c.picked == k + 1) Booth.STAGE else null
             g.composite = java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, if (faded) 0.25f else 1f)
             g.color = if (c.picked == k + 1) col.brighter() else Booth.ISLAND; g.fillRoundRect(x, top, cw, ch, px(18), px(18))
             g.color = col; g.fillRect(x, top, px(10), ch)
@@ -154,8 +156,8 @@ class ArenaPanel : JPanel() {
                 g.font = Booth.mono(Font.PLAIN, px(28).toFloat())
                 val sl = wrap(g, if (k == 0) c.whyA else c.whyB, tw).take(2)
                 var y = top + (ch - (h1 + px(26) + sl.size * px(36))) / 2 + h1
-                g.font = f1; g.color = Booth.GOLD; g.drawString(mv, tx, y)
-                y += px(26); g.font = Booth.mono(Font.PLAIN, px(28).toFloat()); g.color = Booth.MUTED
+                g.font = f1; g.color = ink ?: Booth.GOLD; g.drawString(mv, tx, y)
+                y += px(26); g.font = Booth.mono(Font.PLAIN, px(28).toFloat()); g.color = ink ?: Booth.MUTED
                 sl.forEach { y += px(36); g.drawString(it, tx, y - px(8)) }
                 g.composite = java.awt.AlphaComposite.SrcOver
                 continue
@@ -168,9 +170,9 @@ class ArenaPanel : JPanel() {
                 val sl = wrap(g, if (k == 0) c.whyA else c.whyB, tw).take(2)
                 val total = h1 + px(18) + h2 + px(26) + sl.size * px(36)
                 var y = top + (ch - total) / 2 + h1
-                g.font = f1; g.color = Booth.GOLD; g.drawString(cd.first, tx, y)
-                y += px(18) + h2; g.font = f2; g.color = col.brighter(); g.drawString(cd.second, tx, y)
-                y += px(26); g.font = Booth.mono(Font.PLAIN, px(28).toFloat()); g.color = Booth.MUTED
+                g.font = f1; g.color = ink ?: Booth.GOLD; g.drawString(cd.first, tx, y)
+                y += px(18) + h2; g.font = f2; g.color = ink ?: col.brighter(); g.drawString(cd.second, tx, y)
+                y += px(26); g.font = Booth.mono(Font.PLAIN, px(28).toFloat()); g.color = ink ?: Booth.MUTED
                 sl.forEach { y += px(36); g.drawString(it, tx, y - px(8)) }
                 g.composite = java.awt.AlphaComposite.SrcOver
                 continue
@@ -182,11 +184,11 @@ class ArenaPanel : JPanel() {
             val tagH = if (tag != null) px(44) else 0
             val y0 = top + ch / 2 - (lines.size * px(50) + tagH) / 2 + px(36) + tagH   // tag + lines centred on the keycap
             if (tag != null) {
-                subFont(g, tag, tw, px(30), px(20)); g.color = Booth.GOLD
+                subFont(g, tag, tw, px(30), px(20)); g.color = ink ?: Booth.GOLD
                 g.drawString(tag, tx, y0 - tagH)
                 g.font = Booth.mono(Font.BOLD, px(38).toFloat())
             }
-            g.color = Booth.TEXT
+            g.color = ink ?: Booth.TEXT
             lines.forEachIndexed { i, line -> g.drawString(line, tx, y0 + i * px(50)) }
             g.composite = java.awt.AlphaComposite.SrcOver
         }
@@ -1157,7 +1159,8 @@ class ArenaPanel : JPanel() {
             for (px0 in listOf(l, r)) g2.fillRoundRect(px0 - px(6), (ropes.lastOrNull() ?: floorY) - px(14), px(12), floorY - (ropes.lastOrNull() ?: floorY) + px(14), px(6), px(6))
             // today's champions: pennants across the top of the island, oldest on the left, the holder last and gold
             // top-left, never centred: the event word (HIT −10) is drawn centred over the heads (fix_run15: KAI sat inside it)
-            val names = lineage.takeLast(5)
+            // not under a WATCH / REPLAY title, which starts in the same corner
+            val names = if (replay == null) lineage.takeLast(5) else emptyList()
             if (names.isNotEmpty()) {
                 val pw = px(74); val ph = px(54); val gap = px(16); val total = names.size * pw + (names.size - 1) * gap
                 var px1 = ax + px(24); val top = ay + px(10)
