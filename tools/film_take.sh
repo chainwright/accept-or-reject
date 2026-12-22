@@ -10,6 +10,18 @@ ROUNDS=$(echo "$FILM" | tr ',' '\n' | grep -c .)
 # the wall view's empty name cell: 2.6 s so the camera push (0.8) and settle (0.8) run over real empty frames before the 1.0-s hold
 # (film review r11, 12 P1-1); AOR_WALL_STAMP_MS overrides it, the plugin clamps it to 500..4000
 STAMP=${AOR_WALL_STAMP_MS:-2600}
+# rounds whose pair must be written LIVE (1-based; default 2 = ZOE): a CACHED pair there ends the try at once, and so does an AUTO pair
+# in any round (21.12: ZOE's pair came from the cache and the try would have run 15 more minutes for nothing)
+LIVE_ROUNDS=${AOR_LIVE_ROUNDS:-2}
+bad_pair() {
+  local lane="$1/proj/.aor/lane.log" r src; [ -f "$lane" ] || return 1
+  if grep -q '"source":"AUTO"' "$lane"; then echo "an AUTO pair"; return 0; fi
+  for r in $LIVE_ROUNDS; do
+    src=$(sed -n "${r}p" "$lane" | sed -n 's/.*"source":"\([A-Z]*\)".*/\1/p')
+    if [ -n "$src" ] && [ "$src" != LIVE ]; then echo "round $r pair is $src, not LIVE"; return 0; fi
+  done
+  return 1
+}
 [ -n "${JUNIE_TOKEN:-}" ] || { echo "JUNIE_TOKEN not set"; exit 2; }
 mkdir -p "$OUT"
 for i in $(seq 1 "$TRIES"); do
@@ -21,6 +33,7 @@ for i in $(seq 1 "$TRIES"); do
   GP=$!
   while kill -0 "$GP" 2>/dev/null; do
     if grep -qE "autoplay: done|AOR film: RETAKE|refusing the film|Plugin to blame: Accept or Reject" "$T/run.log"; then break; fi
+    if WHY=$(bad_pair "$T"); then echo "AOR film: RETAKE $WHY" >> "$T/run.log"; break; fi
     sleep 3
   done
   sleep 3; pkill -f aor.autoplay; wait "$GP" 2>/dev/null
