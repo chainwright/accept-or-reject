@@ -27,7 +27,7 @@ object HabitCopy {
         return when {
             winA < 0.2 && winB < 0.2 -> "$name beat both in tests · a tough one"
             winA >= 0.8 && winB >= 0.8 -> "both beat $name in tests"
-            else -> "both tried 5× on $name"
+            else -> "both did about the same in tests"
         }
     }
 

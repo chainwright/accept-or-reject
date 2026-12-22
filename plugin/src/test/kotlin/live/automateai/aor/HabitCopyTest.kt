@@ -47,6 +47,26 @@ class HabitCopyTest {
         assertEquals("BEN beat both in tests · a tough one", HabitCopy.stake("BEN", false, 0.0, 0.0))
         assertEquals("both beat BEN in tests", HabitCopy.stake("BEN", false, 1.0, 0.8))
         assertEquals("both tried 5× on BEN", HabitCopy.stake("BEN", false, null, null))
+        assertEquals("both tried 5× on BEN", HabitCopy.stake("BEN", false, 0.4, null))
+        assertEquals("both tried 5× on BEN", HabitCopy.stake("BEN", false, null, 0.4))
+        // thresholds: 0.2 is not below 0.2, 0.8 is a win
+        assertEquals("both did about the same in tests", HabitCopy.stake("BEN", false, 0.2, 0.2))
+        assertEquals("both did about the same in tests", HabitCopy.stake("BEN", false, 0.0, 0.2))
+        assertEquals("both did about the same in tests", HabitCopy.stake("BEN", false, 0.6, 0.8))
+        assertEquals("both beat BEN in tests", HabitCopy.stake("BEN", false, 0.8, 0.8))
+        // every other case with matters = false
+        assertEquals("both did about the same in tests", HabitCopy.stake("BEN", false, 0.4, 0.4))
+        // a deciding pair never hints which side won
+        for (a in listOf(0.0, 0.2, 0.4, 0.8, 1.0)) for (b in listOf(0.0, 0.2, 0.4, 0.8, 1.0))
+            assertEquals("both tried 5× on BEN", HabitCopy.stake("BEN", true, a, b))
+        assertEquals("both tried 5× on BEN", HabitCopy.stake("BEN", true, null, 1.0))
+    }
+
+    @Test fun theSameLineFitsLikeTheLongestVariant() {
+        val name = "MAXIMILIAN"
+        val longest = listOf(HabitCopy.stake(name, false, 0.0, 0.0), HabitCopy.stake(name, false, 1.0, 1.0), HabitCopy.stake(name, true, 1.0, 0.0)).maxOf { it.length }
+        assertTrue(HabitCopy.stake(name, false, 0.4, 0.4).length <= longest)
+        assertTrue(HabitCopy.stake("A", false, 0.4, 0.4).length <= HabitCopy.stake("A", false, 0.0, 0.0).length)
     }
 
     @Test fun stepTwoNamesTheTwoMovesWhenTheyDiffer() {
