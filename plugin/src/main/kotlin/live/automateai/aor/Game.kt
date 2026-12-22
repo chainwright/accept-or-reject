@@ -399,7 +399,7 @@ class Game(private val project: Project) : Disposable {
             // review r8 ADV-13-3: the line Junie just wrote, live, while the crowd watches the fight (JunieSession.wrote)
             val session = JunieSession.read(File(work, "next/session.jsonl"))
             if (online && JunieSession.offline(session)) {
-                online = false; liveChip.text = " RESERVE "
+                online = false; liveChip.text = " RESERVE "; liveChip.background = Booth.DIM
                 if (arena.bannerText == "GET READY") arena.setSub(ReadyCopy.first(false)) else if (arena.subText == ReadyCopy.sub(null, true)) arena.setSub(ReadyCopy.sub(null, false))
             }
             val wrote = JunieSession.wrote(session)

@@ -36,7 +36,20 @@ const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting repo
 
 const winrate = (champ, f) => SEEDS.filter(seed => fight(champ, f, { seed }).winner === 'challenger').length / SEEDS.length;
 
-function legal(f) {
+// One line of the reserve sits in many pairs, and the reserve is walked twice (clean pairs, then repeats): against a strong champion
+// that was 43 s of the same fights over and over (21.12, 44 pairs, champion JAY). Fights are deterministic, so an option's result is
+// kept by its code, the champion's code and the champion's hp. Comments are dropped from the key only where no quote is open.
+const KNOWN = new Map();
+const bare = l => { const i = l.indexOf('//'); return i >= 0 && ["'", '"', '`'].every(q => l.slice(0, i).split(q).length % 2) ? l.slice(0, i).trimEnd() : l; };
+const codeKey = f => fs.readFileSync(f, 'utf8').split('\n').map(bare).join('\n');
+function known(kind, files, run) {
+  const key = [kind, RULES.champHp, ...files.map(codeKey)].join('\0');
+  if (!KNOWN.has(key)) { if (KNOWN.size > 2000) KNOWN.clear(); KNOWN.set(key, run()); }
+  return KNOWN.get(key);
+}
+
+const legal = f => known('legal', [f], () => legalNow(f));
+function legalNow(f) {
   // a variant that errors or times out in any of the seeds is rejected
   const r = fight(f, f, { seed: 1 });
   return !r.trace.some(t => t.ev.some(e => e.includes('err')));
@@ -374,15 +387,17 @@ function lineFires(champ, f, r) {
 }
 // every seed of the winrate, since the booth's own fight runs on the round number (a line may fire in one seed and not another).
 // One pass gives both the winrate and the flat verdict (two passes made candidates() 40% slower, and it runs before Junie).
-function probe(champ, f) {
-  let won = 0, flat = '';
+const probe = (champ, f) => known('probe', [champ, f], () => probeNow(champ, f));
+function probeNow(champ, f) {
+  let won = 0, flat = '', first = '';
   for (const seed of SEEDS) {
     const r = fight(champ, f, { seed });
+    first = first || r.reason;
     if (r.winner === 'challenger') won++;
     if (!flat && r.reason === 'standoff') flat = 'ends in a standoff';
     else if (!flat && lineFires(champ, f, r) < FIRE_MIN) flat = 'its line barely fires';
   }
-  return { w: won / SEEDS.length, flat };
+  return { w: won / SEEDS.length, flat, first };
 }
 const flatWhy = c => c && c.flat ? `option ${c.flat}` : '';
 
@@ -399,7 +414,7 @@ function checkPair(champ, A, B) {
   const pa = probe(champ, A), pb = probe(champ, B), wa = pa.w, wb = pb.w;
   // a passive side may be the losing one (it ends in a 5-s standoff); both passive is no fight at all. Requiring both sides
   // to trade blows made Junie miss 3 of 3 (08.12): its tempting losing idea is nearly always a dodge or a shield.
-  const dull = [A, B].every(f => fight(champ, f, { seed: SEEDS[0] }).reason === 'standoff');
+  const dull = pa.first === 'standoff' && pb.first === 'standoff';   // the first seed's ending
   if (dull) return { ok: false, why: 'both sides end in a standoff', lines: { A: ca.line, B: cb.line }, wa, wb, dull: true };
   const matters = Math.abs(wa - wb) >= MATTERS;
   const fa = pa.flat, fb = pb.flat;
@@ -444,6 +459,9 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
   fs.mkdirSync(out, { recursive: true });
   SESSION = { file: path.join(out, 'session.jsonl'), t0: Date.now() };
   try { fs.writeFileSync(SESSION.file, ''); } catch (e) { /* best effort */ }
+  // first of all, so the booth screen does not say "Junie is writing" through the scouting (nothing else runs yet: the timer is honest)
+  const offline = !!process.env.JUNIE_TOKEN && !(await hasNetwork());
+  if (offline) say(NO_NET);
   const attempts = [];
   const cands = candidates(champ);
   const prevOffer = lastOffer(out);
@@ -457,15 +475,13 @@ async function prepare(champ, last, out, tries = 2, cacheDir = path.join(__dirna
   say(`test fights: ${lively.filter(c => c.w >= 0.6).length} of ${lively.length} simple one-line changes beat it`);
   // the last offer's pair.json goes now: if this preparation dies, the booth must not show that pair again as if it were new
   try { fs.unlinkSync(path.join(out, 'pair.json')); } catch (e) {}
-  try { return await prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev); } finally { cleanTemps(); }
+  try { return await prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev, offline); } finally { cleanTemps(); }
 }
 
-async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev) {
+async function prepareIn(champ, last, out, tries, cacheDir, parallel, attempts, cands, report, prev, offline = false) {
   let total = 0;
   let usable = null; // a clean pair whose choice did not change the result
   let rerun = null;  // a pair that matters but repeats a champion line or last round's option (ranked below clean pairs)
-  const offline = !!process.env.JUNIE_TOKEN && !(await hasNetwork());
-  if (offline) say(NO_NET);
   for (let k = 0; k < tries && !offline; k++) {
     if (k > 0 && total > RETRY_IF_UNDER_S) break;
     const t0 = Date.now();
@@ -639,13 +655,13 @@ function transplant(champ, out, cacheDir = path.join(__dirname, 'cache'), lastOu
     const la = reserveLine(path.join(cacheDir, `${id}_A.js`), path.join(cacheDir, `${id}_A.txt`));
     const lb = reserveLine(path.join(cacheDir, `${id}_B.js`), path.join(cacheDir, `${id}_B.txt`));
     if (!la || !lb) continue;
+    if (!(strict ? clean : fresh)(champ, { A: la, B: lb }, lastOut)) continue;   // before the fights: it only reads the two lines
     const ta = insertBranch(champ, la), tb = insertBranch(champ, lb);
     if (!ta || !tb) continue;
     const A = path.join(tmp, 'A.js'), B = path.join(tmp, 'B.js');
     fs.writeFileSync(A, ta); fs.writeFileSync(B, tb);
     const c = check(champ, A, B);
     if (!c.ok) continue;
-    if (!(strict ? clean : fresh)(champ, c.lines, lastOut)) continue;
     if (strict && c.flat) continue;
     try { fs.writeFileSync(seenFile, JSON.stringify({ ids: [id, ...seen.ids].slice(0, 5) })); } catch (e) {}
     fs.copyFileSync(A, path.join(out, 'A.js')); fs.copyFileSync(B, path.join(out, 'B.js')); whyFromLines(c.lines, out);
