@@ -99,6 +99,15 @@ class FilmScriptTest {
         assertEquals(null, FilmScript.verdict(FilmScript.Visitor("AMY", false, null), "x", false))   // no rules: not checked
     }
 
+    @Test fun aFreeRoundPicksToWinAndTakesEitherOutcome() {
+        val v = FilmScript.parse("EVA?").single()
+        assertEquals(true, v.win); assertEquals(true, v.free)
+        assertEquals(2, FilmScript.choose(v, 0.2, 0.8, "a", "b"))
+        assertEquals(null, FilmScript.verdict(v, "x", true)); assertEquals(null, FilmScript.verdict(v, "x", false))
+        assertEquals(false, FilmScript.parse("FIN+").single().free)
+        assertEquals("the visitor lost", FilmScript.verdict(FilmScript.parse("FIN+").single(), "x", false))
+    }
+
     @Test fun firedCountsOnlyTheChampionSide() {
         fun t(a: String?, b: String?) = Tick(0.0, 100, "shield", 1.0, 100, "attack", emptyList(), a, b)
         val ticks = listOf(t("4:5", "3:5"), t("4:5", "4:5"), t("3:5", "4:5"), t(null, "4:5"), t("5:5", null))

@@ -4,9 +4,11 @@ package live.automateai.aor
  * Dev only, for the film's 4K take (SCRIPT_v10 Production 2): -PaorFilm="AMY-,ZOE+SHIELD,BEN-,CAL-,MAY+KEEP:ZOE,DAN-FIRE:ZOE"
  * scripts the autoplay visitors. Without the property autoplay stays random.
  *
- * Each entry is `TAG` `+|-` `[part/part/...]`:
+ * Each entry is `TAG` `+|-|?` `[part/part/...]`:
  *  - `+` picks the option the pair's 5 test fights favour (the visitor should win), `-` the other (the visitor should lose);
  *  - a plain part is a word the picked option's tag should contain (SHIELD), used to break a tie in the test fights;
+ *  - `?` instead of `+|-`: picks the favoured option like `+`, and either outcome is on script. For the rounds after the story,
+ *    which only add real titles to the git log, so a lost fight there does not throw away a good take.
  *  - `KEEP:ZOE`: the visitor's title must not evict ZOE's line from the champion's code. Before the pick each option is run
  *    through the same pipeline a title uses (first changed line kept, dead copies dropped: [DeadBranches.prune]), so an option
  *    that replaces ZOE's line, or shadows it with the same condition higher up, is known before the fight. Only options that
@@ -18,7 +20,7 @@ package live.automateai.aor
  * The fight itself is still a real fight: a take whose outcome differs from the script is retaken, never edited.
  */
 object FilmScript {
-    data class Visitor(val tag: String, val win: Boolean, val word: String?, val keep: String? = null, val fire: String? = null)
+    data class Visitor(val tag: String, val win: Boolean, val word: String?, val keep: String? = null, val fire: String? = null, val free: Boolean = false)
 
     // before [visitors]: an object initialises in order, and parse() below runs at init (20.12 takes3 try 1: null here, the IDE sat idle 30 min)
     private val rule = Regex("^(KEEP|FIRE):([A-Za-z]{1,3})$")
@@ -29,7 +31,7 @@ object FilmScript {
     fun current(): Visitor? = visitors.getOrNull(round)
 
     fun parse(s: String?): List<Visitor> = s.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).mapNotNull { e ->
-        val m = Regex("^([A-Za-z]{1,3})([+-])([A-Za-z :/]*)$").find(e) ?: return@mapNotNull null
+        val m = Regex("^([A-Za-z]{1,3})([+?-])([A-Za-z :/]*)$").find(e) ?: return@mapNotNull null
         var word: String? = null; var keep: String? = null; var fire: String? = null
         for (p in m.groupValues[3].split('/').map { it.trim().uppercase() }.filter(String::isNotEmpty)) {
             val r = rule.find(p)
@@ -40,7 +42,7 @@ object FilmScript {
                 else -> fire = r.groupValues[2]
             }
         }
-        Visitor(m.groupValues[1].uppercase(), m.groupValues[2] == "+", word, keep, fire)
+        Visitor(m.groupValues[1].uppercase(), m.groupValues[2] != "-", word, keep, fire, free = m.groupValues[2] == "?")
     }
 
     /** Would the title with [option] (the champion [champ] plus one changed line) keep every line in [fanKeys] (Lineage keys
@@ -58,7 +60,7 @@ object FilmScript {
      *  [kept]: after the round, does the KEEP fan still have a line in bot.js (from the lineage)? null when not checked.
      *  [fired]: ticks in this fight where a FIRE fan's line fired on the champion's side; null when not checked. */
     fun verdict(v: Visitor, pickedText: String, challengerWon: Boolean, kept: Boolean? = null, fired: Int? = null): String? = when {
-        challengerWon != v.win -> if (v.win) "the visitor lost" else "the visitor won"
+        !v.free && challengerWon != v.win -> if (v.win) "the visitor lost" else "the visitor won"
         v.word != null && !pickedText.uppercase().contains(v.word) -> "the picked option is not ${v.word} ($pickedText)"
         v.keep != null && kept != true -> "${v.keep}'s line is not in the champion's code after the round"
         v.fire != null && (fired ?: 0) < 1 -> "${v.fire}'s line did not fire for the champion"
