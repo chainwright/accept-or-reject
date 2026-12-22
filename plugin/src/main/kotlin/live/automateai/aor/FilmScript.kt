@@ -16,6 +16,9 @@ package live.automateai.aor
  *    hold ZOE's line, or the take is retaken.
  *  - `FIRE:ZOE`: in this round's fight a line ZOE brought into the champion's code must fire on the champion's side at least
  *    once (the arena's per-tick "line:col", the same as "fired: line N" under the champion).
+ *    Several visitors may carry the same FIRE rule (`DAN-FIRE:ZOE,EVA-FIRE:ZOE,FIN-FIRE:ZOE`): the first round where her line
+ *    fires meets it and the rest play free (`?`); a round without it is retaken only when no later round can still meet it
+ *    (21.12 take 1: five good rounds thrown away because her line stayed quiet in DAN's fight).
  *  Parts are separated by `/`, e.g. `MAY+SHIELD/KEEP:ZOE`.
  * The fight itself is still a real fight: a take whose outcome differs from the script is retaken, never edited.
  */
@@ -28,7 +31,15 @@ object FilmScript {
     @Volatile var round = 0   // 0-based autoplay round, set by DevAutoplay before each round
 
     val on get() = visitors.isNotEmpty()
-    fun current(): Visitor? = visitors.getOrNull(round)
+    @Volatile var fireMet = false   // set by DevAutoplay once a FIRE rule has been met in this take
+
+    fun current(): Visitor? = visitors.getOrNull(round)?.let { due(it, fireMet) }
+
+    /** A FIRE visitor after the rule has been met is an ordinary free round. */
+    fun due(v: Visitor, met: Boolean): Visitor = if (met && v.fire != null) v.copy(win = true, fire = null, free = true) else v
+
+    /** Can a later round still meet this FIRE rule? Only while her line is in the champion's code ([alive]). */
+    fun waits(v: Visitor, later: List<Visitor>, alive: Boolean): Boolean = v.fire != null && alive && later.any { it.fire == v.fire }
 
     fun parse(s: String?): List<Visitor> = s.orEmpty().split(',').map(String::trim).filter(String::isNotEmpty).mapNotNull { e ->
         val m = Regex("^([A-Za-z]{1,3})([+?-])([A-Za-z :/]*)$").find(e) ?: return@mapNotNull null

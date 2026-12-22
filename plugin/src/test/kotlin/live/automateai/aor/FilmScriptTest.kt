@@ -99,6 +99,17 @@ class FilmScriptTest {
         assertEquals(null, FilmScript.verdict(FilmScript.Visitor("AMY", false, null), "x", false))   // no rules: not checked
     }
 
+    @Test fun aFireRuleWaitsForALaterRoundWhileHerLineIsAlive() {
+        val v = FilmScript.parse("DAN-FIRE:ZOE,EVA-FIRE:ZOE,FIN?")
+        assertEquals(true, FilmScript.waits(v[0], v.drop(1), alive = true))
+        assertEquals(false, FilmScript.waits(v[0], v.drop(1), alive = false))   // her line is gone: nothing can fire
+        assertEquals(false, FilmScript.waits(v[1], v.drop(2), alive = true))    // the last chance
+        assertEquals(false, FilmScript.waits(v[2], v, alive = true))            // no FIRE rule of its own
+        assertEquals(v[1], FilmScript.due(v[1], met = false))
+        assertEquals(FilmScript.Visitor("EVA", true, null, free = true), FilmScript.due(v[1], met = true))
+        assertEquals(v[2], FilmScript.due(v[2], met = true))
+    }
+
     @Test fun aFreeRoundPicksToWinAndTakesEitherOutcome() {
         val v = FilmScript.parse("EVA?").single()
         assertEquals(true, v.win); assertEquals(true, v.free)

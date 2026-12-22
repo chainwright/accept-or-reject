@@ -263,7 +263,10 @@ class DevAutoplay : ProjectActivity {
                     if (kept != null || fired != null) thisLogger().warn("AOR film: round $played ${v.tag} checks kept=$kept fired=$fired" +
                         (game.lastFightRun?.let { (champ, r) -> v.fire?.let { fan -> " ${fan}Lines=${game.linesBy(fan, champ).keys.map { it + 1 }} acts=${r.ticks.filter { t -> t.aLine?.substringBefore(':')?.toIntOrNull()?.minus(1) in game.linesBy(fan, champ).keys }.map { it.aact }.groupingBy { it }.eachCount()}" } } ?: ""))
                     val why = FilmScript.verdict(v, filmPicked, "winner=challenger" in last, kept, fired)
-                    if (why != null) {
+                    if ((fired ?: 0) > 0) FilmScript.fireMet = true
+                    val waits = why != null && FilmScript.waits(v, FilmScript.visitors.drop(played + 1), game.linesBy(v.fire ?: "").isNotEmpty())
+                    if (waits) thisLogger().warn("AOR film: round $played ${v.tag}: $why; a later round can still meet it")
+                    if (why != null && !waits) {
                         thisLogger().warn("AOR film: RETAKE round $played ${v.tag}: $why")
                         ApplicationManager.getApplication().invokeLater { ApplicationManager.getApplication().exit(true, true, false) }
                         return@Thread
