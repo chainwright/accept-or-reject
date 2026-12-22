@@ -4,11 +4,11 @@ Category 3, Event Mini Game. A booth game that runs inside IntelliJ IDEA: Junie 
 
 ## If you have one minute
 
-Look at [the pair Junie wrote](media/junie_pair_offer.png), then at [the title it won](media/title_result.png). The names in the left column of the second picture are git authors.
+Look at [a pair Junie wrote](media/junie_pair_offer.png), then at [a title from another round](media/title_result.png). The names in the left column of the second picture are git authors.
 
 ## If you have five
 
-You need Node.js 20 and a JDK 21. No Junie token: without one you play on pairs Junie wrote earlier, labelled CACHED.
+You need Node.js 20 and a JDK 21, or newer. No Junie token: without one you play on pairs Junie wrote earlier (CACHED), or now and then on one the arena made (AUTO).
 
 ```bash
 git clone https://github.com/chainwright/accept-or-reject
@@ -27,17 +27,17 @@ The first launch downloads IntelliJ IDEA, so start it before you read on.
 
 Add `-PaorAutoplay=6` to watch six visitors play instead.
 
-No time for the IDE? `node arena/offline_test.js` from the repo root prepares and tests one pair with the network cut, in a few seconds.
+No time for the IDE? `node arena/offline_test.js` from the repo root prepares and tests one pair as if there were no network, in a few seconds.
 
 ## Where each criterion is answered
 
 | Criterion | Open this |
 |---|---|
-| Technological Implementation | `arena/lane.js` starts two Junie runs per visitor and tests every pair before it is shown. `plugin/` is the IntelliJ plugin: real editors, gutter counts, Annotate, a git commit per title. |
+| Technological Implementation | `arena/lane.js` starts two Junie runs per visitor and tests every pair before it is shown; a pair that doesn't decide the fight is a last resort. `plugin/` is the IntelliJ plugin: real editors, gutter counts, Annotate, a git commit per title. |
 | Design | The steps above. Two keys, one sentence per change, a card on your phone at the end. |
-| Potential Impact | [README, "The Living Champion"](README.md#the-living-champion): why the booth is different for every visitor without anyone writing new content. |
+| Potential Impact | Whoever won last is the next opponent, so the booth changes all day without anyone writing new content. See [The Living Champion](README.md#the-living-champion). |
 | Quality of the Idea | The champion is written by the crowd, one accepted change at a time, and the code says who picked what. |
-| Presentation | The video. Its commits are real: ZOE's is `c87b35e`, fourteen seconds after she pressed A. |
+| Presentation | The video. Its commits are real: ZOE's is `c87b35e`. Our script played the visitors; the pairs and fights are real. |
 | Bonus, AI workflow story | [AI_SHOWCASE.md](AI_SHOWCASE.md): what Junie got wrong, what we changed, and the logs. |
 
 ## Numbers and where they come from

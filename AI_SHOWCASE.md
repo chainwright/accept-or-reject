@@ -2,7 +2,7 @@
 
 Accept or Reject is a booth game that runs inside IntelliJ IDEA. Two bots fight on the TV. Between rounds a visitor gets two versions of the champion's code, A and B. Each one changes a single line, and the visitor accepts one before the next fight proves whether it was the right call.
 
-Junie writes those two versions, live, at the booth, for whatever bot holds the title right now. This page is about how that works, what Junie got wrong, and what we measured along the way. Every number links to the file it comes from.
+Junie writes those two versions, live, at the booth, for whatever bot holds the title right now. When it misses, the booth uses a pair Junie wrote earlier. This page is about how that works, what Junie got wrong, and what we measured along the way. Every number links to the file it comes from.
 
 ![A pair Junie wrote a few seconds earlier, offered as A and B](media/junie_pair_offer.png)
 
@@ -22,7 +22,7 @@ A pair from Junie isn't shown just because it exists. The arena checks it first:
 
 - each side changes exactly one line;
 - the two sides do different things;
-- the pick has to matter: it decides the fight in at least 2 of 5 test fights;
+- the pick should matter: it decides the fight in at least 2 of 5 test fights. A pair where it doesn't is a last resort, and if the champion beat both sides in the tests, the screen says so;
 - a side that just stands still, or whose new line fires fewer than 3 times, ranks below every livelier pair.
 
 It's the loop a developer has with a test suite. Junie writes the code, the arena runs it and decides whether it's good enough to show.
