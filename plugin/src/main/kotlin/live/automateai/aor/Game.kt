@@ -27,7 +27,7 @@ import javax.swing.JPanel
 
 /**
  * King of the hill. The champion is <project>/bot.js. Each visitor:
- *   1. sees Junie's two one-line changes to the champion in the diff viewer and accepts one (10 s);
+ *   1. sees Junie's two one-line changes to the champion in the editor and accepts one (10 s);
  *   2. watches that challenger fight the champion (up to 20 s);
  *   3. if the challenger wins, it becomes the new champion: bot.js is rewritten and the new line lights up in the editor.
  * While a fight plays, Junie is already writing the pair for the next visitor against the new champion.

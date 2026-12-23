@@ -197,7 +197,7 @@ private class IdeBooth(private val project: Project, val locked: Boolean) {
             // initials: plain letters, Enter, Backspace only — no Cmd/Ctrl/Alt (08.12 monkey test: Cmd+E/O… slipped through the dialog and opened 5 floating tool windows)
             val plain = (e.modifiersEx and (KeyEvent.META_DOWN_MASK or KeyEvent.CTRL_DOWN_MASK or KeyEvent.ALT_DOWN_MASK)) == 0
             if (InitialsDialog.showing && plain && (e.keyCode in KeyEvent.VK_A..KeyEvent.VK_Z || e.keyCode == KeyEvent.VK_ENTER || e.keyCode == KeyEvent.VK_BACK_SPACE || e.id == KeyEvent.KEY_TYPED)) return false
-            if (e.id == KeyEvent.KEY_PRESSED && e.modifiersEx == 0) game.press(e.keyCode)
+            if (e.id == KeyEvent.KEY_PRESSED && e.modifiersEx == 0 && !InitialsDialog.showing) { if (e.keyCode == KeyEvent.VK_M) game.toggleSound() else game.press(e.keyCode) }
             return true
         }
         return e is java.awt.event.MouseEvent   // clicks, wheel, drags, hover: none reach the IDE

@@ -196,7 +196,7 @@ function askJunie(champ, last, report, run = 1) {
       p = spawn('junie', ['--trust-project', '--max-steps=6', ...pick, '--task', TASK(last, report)],
         // low effort in the environment as well as the flag (r10 "LIVE 5 of 9, missing file"). Bench 19.12, same champion,
         // interleaved: with --effort=low alone 0 of 4 preparations ended inside 45 s (6 of 8 runs stalled after reading bot.js);
-        // with JUNIE_EFFORT=low added, 4 of 4 in 18-20 s, 2 LIVE. Why the flag alone did not do it is not known (n = 4 + 4).
+        // with JUNIE_EFFORT=low added, 3 of 4 did, in 18-20 s, 2 LIVE (n = 4 + 4).
         { cwd: work, stdio: 'ignore', detached: true, env: { ...process.env, JUNIE_API_KEY: process.env.JUNIE_TOKEN, JUNIE_EFFORT: process.env.JUNIE_EFFORT || 'low' } });
       // a killed stalled run's exit must not end the run that replaced it
       const me = p; p.on('exit', () => { if (p === me) finish(); }); p.on('error', () => { if (p === me) { missing = true; finish(); } });   // error: not installed

@@ -14,7 +14,7 @@ The arena (`arena/lane.js`) starts two `junie --task …` runs side by side, eac
 - a scouting report on the champion,
 - the rule: create `bot_A.js` and `bot_B.js`, each one line different from the champion.
 
-The first run whose pair passes the checks below is taken, and the other run is stopped. Runs are cut at 45 seconds. The pair is prepared while the current fight and its result screen play, so a visitor rarely waits for it.
+The first run whose pair passes the checks below is taken, and the other run is stopped. Runs are cut at 45 seconds. The pair is prepared while the current fight and its result screen play, so its preparation starts as soon as the fight does.
 
 ## Every pair is tested before a visitor sees it
 
@@ -33,9 +33,9 @@ Between visitors the right pane of the IDE shows Junie's session as it happens: 
 
 ## What Junie got wrong, and what we changed
 
-**Safe moves.** Early on Junie kept offering shield, dodge and retreat. All three are safe, and the fights turned into two bots staring at each other. Nobody at a booth wants to watch that. A hard rule that both changes must attack gave 0 live pairs out of 3, so we softened it: both bots keep trading blows, and the losing change loses by attacking at a bad moment, never by waiting. The arena also has sudden death: after 5 seconds without a hit, defence stops working (`arena/arena.js`).
+**Safe moves.** Early on Junie kept offering shield, dodge and retreat. All three are safe, and the fights turned into two bots staring at each other. Nobody at a booth wants to watch that. A hard rule that both changes must attack gave 0 live pairs out of 3, so we softened it: both bots keep trading blows, and the losing change loses by attacking at a bad moment, never by waiting. The arena also has sudden death: if nobody lands a hit in the first five seconds, defence stops working (`arena/arena.js`).
 
-**Runs that went quiet.** On 19 December most runs sat on one model request until the 45-second limit. Passing low reasoning effort as an environment variable as well as the flag fixed it: 0 of 4 preparations finished inside 45 seconds with the flag alone, 4 of 4 in 18 to 20 seconds with both ([bench/effort_2026-12-19.txt](bench/effort_2026-12-19.txt)). We don't know why the flag alone wasn't enough. A run that stays quiet for 16 seconds with its pair unwritten is now started again once; runs that did write a pair never went quiet for longer than 13.9 seconds in 93 sessions ([bench/junie_quiet.py](bench/junie_quiet.py), [output](bench/junie_quiet_2026-12-19.txt)).
+**Runs that went quiet.** On 19 December most runs sat on one model request until the 45-second limit. Passing low reasoning effort as an environment variable as well as the flag fixed it: 0 of 4 preparations finished inside 45 seconds with the flag alone, 3 of 4 with both, those three in 18 to 20 seconds ([bench/effort_2026-12-19.txt](bench/effort_2026-12-19.txt)). A run that stays quiet for 16 seconds with its pair unwritten is now started again once; runs that did write a pair never went quiet for longer than 13.9 seconds in 93 sessions ([bench/junie_quiet.py](bench/junie_quiet.py), [output](bench/junie_quiet_2026-12-19.txt)).
 
 ## Picking the model
 
@@ -49,7 +49,7 @@ We ran the same task on five setups, three runs each ([bench/models_2026-12-07.t
 | claude-haiku-5-5 / low | 1 of 3 (twice the pick didn't matter) | 28.8–32.4 s |
 | gemini-3.5-flash-lite / minimal | 0 of 3 (changed two lines, or the pick didn't matter) | 9.0–15.7 s |
 
-Of the setups that never failed a check, gemini-3.8-flash was the fastest, so the booth runs it at low effort.
+Of the setups that never failed a check, gemini-3.8-flash was the fastest, so it's the default, at low effort. The session in our video ran on Claude Sonnet.
 
 We also tried the tidier setup: the fixed rules in `.junie/guidelines.md`, which Junie loads with `--trust-project`, and only the fight and the scouting report in the task. Junie followed the file fine. It was just slower, 20.8–25.9 s against 12.5–22.0 s, and one pair of three didn't pass ([bench/guidelines_2026-12-09.txt](bench/guidelines_2026-12-09.txt)). So the rules stay in the one task, and the repo has no `.junie` folder.
 
@@ -87,7 +87,7 @@ The game is an IntelliJ IDEA plugin (2026.2.5), not a web page made to look like
 
 On 22 December we turned it around. Junie proposed changes to the booth's own code, and we pressed accept or reject. Each task, answer and diff is in [bench/junie_build](bench/junie_build).
 
-**Accepted.** A pair that doesn't decide the fight used to read "both tried 5× on KAI", the same words a deciding pair gets. Junie traced the text, changed one line and added tests in 67 seconds. We cut three of its test lines, one a repeat and two for a case that can't happen, and kept the rest. The screen now says "both did about the same in tests".
+**Accepted.** A pair that doesn't decide the fight used to read "both tried 5× on KAI", the same words a deciding pair gets. Junie traced the text, changed one line and added tests. We cut three of its test lines, one a repeat and two for a case that can't happen, and kept the rest. The screen now says "both did about the same in tests".
 
 **Then we asked for a review.** Eight files, at most eight findings, proof required. Junie came back with three and listed what it had checked and dropped. All three were real, and our 204-case bench had missed them:
 
@@ -97,8 +97,4 @@ On 22 December we turned it around. Junie proposed changes to the booth's own co
 
 **One accepted as proposed, one rejected and redone, one accepted with a request.** For the card, Junie wanted to fall back to raw code. A fan shouldn't have to read that, so we asked for the booth's own words, plus a check that both places now agree: [131 terms, 0 differ](arena/card_cond_check.js). Junie said plainly that it hadn't run the crash screen. We did, in the IDE, with an arena that dies on the second fight. The visitor sees "THE FIGHT DID NOT HAPPEN", and the next key starts a new round with the same visitor number. That run also showed a subline touching the keycaps, and the longer card text pushing Junie's sentence off the card. We fixed both by hand.
 
-The whole round took about ten minutes of Junie's time. It ran on Claude Sonnet through Junie's own-key option, as did the session in our video.
-
-## What we didn't use Junie for
-
-The first two weeks of the plugin, the arena and the result card were not written by Junie. Its part in our own code is the round above. We didn't use JetBrains Air either. Air is a workspace you click through in the IDE, and the booth needs a headless call it can make between rounds.
+The round ran on Claude Sonnet through Junie's own-key option. The first two weeks of the plugin and the arena were written without Junie; what you see here is its part in our own code.

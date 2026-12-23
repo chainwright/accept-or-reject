@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accept or Reject · play ZOE's round</title>
+<meta name="description" content="Junie wrote two changes to the champion's code. Pick one. If it wins, your name goes on that line.">
+<meta property="og:title" content="Accept or Reject · beat KAI">
+<meta property="og:description" content="Junie wrote two changes to the champion's code. Pick one. If it wins, your name goes on that line.">
+<meta property="og:image" content="https://automate-ai.live/aor/play/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  @font-face { font-family:'JBM'; src:url('../fonts/jbm-400.woff2') format('woff2'); font-weight:400; font-display:swap; }
+  @font-face { font-family:'JBM'; src:url('../fonts/jbm-800.woff2') format('woff2'); font-weight:800; font-display:swap; }
+  :root { --bg:#0E0F13; --card:#1A1C22; --line:#24272F; --gold:#F5C451; --coral:#FF6A5C; --ink:#F2F4F6; --muted:#A2A8B4; --a:#5BD69A; --b:#B9A2FF; --pen:#FF4B45; }
+  * { box-sizing:border-box; margin:0; }
+  html { background:var(--bg); color:var(--ink); font-family:'JBM',ui-monospace,Menlo,monospace; }
+  body { min-height:100dvh; display:flex; flex-direction:column; align-items:center; overflow-x:hidden; }
+  main { position:relative; width:100%; max-width:1080px; flex:1; display:flex; flex-direction:column; gap:14px; padding:18px 16px 12px; }
+  h1 { font-weight:800; font-size:clamp(25px,5vw,54px); line-height:1.08; color:var(--gold); text-wrap:balance; min-height:1.08em; }
+  h1.you { color:var(--coral); }
+  .sub { font-size:clamp(14px,1.7vw,19px); line-height:1.45; color:var(--muted); max-width:62ch; }
+  .sub b { color:var(--ink); }
+
+  /* the ring */
+  .bars { display:grid; grid-template-columns:1fr 1fr; gap:10px; font-weight:800; font-size:clamp(14px,1.8vw,20px); }
+  .bars > div:last-child { text-align:right; }
+  .hp { height:14px; background:var(--line); margin-top:5px; display:flex; }
+  .hp i { display:block; height:100%; transition:width .12s linear; }
+  #hpA { background:var(--gold); } #hpB { background:var(--coral); }
+  .bars > div:first-child .hp { justify-content:flex-end; }
+  .g { color:var(--gold); } .c { color:var(--coral); }
+  .ring { position:relative; background:linear-gradient(var(--card),#14161B); border-bottom:4px solid var(--line); height:clamp(170px,34vh,360px); overflow:hidden; }
+  .f { position:absolute; bottom:6px; left:50%; height:96%; aspect-ratio:46/36; margin-left:0; will-change:transform; transition:transform .1s linear; }
+  .f svg { width:100%; height:100%; display:block; overflow:visible; }
+  #pop { position:absolute; left:0; right:0; top:4%; text-align:center; font-weight:800; font-size:clamp(26px,5vw,54px); line-height:1; text-shadow:4px 4px 0 #000; transform:rotate(-3deg); pointer-events:none; }
+  #beam { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:2; overflow:visible; } #beam path { fill:none; stroke:var(--coral); stroke-width:6; stroke-linecap:round; opacity:0; } #beam.on path { opacity:.85; }
+  .shake { animation:shake .16s; } @keyframes shake { 30% { transform:translateX(5px) } 70% { transform:translateX(-4px) } }
+  .fired { font-weight:800; font-size:clamp(14px,1.8vw,20px); min-height:1.4em; }
+
+  /* the two changes */
+  .pick { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .pick button { font:inherit; color:inherit; text-align:left; background:var(--card); border:0; border-left:8px solid var(--k); padding:18px 16px; cursor:pointer; display:grid; grid-template-columns:auto 1fr; gap:4px 16px; align-items:center; }
+  .pick button:hover { background:#22252D; } .pick button:active { transform:translateY(2px); }
+  .key { grid-row:1 / 3; background:var(--ink); color:#0E0F13; font-weight:800; font-size:44px; line-height:1; width:72px; height:72px; display:grid; place-items:center; border-radius:6px; }
+  .do { font-weight:800; font-size:clamp(20px,3vw,34px); color:var(--gold); line-height:1.1; } .when { font-weight:800; font-size:clamp(14px,1.9vw,21px); color:var(--k); line-height:1.2; }
+  .says { grid-column:1 / 3; font-size:15px; line-height:1.4; color:var(--muted); margin-top:8px; }
+  :focus-visible { outline:3px solid var(--ink); outline-offset:3px; }
+
+  /* the bot's code: Junie's sentence large, the code under it */
+  .code { background:#16181D; padding:10px 0; }
+  .code h2 { font-size:14px; font-weight:800; color:var(--muted); padding:0 12px 8px; }
+  .row { display:grid; grid-template-columns:62px 22px 1fr auto; gap:8px; align-items:center; padding:7px 12px; min-height:50px; }
+  .who { position:relative; justify-self:start; font-weight:800; font-size:15px; padding:2px 6px; background:#23262E; color:#8A8F9E; }
+  .row.mine .who { background:var(--coral); color:#1B0D0B; }
+  .n { color:#6B7080; font-size:14px; text-align:right; }
+  .en { font-size:clamp(14px,1.5vw,17px); line-height:1.3; } .js { font-size:12.5px; line-height:1.35; color:#8A8F9E; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .txt { min-width:0; } .cnt { font-weight:800; font-size:15px; color:var(--muted); min-width:3.2ch; text-align:right; }
+  .row.on { background:#3A3115; } .row.mine.on { background:#5A2622; } .row.mine .cnt { color:var(--coral); }
+  .row.out { opacity:.38; } .row.out .en, .row.out .js { text-decoration:line-through; }
+  .row.a { background:#1B2E24; } .row.b { background:#272340; } .row.a .who { background:var(--a); color:#0B1F15; } .row.b .who { background:var(--b); color:#170E33; }
+  .pen { position:absolute; left:-15px; top:-14px; width:calc(100% + 30px); height:calc(100% + 28px); overflow:visible; pointer-events:none; }
+  .pen path { fill:none; stroke:var(--pen); stroke-width:4; stroke-linecap:round; vector-effect:non-scaling-stroke; stroke-dasharray:1; stroke-dashoffset:1; animation:pen .9s .25s ease-in-out forwards; }
+  @keyframes pen { to { stroke-dashoffset:0; } }
+
+  .act { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  .btn { font:800 17px/1.2 'JBM',ui-monospace,monospace; background:var(--gold); color:#14120A; border:0; padding:16px 20px; cursor:pointer; text-decoration:none; display:inline-block; }
+  .btn.quiet { background:#262931; color:var(--ink); }
+  #tag { font:800 40px/1 'JBM',ui-monospace,monospace; width:5.2ch; padding:10px 0 10px .5ch; letter-spacing:.35ch; text-transform:uppercase; background:var(--card); color:var(--coral); border:0; border-bottom:5px solid var(--coral); border-radius:0; }
+  footer { width:100%; max-width:1080px; padding:14px 16px 20px; font-size:13px; line-height:1.55; color:var(--muted); }
+  footer a { color:var(--ink); }
+  [hidden] { display:none !important; }
+  @media (max-width:640px) {
+    main { padding:14px 12px 8px; gap:11px; } .pick { gap:10px; }
+    .pick { grid-template-columns:1fr; } .key { width:58px; height:58px; font-size:36px; } .pick button { padding:12px; } .says { margin-top:4px; }
+    .ring { height:172px; } .row { grid-template-columns:52px 14px 1fr auto; padding:6px 10px; } .choose .ring { height:128px; } .choose .code { display:none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .f { transition:none; } .shake { animation:none; } .pen path { animation:none; stroke-dashoffset:0; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" id="defs"></svg>
+<main id="main" class="choose">
+  <h1 id="title" aria-live="polite">KAI swings whenever you're close.</h1>
+  <p class="sub" id="sub"><b>Junie, JetBrains' coding agent, wrote two changes to KAI's code.</b> Pick one for your bot. No coding. If it wins, your name goes on that line.</p>
+
+  <div class="bars" id="bars" hidden>
+    <div><span class="g" id="nA">KAI</span> <span id="hA"></span><div class="hp"><i id="hpA"></i></div></div>
+    <div><span id="hB"></span> <span class="c" id="nB">YOU</span><div class="hp"><i id="hpB"></i></div></div>
+  </div>
+  <div class="ring" id="ring" aria-hidden="true"><div class="f" id="fA"></div><div class="f" id="fB"></div><div id="pop"></div></div>
+  <p class="fired" id="fired" hidden></p>
+
+  <div class="pick" id="pick">
+    <button type="button" id="A" style="--k:var(--a)"><span class="key">A</span><span class="do">YOU SHIELD</span><span class="when">WHEN KAI CAN HIT</span><span class="says">“Shields when close and the enemy can strike now.”</span></button>
+    <button type="button" id="B" style="--k:var(--b)"><span class="key">B</span><span class="do">YOU SWING</span><span class="when">WHEN KAI IS ABOUT TO HIT</span><span class="says">“Attacks when close and the enemy strikes soon.”</span></button>
+  </div>
+
+  <form class="act" id="sign" hidden>
+    <input id="tag" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Your three letters" placeholder="ABC">
+    <button class="btn">Sign your line</button>
+  </form>
+  <div class="act" id="next" hidden></div>
+
+  <svg id="beam" aria-hidden="true"><path/></svg>
+  <section class="code" id="code" aria-label="The bot's code"></section>
+</main>
+<footer>The fights are real: the game's own arena played them, and this page replays them in your browser. With A it's the fight from our video, blow for blow. The game itself runs inside IntelliJ IDEA, where Junie writes new changes for each visitor. <a href="https://github.com/chainwright/accept-or-reject">Code on GitHub</a>. This page stores nothing.</footer>
+
+<script src="../fighters.js"></script>
+<script src="fights.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), F = window.FIGHTS;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+$('defs').innerHTML = fighterDefs();
+let tag = 'YOU', state = 'choose', run = 0;
+
+// the lines of a bot. Sentences in the comments are Junie's; the two last lines are KAI's own and have no comment, so they are said here
+const KAI = [{ who:'KAI', en:'Close? Attack.', js:"me.near ? 'attack' :" }, { who:'KAI', en:'If not, walk forward.', js:"'forward'" }];
+const SHIELD = { who:'YOU', mine:1, en:'Shields when close and the enemy can strike now.', js:"me.near && enemy.cooldown < 1 ? 'shield' :" };
+const SWING = { who:'YOU', mine:1, en:'Attacks when close and the enemy strikes soon.', js:"me.near && enemy.cooldown < 2 ? 'attack' :" };
+const MAY = { who:'MAY', en:'Shields when the enemy is close and about to strike.', js:"me.near && enemy.cooldown < 1 && !me.guardBroken ? 'shield' :" };
+
+function code(title, lines, pen) {
+  $('code').innerHTML = `<h2>${title}</h2>` + lines.map((l, i) => `<div class="row ${l.mine ? 'mine' : ''} ${l.cls || ''}" id="L${i + 5}"><span class="who">${l.mine && !l.key ? tag : l.key || l.who}${pen && l.mine ? '<svg class="pen" viewBox="0 0 100 60" preserveAspectRatio="none"><path pathLength="1" d="M70 6 C38 -2 4 8 3 31 C2 56 40 60 66 55 C94 50 102 32 90 17 C80 5 52 1 30 9"/></svg>' : ''}</span><span class="n">${i + 5}</span><div class="txt"><div class="en">${l.en}</div><div class="js">${l.js.replace(/</g, '&lt;')}</div></div><span class="cnt"></span></div>`).join('');
+}
+
+// one fighter: the picture changes only when the pose does, the box slides between ticks
+const last = {};
+function draw(side, pose, o = {}) {
+  const k = side + pose + JSON.stringify(o); if (last[side] === k) return; last[side] = k;
+  const w = side === 'A' ? { side:'gold', champ:true, tag:'' } : { side: o.crowned ? 'gold' : 'coral', champ:false, crowned:o.crowned, tag:o.tag || tag };
+  $('f' + side).innerHTML = `<svg viewBox="-230 -340 460 360">${fighter(pose, w, 0, 0, 1, side === 'B')}</svg>`;
+}
+// arena units to the ring: the last step apart is drawn as arm's length, the long walk is squeezed
+function place(xa, xb) {
+  const w = $('ring').clientWidth, fw = $('fA').offsetWidth || 200, mid = Math.max(-2, Math.min(2, (xa + xb) / 2 - 5)), far = Math.max(0, xb - xa - 1);
+  const half = fw * .27 + far / 8 * Math.max(0, w / 2 - fw * .55), c = mid * Math.min(fw * .12, Math.max(0, w / 2 - fw * .82) / 2);
+  $('fA').style.transform = `translateX(${c - half - fw / 2}px)`; $('fB').style.transform = `translateX(${c + half - fw / 2}px)`;
+}
+const hp = (s, v, full) => { $('hp' + s).style.width = Math.max(0, v / full * 100) + '%'; $('h' + s).textContent = v; };
+let popT;
+function pop(text, color) { const p = $('pop'); p.textContent = text; p.style.color = color; clearTimeout(popT); popT = setTimeout(() => p.textContent = '', 620); }
+function beam(side, row) {
+  const b = $('beam'); if (!row) return b.classList.remove('on');
+  const m = $('main').getBoundingClientRect(), f = $('f' + side).getBoundingClientRect(), w = row.querySelector('.txt').getBoundingClientRect(), x = f.left + f.width / 2 - m.left, y = f.bottom - m.top - 34, X = w.left - m.left - 5, Y = w.top + w.height / 2 - m.top;
+  b.firstElementChild.setAttribute('d', `M${x} ${y} C${x - 12} ${y + (Y - y) * .55} ${X + 40} ${y + (Y - y) * .5} ${X} ${Y}`); b.classList.add('on');
+}
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// what a tick looks like: a swing is shown when it lands, is blocked or misses; between swings the bot stands ready
+function pose(act, i, ev) {
+  if (new RegExp(`(^|,)${i}:(hit|miss|whiff|counter)`).test(ev)) return 'attack';
+  if (new RegExp(`(^|,)${1 - i}:(hit1\\d)`).test(ev)) return 'hit';
+  return act === 'attack' || act === 'idle' ? 'idle' : act;
+}
+/** Plays a fight. watch = whose code is on screen (0 champion, 1 challenger). */
+async function play(f, { watch, names, foe, word, tick = 100 }) {
+  const me = ++run, cnt = {}; $('main').className = 'fight'; $('bars').hidden = false; $('fired').hidden = false; $('fired').textContent = '';
+  $('nA').textContent = names[0]; $('nB').textContent = names[1];
+  hp('A', f.t[0][1], f.full[0]); hp('B', f.t[0][5], f.full[1]);
+  place(.5, 9.5); draw('A', 'idle'); draw('B', 'idle', { tag:foe }); await wait(500);
+  let hold = [0, 0], held = ['', ''];
+  for (const [xa, ha, aa, la, xb, hb, ab, lb, ev] of f.t) {
+    if (me !== run) return false;
+    place(xa, xb); hp('A', ha, f.full[0]); hp('B', hb, f.full[1]);
+    [pose(aa, 0, ev), pose(ab, 1, ev)].forEach((p, i) => {
+      if (p === 'attack' || p === 'hit' || p === 'shield') { hold[i] = 2; held[i] = p; } else if (hold[i] > 0) { hold[i]--; p = held[i]; }
+      draw('AB'[i], p, i ? { tag:foe } : {});
+    });
+    const hit = ev.match(/([01]):hit(\d+)/g) || [], blocked = hit.find(h => h.endsWith('hit3')), clean = hit.filter(h => !h.endsWith('hit3'));
+    if (blocked) pop('BLOCKED −3', blocked[0] === '0' ? 'var(--coral)' : 'var(--gold)');
+    else if (clean.length === 2) pop('BOTH HIT −10', 'var(--ink)');
+    else if (clean.length) { pop('HIT −10', clean[0][0] === '0' ? 'var(--gold)' : 'var(--coral)'); }
+    else if (/:miss/.test(ev)) pop('MISS', 'var(--muted)');
+    if (clean.length && !calm) { $('ring').classList.remove('shake'); void $('ring').offsetWidth; $('ring').classList.add('shake'); }
+    const ln = watch ? lb : la, act = watch ? ab : aa;
+    document.querySelectorAll('.row.on').forEach(r => r.classList.remove('on'));
+    const row = $('L' + ln);
+    if (row) { cnt[ln] = (cnt[ln] || 0) + 1; row.classList.add('on'); row.querySelector('.cnt').textContent = '×' + cnt[ln];
+      const who = row.classList.contains('mine') ? tag : row.querySelector('.who').textContent;
+      $('fired').textContent = `fired: line ${ln} · ${word[act] || act} · ${who}`; $('fired').className = 'fired ' + (row.classList.contains('mine') ? 'c' : ''); if (!row.classList.contains('mine')) $('fired').style.color = 'var(--muted)'; else $('fired').style.color = ''; }
+    beam(watch ? 'B' : 'A', row && row.classList.contains('mine') ? row : null);
+    await wait(tick);
+  }
+  if (me !== run) return false;
+  beam();
+  const chWon = f.winner === 'challenger';
+  draw('A', chWon ? 'ko' : 'idle'); draw('B', chWon ? 'idle' : 'ko', { tag:foe, crowned:chWon });
+  pop('K.O.', 'var(--ink)'); clearTimeout(popT); await wait(1100); $('pop').textContent = '';
+  return true;
+}
+const WORD = { attack:'attack', shield:'shield', forward:'walk', dodge:'dodge' };
+const say = (t, s, you) => { $('title').textContent = t; $('title').className = you ? 'you' : ''; $('sub').innerHTML = s; };
+function buttons(list) {
+  $('next').hidden = !list.length; $('next').replaceChildren(...list.map(([t, go, quiet]) => {
+    const b = document.createElement(typeof go === 'string' ? 'a' : 'button'); b.className = 'btn' + (quiet ? ' quiet' : ''); b.textContent = t;
+    if (typeof go === 'string') { b.href = go; b.target = '_blank'; b.rel = 'noopener'; } else { b.type = 'button'; b.onclick = go; } return b; }));
+  const f = $('next').firstChild; if (f) f.focus({ preventScroll:true });
+}
+
+function choose() {
+  run++; beam(); state = 'choose'; tag = 'YOU'; $('main').className = 'choose'; $('bars').hidden = true; $('fired').hidden = true; $('sign').hidden = true; $('pick').hidden = false; buttons([]); $('pop').textContent = '';
+  say("KAI swings whenever you're close.", "<b>Junie, JetBrains' coding agent, wrote two changes to KAI's code.</b> Pick one for your bot. No coding. If it wins, your name goes on that line.");
+  code("bot.js · KAI's code with Junie's two changes", [{ ...SHIELD, key:'A', mine:0, cls:'a' }, { ...SWING, key:'B', mine:0, cls:'b' }, ...KAI]);
+  draw('A', 'idle'); draw('B', 'idle', { tag:'YOU' }); place(3.2, 6.8);
+}
+async function pick(k) {
+  if (state !== 'choose') return; state = 'fight'; $('pick').hidden = true; buttons([]); scrollTo({ top:0 });
+  say('Hands off. The bots fight on their own.', 'The line of your code that moves your bot lights up.', true);
+  code('your bot · change ' + k, [k === 'A' ? SHIELD : SWING, ...KAI]);
+  if (!await play(F[k], { watch:1, names:['KAI', 'YOU'], foe:'YOU', word:WORD })) return;
+  $('fired').hidden = true;
+  if (k === 'B') {
+    state = 'lost'; say(`KAI is still standing, with ${F.B.hp[0]} HP.`, 'You both kept swinging, and he outlasted you. Junie wrote another change, and it blocks.');
+    buttons([['Try the shield', () => { state = 'choose'; pick('A'); }], ['Back to the choice', choose, 1]]); return;
+  }
+  state = 'sign'; say('You beat KAI. Sign your line.', 'Three letters. They go into the code, next to the line that won.', true);
+  $('sign').hidden = false; $('tag').value = ''; $('tag').focus({ preventScroll:true });
+}
+$('tag').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+$('sign').onsubmit = e => {
+  e.preventDefault(); if (state !== 'sign') return; tag = $('tag').value || 'YOU'; state = 'signed'; $('sign').hidden = true; $('tag').blur();
+  draw('B', 'idle', { tag, crowned:true });
+  say('Line 5 is yours.', "At the booth this is a real git commit with your letters as the author. In our video it's <b>c87b35e</b>, author ZOE.", true);
+  $('nB').textContent = tag; code('bot.js · the champion', [SHIELD, ...KAI], true);
+  buttons([['What happens to your line?', later]]);
+};
+async function later() {
+  if (state !== 'signed') return; state = 'later'; buttons([]); scrollTo({ top:0 });
+  say('Two visitors couldn\'t beat you. The third could.', `MAY is the champion now, and her line sits on top of yours. Here comes DAN. <b>Watch line 6.</b>`);
+  code("bot.js · the champion, now MAY's", [MAY, SHIELD, ...KAI]);
+  $('nA').textContent = 'MAY'; $('nB').textContent = 'DAN'; hp('A', 150, 150); hp('B', 150, 150); draw('A', 'idle'); draw('B', 'idle', { tag:'DAN' }); place(.5, 9.5); await wait(2600);
+  if (state !== 'later' || !await play(F.later, { watch:0, names:['MAY', 'DAN'], foe:'DAN', word:WORD, tick:80 })) return;
+  state = 'end'; $('fired').hidden = true; const n = F.later.t.filter(t => t[3] === 6).length;
+  say(`You lost the title. Your line still fired ${n} times.`, "That's the game. The champion's code is written by the crowd, and it remembers who.", true);
+  code("bot.js · the champion, now MAY's", [MAY, SHIELD, ...KAI], true);
+  document.querySelector('.row.mine .cnt').textContent = '×' + n;
+  buttons([['Run it in IntelliJ IDEA', 'https://github.com/chainwright/accept-or-reject#readme'], ['Play again', choose, 1]]);
+}
+$('A').onclick = () => pick('A'); $('B').onclick = () => pick('B');
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || state !== 'choose') return; const k = e.key.toUpperCase(); if (k === 'A' || k === 'B') { e.preventDefault(); pick(k); } });
+addEventListener('resize', () => { if (state === 'choose') place(3.2, 6.8); });
+choose();
+</script>
+</body>
+</html>

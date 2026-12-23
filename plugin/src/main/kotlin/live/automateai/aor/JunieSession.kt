@@ -49,12 +49,12 @@ object JunieSession {
     fun folded(rows: List<Row>, secs: Double? = null): List<Row> {
         val ready = rows.lastOrNull { it.ready } ?: return view(rows)
         val runs = rows.mapNotNull { r -> runRe.find(r.say)?.groupValues?.get(1) }.toSet().size
-        val notUsed = view(rows).firstOrNull { it.note && it.say.endsWith(" not used") }?.say?.substringBefore(" draft")?.toIntOrNull() ?: 0
         val tested = rows.any { it.say.contains("5 test fights") }
         // review r10c ADV-03-8: on a CACHED pair "worked for 47 s · 2 runs · 2 not used" read as "Junie failed" on the fan's screen;
         // the fan sees where the pair came from, the IDE log keeps the runs
         if (ready.say.contains("earlier")) return listOf(Row(ready.t, "▸ a pair Junie wrote earlier${if (tested) " · tested 5× each ✓" else ""}")) +
             rows.filter { it.diff } + ready
+        // no "N not used" here: a LIVE pair kept from a run that was first set aside read "2 runs · 2 not used" (22.12); the log has the drafts
         val head = buildList {
             // from the ask, not from the scouting before it: the ready line's "written and tested in 39 s" counts the same way
             // (fix_run9: "worked for 46 s" above "tested in 39 s")
@@ -63,7 +63,6 @@ object JunieSession {
             // say the same number, formatted the same way
             add("worked for ${if (secs != null) "%.0f".format(secs) else Math.round(ready.t - asked).toString()} s")
             if (runs > 0) add("$runs run${if (runs == 1) "" else "s"}")
-            if (notUsed > 0) add("$notUsed not used")
             if (tested) add("tested 5× each ✓")   // r10c 05: 5 per change, 10 in all
         }.joinToString(" · ")
         return listOf(Row(ready.t, "▸ Junie $head")) + rows.filter { it.diff } + ready

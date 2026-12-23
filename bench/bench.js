@@ -356,7 +356,9 @@ async function classG(rounds = 25) {
 // ---------- Kotlin side (C, D journal, E encode) through gradle, then E render through Playwright ----------
 function kotlin() {
   const out = path.join(RUN, 'kotlin_cases.json');
-  const javaHome = path.join(os.homedir(), '.gradle/jdks/eclipse_adoptium-25-aarch64-os_x.2/jdk-25.0.5.1+2/Contents/Home');
+  // the JDK 25 Gradle downloaded for the build on the booth Mac; anywhere else, JAVA_HOME
+  const booth = path.join(os.homedir(), '.gradle/jdks/eclipse_adoptium-25-aarch64-os_x.2/jdk-25.0.5.1+2/Contents/Home');
+  const javaHome = fs.existsSync(booth) ? booth : process.env.JAVA_HOME;
   const args = ['test', '--offline', '--rerun', '--tests', 'live.automateai.aor.BenchHarnessTest', `-PaorBenchOut=${out}`];
   if (fs.existsSync(path.join(RUN, 'D_history.log'))) args.push(`-PaorBenchIn=${RUN}`);
   const r = spawnSync(path.join(ROOT, 'plugin/gradlew'), args, { cwd: path.join(ROOT, 'plugin'), encoding: 'utf8', env: { ...process.env, JAVA_HOME: javaHome }, timeout: 600000 });

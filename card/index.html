@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <!-- link preview in chats (review r8: the share had no picture). Messengers drop the #fragment, so the preview is one sample card for everyone -->
 <meta property="og:title" content="Accept or Reject · my card">
-<meta property="og:description" content="Junie writes two changes to the champion bot. You accept one, and IntelliJ IDEA plays the fight. Cloud9 × JetBrains">
+<meta property="og:description" content="Junie writes two changes to the champion bot. You accept one, and IntelliJ IDEA plays the fight. Made for the Cloud9 × JetBrains hackathon">
 <meta property="og:image" content="https://automate-ai.live/aor/og.png">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
@@ -266,7 +266,7 @@ async function draw() {
   // footer: who wrote it, who picked it, where and when (the date from the link; without it, no date rather than a wrong one)
   ctx.fillStyle = C.muted; const d = playDate();
   // the footer says what this is once the PNG travels alone (fresh-eyes review): the event and the date
-  const foot = [(byArena ? 'Arena wrote it' : 'Junie wrote it') + ' · Cloud9 × JetBrains', d].filter(Boolean).join(' · ');
+  const foot = [(byArena ? 'Arena wrote it' : 'Junie wrote it') + ' · Cloud9 × JetBrains hackathon', d].filter(Boolean).join(' · ');
   fit(ctx, foot, W - 2 * P, 30, 22, 400); ctx.fillText(foot, P, H - 46);
   return cv;
 }
@@ -288,7 +288,7 @@ async function main() {
   const sh = document.getElementById('share');
   // review r8: what reached the group chat had no Cloud9, no event and no link
   const o = get('o'), r = get('r') || 'the champion';
-  const shareText = get('n') + (o === 'won' ? ' took the title from ' + r : ' took on ' + r) + ' in Accept or Reject, a fighting game inside IntelliJ IDEA at the Cloud9 × JetBrains booth.';
+  const shareText = get('n') + (o === 'won' ? ' took the title from ' + r : ' took on ' + r) + ' in Accept or Reject, a fighting game inside IntelliJ IDEA.';
   if (navigator.canShare && navigator.canShare({ files:[file] })) {
     sh.onclick = () => navigator.share({ files:[file], title:'Accept or Reject', text:shareText, url:location.href }).catch(() => {});
   } else if (navigator.share) {
