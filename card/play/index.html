@@ -92,8 +92,8 @@
   <p class="fired" id="fired" hidden></p>
 
   <div class="pick" id="pick">
-    <button type="button" id="A" style="--k:var(--a)"><span class="key">A</span><span class="do">YOU SHIELD</span><span class="when">WHEN KAI CAN HIT</span><span class="says">“Shields when close and the enemy can strike now.”</span></button>
-    <button type="button" id="B" style="--k:var(--b)"><span class="key">B</span><span class="do">YOU SWING</span><span class="when">WHEN KAI IS ABOUT TO HIT</span><span class="says">“Attacks when close and the enemy strikes soon.”</span></button>
+    <button type="button" id="A" disabled style="--k:var(--a)"><span class="key">A</span><span class="do">YOU SHIELD</span><span class="when">WHEN KAI CAN HIT</span><span class="says">“Shields when close and the enemy can strike now.”</span></button>
+    <button type="button" id="B" disabled style="--k:var(--b)"><span class="key">B</span><span class="do">YOU SWING</span><span class="when">WHEN KAI IS ABOUT TO HIT</span><span class="says">“Attacks when close and the enemy strikes soon.”</span></button>
   </div>
 
   <form class="act" id="sign" hidden>
@@ -112,6 +112,7 @@
 <script>
 'use strict';
 const $ = id => document.getElementById(id), F = window.FIGHTS;
+if (!F || typeof fighter !== 'function') { $('sub').textContent = 'The fight did not load. Reload the page.'; throw new Error('fights.js or fighters.js is missing'); }
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 $('defs').innerHTML = fighterDefs();
 let tag = 'YOU', state = 'choose', run = 0;
@@ -134,7 +135,9 @@ function draw(side, pose, o = {}) {
   $('f' + side).innerHTML = `<svg viewBox="-230 -340 460 360">${fighter(pose, w, 0, 0, 1, side === 'B')}</svg>`;
 }
 // arena units to the ring: the last step apart is drawn as arm's length, the long walk is squeezed
+let at = [3.2, 6.8];
 function place(xa, xb) {
+  at = [xa, xb];
   const w = $('ring').clientWidth, fw = $('fA').offsetWidth || 200, mid = Math.max(-2, Math.min(2, (xa + xb) / 2 - 5)), far = Math.max(0, xb - xa - 1);
   const half = fw * .27 + far / 8 * Math.max(0, w / 2 - fw * .55), c = mid * Math.min(fw * .12, Math.max(0, w / 2 - fw * .82) / 2);
   $('fA').style.transform = `translateX(${c - half - fw / 2}px)`; $('fB').style.transform = `translateX(${c + half - fw / 2}px)`;
@@ -216,10 +219,10 @@ async function pick(k) {
     state = 'lost'; say(`KAI is still standing, with ${F.B.hp[0]} HP.`, 'You both kept swinging, and he outlasted you. Junie wrote another change, and it blocks.');
     buttons([['Try the shield', () => { state = 'choose'; pick('A'); }], ['Back to the choice', choose, 1]]); return;
   }
-  state = 'sign'; say('You beat KAI. Sign your line.', 'Three letters. They go into the code, next to the line that won.', true);
+  state = 'sign'; say('You beat KAI. Sign your line.', 'Three letters, A to Z. They go into the code, next to the line that won.', true);
   $('sign').hidden = false; $('tag').value = ''; $('tag').focus({ preventScroll:true });
 }
-$('tag').oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+$('tag').oninput = e => { e.target.value = e.target.value.replace(/[^A-Za-z]/g, '').toUpperCase().slice(0, 3); };
 $('sign').onsubmit = e => {
   e.preventDefault(); if (state !== 'sign') return; tag = $('tag').value || 'YOU'; state = 'signed'; $('sign').hidden = true; $('tag').blur();
   draw('B', 'idle', { tag, crowned:true });
@@ -234,14 +237,14 @@ async function later() {
   $('nA').textContent = 'MAY'; $('nB').textContent = 'DAN'; hp('A', 150, 150); hp('B', 150, 150); draw('A', 'idle'); draw('B', 'idle', { tag:'DAN' }); place(.5, 9.5); await wait(2600);
   if (state !== 'later' || !await play(F.later, { watch:0, names:['MAY', 'DAN'], foe:'DAN', word:WORD, tick:80 })) return;
   state = 'end'; $('fired').hidden = true; const n = F.later.t.filter(t => t[3] === 6).length;
-  say(`You lost the title. Your line still fired ${n} times.`, "That's the game. The champion's code is written by the crowd, and it remembers who.", true);
+  say(`You lost the title. Your line still fired ${n} times.`, "That's the game. The crowd picks the champion's lines, and the code remembers who.", true);
   code("bot.js · the champion, now MAY's", [MAY, SHIELD, ...KAI], true);
   document.querySelector('.row.mine .cnt').textContent = '×' + n;
   buttons([['Run it in IntelliJ IDEA', 'https://github.com/chainwright/accept-or-reject#readme'], ['Play again', choose, 1]]);
 }
-$('A').onclick = () => pick('A'); $('B').onclick = () => pick('B');
+$('A').onclick = () => pick('A'); $('B').onclick = () => pick('B'); $('A').disabled = $('B').disabled = false;
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || state !== 'choose') return; const k = e.key.toUpperCase(); if (k === 'A' || k === 'B') { e.preventDefault(); pick(k); } });
-addEventListener('resize', () => { if (state === 'choose') place(3.2, 6.8); });
+addEventListener('resize', () => place(...at));
 choose();
 </script>
 </body>

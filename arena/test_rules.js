@@ -13,6 +13,8 @@ const dodger = bot('dodger', ["me.near ? 'dodge' :", "'forward'"]);
 const breaker = bot('breaker', ["me.near && enemy.guardBroken ? 'attack' :", "me.near && enemy.cooldown < 1 ? 'shield' :", "me.near && me.cooldown < 1 ? 'attack' :", "me.near ? 'attack' :", "'forward'"]);
 
 ok(tiredHp(0) === 150 && tiredHp(1) === 142 && tiredHp(6) === 102 && tiredHp(60) === 102, 'tired: −8 hp per defense, capped at 6 defenses');
+for (let a = 0; a <= 5; a++) for (let b = 0; b <= 5; b++) if (lane.decides(a / 5, b / 5) !== (Math.abs(a - b) >= 2)) ok(false, `a pick decides at a gap of 2 wins of 5: ${a} vs ${b}`);
+ok(lane.decides(3 / 5, 1 / 5) && !lane.decides(2 / 5, 1 / 5), 'a pick decides at a gap of 2 wins of 5, whatever the rounding');
 const first = fight(starter, starter, { seed: 1, champHp: tiredHp(2) }).trace[0];
 ok(first.a.hp === 134 && first.b.hp === 150, 'tired hp applies to the champion only');
 

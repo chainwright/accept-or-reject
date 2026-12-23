@@ -37,7 +37,7 @@ No time for the IDE? `node arena/offline_test.js` from the repo root prepares an
 | Design | The steps above. One key to pick, three letters to sign, a card on your phone at the end. |
 | Potential Impact | Whoever won last is the next opponent, so the booth changes all day without anyone writing new content. See [The Living Champion](README.md#the-living-champion). |
 | Quality of the Idea | The crowd picks the champion's lines, one accepted change at a time, and the code says who picked what. |
-| Presentation | The video. Its pairs, fights and commits are real: ZOE's is `c87b35e`. |
+| Presentation | The video. Its pairs, fights and commits are real: ZOE's is `c87b35e` in the filmed booth's own repository, the one the game makes. |
 | Bonus, AI workflow story | [AI_SHOWCASE.md](AI_SHOWCASE.md): what Junie got wrong, what we changed, and the logs. |
 
 ## Numbers and where they come from

@@ -28,12 +28,13 @@ const stopRuns = () => { for (const stop of [...RUNS]) stop(); };
 const say = text => { if (!SESSION) return; try { fs.appendFileSync(SESSION.file, JSON.stringify({ t: +((Date.now() - SESSION.t0) / 1000).toFixed(1), say: text }) + '\n'); } catch (e) { /* best effort */ } };
 
 const SEEDS = [11, 12, 13, 14, 15];
-const MATTERS = 0.4;
+const MATTERS = 0.4 - 1e-9;   // 2 of 5 fights; 0.6 - 0.2 is 0.39999999999999997, so 3 wins against 1 was refused until 22.12 (found by Junie)
 const JUNIE_TIMEOUT_MS = +(process.env.JUNIE_TIMEOUT_MS || 45000);   // 07.12 bench 13–21 s; 08.12 the same task took 20–36 s (3/3 ok) and 25 s cut most runs → every pair CACHED. The pair is prepared during the fight + 6-s result, so 45 s rarely shows; the cache still covers a miss
 const RETRY_IF_UNDER_S = 25;       // a second try only if the first one came back quickly
 
 const TASK = (last, scout) => `Arena bot duel. Last fight: ${last} Scouting report on the champion: ${scout} Create two files, bot_A.js and bot_B.js. Inside return ( ... ), every branch is one line of the form  cond ? 'action' :  and the last line is the default action. Each file is a copy of bot.js with exactly ONE line changed or exactly ONE new branch line inserted (anywhere above the default line); every other line stays byte-identical. Keep the code part of each line at most 60 characters, and end the one changed line with a comment // <plain-English sentence, max 12 words, what the bot now does, for a visitor who does not code: only the action and its condition, never a purpose or result such as 'to counterattack harder' or 'to overwhelm'>. Offer two DIFFERENT tactics that return DIFFERENT actions in their changed line (e.g. one shield, the other dodge); both bots must keep trading blows, never a plan that only runs away or only blocks: the LOSING change must lose by taking hits in a real exchange (for example it attacks at a bad moment), never by waiting, because a shield or dodge against a champion that also waits means nobody strikes and the visitor sees nothing; at least one must directly counter what the scouting report says the champion does most, and at least one must answer the numbers above. Fields on me and enemy: hp, x, near (true when within striking distance), cooldown (ticks until attack is ready), dodgeCooldown, guardBroken (true when that bot has held its shield too long and it no longer blocks), distance. Actions: forward, retreat, attack, dodge (evades one attack, then your next attack hits harder), shield (blocks most damage and stalls the attacker). Conditions must be ranges or comparisons, never exact hp values. The bot must not keep state between calls. Never offer a line whose code is already in bot.js (moving or copying an existing line is not a new idea). Do not modify bot.js. Do not run anything. Be fast.`;
 
+const decides = (wa, wb) => Math.abs(wa - wb) >= MATTERS;
 const winrate = (champ, f) => SEEDS.filter(seed => fight(champ, f, { seed }).winner === 'challenger').length / SEEDS.length;
 
 // One line of the reserve sits in many pairs, and the reserve is walked twice (clean pairs, then repeats): against a strong champion
@@ -416,7 +417,7 @@ function checkPair(champ, A, B) {
   // to trade blows made Junie miss 3 of 3 (08.12): its tempting losing idea is nearly always a dodge or a shield.
   const dull = pa.first === 'standoff' && pb.first === 'standoff';   // the first seed's ending
   if (dull) return { ok: false, why: 'both sides end in a standoff', lines: { A: ca.line, B: cb.line }, wa, wb, dull: true };
-  const matters = Math.abs(wa - wb) >= MATTERS;
+  const matters = decides(wa, wb);
   const fa = pa.flat, fb = pb.flat;
   const flat = fa ? `A ${fa}` : fb ? `B ${fb}` : undefined;
   return { ok: matters, why: matters ? '' : `choice does not matter (${wa} vs ${wb})`, wa, wb, lines: { A: ca.line, B: cb.line }, flat };
@@ -767,7 +768,7 @@ function write(out, meta) {
   return meta;
 }
 
-module.exports = { prepare, hasNetwork, habit, habitFrom, tagFor, condOf, conds, tape, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
+module.exports = { prepare, decides, hasNetwork, habit, habitFrom, tagFor, condOf, conds, tape, check, transplant, synth, plainWhy, whyFromLines, pairKey, fresh, repeats, clean, setTired: n => { RULES = { champHp: tiredHp(n) }; } };
 
 if (require.main === module) {
   const [cmd, champ, last, out] = process.argv.slice(2);

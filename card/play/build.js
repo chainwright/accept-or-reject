@@ -9,7 +9,7 @@ const { fight, tiredHp } = require('../../arena/arena.js');
 const bot = n => path.join(__dirname, 'bots', n + '.js');
 const line = l => (l ? +l.split(':')[0] : 0);
 function run(champ, chall, seed, tired) {
-  const r = fight(bot(champ), bot(chall), { seed, champHp: tiredHp(tired) });
+  const r = fight(bot(champ), bot(chall), { seed, champHp: tiredHp(tired), suddenDeath: true });
   // one row per tick: x, hp, act, line of the champion, the same for the challenger, events
   return { winner: r.winner, hp: [r.hp.champion, r.hp.challenger], full: [tiredHp(tired), 150],
     t: r.trace.map(t => [+t.a.x.toFixed(2), t.a.hp, t.a.act, line(t.a.line), +t.b.x.toFixed(2), t.b.hp, t.b.act, line(t.b.line), t.ev.join(',')]) };

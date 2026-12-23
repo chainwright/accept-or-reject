@@ -40,10 +40,10 @@ The screen always says where the two changes came from:
 | Label | Where the pair came from | What it needs |
 |---|---|---|
 | LIVE | Junie wrote it just now for this champion | `junie` on the PATH and `JUNIE_TOKEN` set |
-| CACHED | Junie wrote it in an earlier live run (the reserve in `arena/cache`, which every live run adds to); the arena moved it onto this champion and tested it again | nothing |
+| CACHED | Junie wrote it in an earlier live run (the reserve in `arena/cache`, which live pairs that pass the checks are added to, newest 40 kept); the arena moved it onto this champion and tested it again | nothing |
 | AUTO | the arena tried small one-line changes itself and kept the best pair it found | nothing |
 
-Without a token every pair is CACHED or AUTO, which is also what happens when the booth Wi-Fi drops: before each pair the lane checks for a network, and without one it goes straight to the reserve instead of waiting for Junie's 45-second limit ([arena/offline_test.js](arena/offline_test.js)). The game stays fully playable offline. To get live pairs:
+Without a token every pair is CACHED or AUTO, which is also what happens when the booth Wi-Fi drops: with a token set, the lane checks for a network before each pair, and without one it goes straight to the reserve instead of waiting for Junie's 45-second limit ([arena/offline_test.js](arena/offline_test.js)). The game stays fully playable offline. To get live pairs:
 
 ```bash
 export JUNIE_TOKEN=<your token>
@@ -52,11 +52,11 @@ export JUNIE_TOKEN=<your token>
 
 Between visitors the right pane shows Junie's session for the next pair as it happens. In three logged runs of nine rounds, 18 of 27 pairs were live; the rest were CACHED, and the screen said so. How each run went, and what we changed: [bench/LIVE_PAIRS.md](bench/LIVE_PAIRS.md).
 
-Every pair, live or not, is checked before a visitor sees it: each side changes exactly one line, the two changes do different things, and whether the pick decides the fight in at least 2 of 5 test fights. A pair where it doesn't is shown only when nothing better exists; if the champion beat both sides in the tests, the screen says so. A change that would just stand still, or whose line barely fires, ranks below every livelier pair and is shown only when nothing better exists.
+Every pair, live or not, is checked before a visitor sees it: each side changes exactly one line, the two changes do different things, and whether the pick matters: over 5 test fights, one side has to win at least 2 more than the other. A weaker pair is shown only when nothing better exists; if the champion beat both sides in the tests, the screen says so. A change that would just stand still, or whose line barely fires, ranks below every livelier pair and is shown only when nothing better exists.
 
 ## How a fight works
 
-Each bot is a chain of `condition ? 'action' :` lines, read top to bottom every tick, 10 ticks a second, 20 seconds at most. Actions: forward, retreat, attack, dodge, shield. A champion that keeps its title gets a little tired (8 hp per defence, up to 6), so no one reigns all day. If nobody lands a hit in the first five seconds, sudden death starts: shields, dodges and retreats stop working, and each bot falls through to its own next line.
+Each bot is a chain of `condition ? 'action' :` lines, read top to bottom every tick, 10 ticks a second, 20 seconds at most. Actions: forward, retreat, attack, dodge, shield. A champion that keeps its title gets a little tired (8 hp per defence, up to 6), so no one reigns all day. If nobody lands a hit in the first five seconds, sudden death starts: shields, dodges and retreats stop working, and each bot falls through to its own next line. If still nobody hits after three more seconds, the fight ends and the champion keeps the title.
 
 When a new champion is crowned, exact copies of a condition that already stands higher up are removed, so the code on the TV stays short.
 
