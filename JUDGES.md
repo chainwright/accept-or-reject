@@ -4,7 +4,7 @@ Category 3, Event Mini Game. A booth game that runs inside IntelliJ IDEA: Junie 
 
 ## If you have one minute
 
-Play ZOE's round in your browser: **https://automate-ai.live/aor/play/**. Nothing to install. You pick one of Junie's two changes. Take the shield, as ZOE did, and it's the fight from our video, blow for blow. Then your letters go on the line that won. The game itself runs in IntelliJ IDEA.
+Play ZOE's round in your browser: **https://automate-ai.live/aor/play/**. Nothing to install. You pick one of Junie's two changes. Take the shield, as ZOE did, and it's the fight from [our video](https://youtu.be/gtftEgZZfDQ), blow for blow. Then your letters go on the line that won. The game itself runs in IntelliJ IDEA.
 
 ## If you have five, after the first download
 

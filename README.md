@@ -4,13 +4,13 @@ A booth game that runs inside IntelliJ IDEA. Junie writes two changes to the cha
 
 No coding needed to play: each change comes with one plain sentence, like "Shield when near and the enemy is ready to attack."
 
-Short on time? [Five minutes with the game](JUDGES.md).
+Watch the film: https://youtu.be/gtftEgZZfDQ (2:39). Short on time? [Five minutes with the game](JUDGES.md).
 
 How Junie writes and we test every pair, with the numbers behind it: [AI_SHOWCASE.md](AI_SHOWCASE.md).
 
 ## Play one round in your browser
 
-**https://automate-ai.live/aor/play/**: about a minute, nothing to install. You get the choice ZOE gets in our video. Take the shield, as she did, and it's the same fight, blow for blow. The game itself is the IntelliJ plugin below.
+**https://automate-ai.live/aor/play/**: about a minute, nothing to install. You get the choice ZOE gets in [our video](https://youtu.be/gtftEgZZfDQ). Take the shield, as she did, and it's the same fight, blow for blow. The game itself is the IntelliJ plugin below.
 
 ## Run it
 
