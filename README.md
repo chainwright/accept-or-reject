@@ -73,7 +73,7 @@ The booth folder is also a git repository the game sets up on the first title (o
 - `arena/lane.js`: asks Junie for two changes, tests them, falls back to the reserve or to the arena's own pairs
 - `card/`: the phone card the QR opens (one static page; the card is drawn from the link, nothing is stored)
 - `card/play/`: one round in the browser, https://automate-ai.live/aor/play/. `node card/play/build.js` has the arena play the fights, the page replays them
-- `bench/`: the break-it bench, 204 hostile and long-run cases, last run on 19 December (`node bench/bench.js`, results and what failed in `bench/RESULTS.md`)
+- `bench/`: the break-it bench, 224 hostile and long-run cases, last run on 22 December (`node bench/bench.js`, results and what failed in `bench/RESULTS.md`)
 
 ## License
 

@@ -45,7 +45,7 @@ No time for the IDE? `node arena/offline_test.js` from the repo root prepares an
 | Number | Source |
 |---|---|
 | 18 of 27 pairs written live in three logged runs, the rest CACHED | [first](bench/lane_fix_run8_2026-12-19.txt), [second](bench/lane_r10b_2026-12-19.txt), [third](bench/lane_r10c_2026-12-19.txt) |
-| 204 break-it cases | [bench/RESULTS.md](bench/RESULTS.md) |
+| 224 break-it cases | [bench/RESULTS.md](bench/RESULTS.md) |
 | Junie finishing inside the limit: 0 of 4 before the effort fix, 3 of 4 after | [bench/effort_2026-12-19.txt](bench/effort_2026-12-19.txt) |
 | Screens tested online with 14 people | [bench/playtest_2026-12.md](bench/playtest_2026-12.md) |
 | Model choice, five setups, three runs each | [bench/models_2026-12-07.txt](bench/models_2026-12-07.txt) |

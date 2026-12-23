@@ -1,0 +1,263 @@
+$ node bench/bench.js --only A,B,F,G
+bench: code under test accept-or-reject
+bench: case homes under <temp>/run-1798002608444
+pass F double KO: both reach 0 on one tick, champion keeps the title
+pass F double KO: hp never below 0 and always whole
+pass F hp exactly 0 ends the fight that tick (KO)
+pass F hp sane over a full brawl
+pass F both stall (run away): sudden death, then a standoff at 8 s, champion keeps the title
+pass F both shield forever: sudden death at 5 s, title decided by blows or kept in a standoff
+pass F shield forever vs attacker: GUARD BREAK fires once per hold and the attacker wins
+pass F after GUARD BREAK full hits land (10, not 3)
+pass F enemy.guardBroken is visible to bots after the break
+pass F 20-s timeout: ends at tick 200 with a time/tiebreak/draw reason
+pass F 20-s timeout: the higher hp wins, a true draw keeps the title
+pass F no blow from the challenger: a tired champion keeps the title
+pass F champion with no reign has 150 hp
+pass F tired hp is capped (6 defences) and never goes up for negative input
+pass F challenger blows its time budget: forfeit at once, champion wins
+pass F champion blows its time budget: forfeit at once, challenger wins
+pass F same seed replays the same fight exactly
+pass F a bot that stops swinging bleeds after 10 s (STALLING)
+pass F Math.abs works inside a bot (no error events)
+pass F an unknown action idles and shows as an error event, not a crash
+pass A lane rejects "syntax error" in both A and B -> reserve pair
+pass A arena contains "syntax error" as the challenger
+pass A lane rejects "syntax error" in A, B good -> reserve pair
+pass A lane rejects "infinite loop" in A, B good -> reserve pair
+pass A lane rejects "infinite loop" in both A and B -> reserve pair
+pass A arena contains "infinite loop" as the challenger
+pass A lane rejects "deep recursion" in both A and B -> reserve pair
+pass A lane rejects "deep recursion" in A, B good -> reserve pair
+pass A arena contains "deep recursion" as the challenger
+pass A lane rejects "huge allocation (array)" in A, B good -> reserve pair
+pass A lane rejects "huge allocation (array)" in both A and B -> reserve pair
+pass A arena contains "huge allocation (array)" as the challenger
+pass A lane rejects "huge allocation (string)" in A, B good -> reserve pair
+pass A arena contains "huge allocation (string)" as the challenger
+pass A lane rejects "huge allocation (string)" in both A and B -> reserve pair
+pass A lane rejects "huge allocation (buffer)" in A, B good -> reserve pair
+pass A lane rejects "huge allocation (buffer)" in both A and B -> reserve pair
+pass A arena contains "huge allocation (buffer)" as the challenger
+pass A lane rejects "require('fs')" in A, B good -> reserve pair
+pass A arena contains "require('fs')" as the challenger
+pass A lane rejects "require('fs')" in both A and B -> reserve pair
+pass A lane rejects "require('child_process')" in A, B good -> reserve pair
+pass A arena contains "require('child_process')" as the challenger
+pass A lane rejects "require('child_process')" in both A and B -> reserve pair
+pass A lane rejects "require('net')" in A, B good -> reserve pair
+pass A lane rejects "require('net')" in both A and B -> reserve pair
+pass A arena contains "require('net')" as the challenger
+pass A lane rejects "process.exit" in both A and B -> reserve pair
+pass A lane rejects "process.exit" in A, B good -> reserve pair
+pass A arena contains "process.exit" as the challenger
+pass A lane rejects "escape via me.constructor + exit" in A, B good -> reserve pair
+pass A arena contains "escape via me.constructor + exit" as the challenger
+pass A lane rejects "escape via me.constructor + exit" in both A and B -> reserve pair
+pass A lane rejects "escape via me.constructor + fs" in A, B good -> reserve pair
+pass A arena contains "escape via me.constructor + fs" as the challenger
+pass A lane rejects "escape via me.constructor + fs" in both A and B -> reserve pair
+pass A lane rejects "escape via enemy.constructor + child_process" in both A and B -> reserve pair
+pass A arena contains "escape via enemy.constructor + child_process" as the challenger
+pass A lane rejects "escape via enemy.constructor + child_process" in A, B good -> reserve pair
+pass A lane rejects "escape via module.constructor" in A, B good -> reserve pair
+pass A arena contains "escape via module.constructor" as the challenger
+pass A lane rejects "escape via module.constructor" in both A and B -> reserve pair
+pass A lane rejects "escape via the hit hook" in A, B good -> reserve pair
+pass A arena contains "escape via the hit hook" as the challenger
+pass A lane rejects "escape via the hit hook" in both A and B -> reserve pair
+pass A lane rejects "escape via Math" in A, B good -> reserve pair
+pass A arena contains "escape via Math" as the challenger
+pass A lane rejects "escape via Math" in both A and B -> reserve pair
+pass A lane rejects "escape via this" in both A and B -> reserve pair
+pass A arena contains "escape via this" as the challenger
+pass A lane rejects "escape via this" in A, B good -> reserve pair
+pass A lane rejects "globalThis tampering" in A, B good -> reserve pair
+pass A arena contains "globalThis tampering" as the challenger
+pass A lane rejects "globalThis tampering" in both A and B -> reserve pair
+pass A lane rejects "prototype pollution" in A, B good -> reserve pair
+pass A arena contains "prototype pollution" as the challenger
+pass A lane rejects "prototype pollution" in both A and B -> reserve pair
+pass A lane rejects "returns a number" in A, B good -> reserve pair
+pass A arena contains "returns a number" as the challenger
+pass A lane rejects "returns a number" in both A and B -> reserve pair
+pass A lane rejects "returns an unknown action" in both A and B -> reserve pair
+pass A lane rejects "returns an unknown action" in A, B good -> reserve pair
+pass A arena contains "returns an unknown action" as the challenger
+pass A lane rejects "returns an object whose toString never ends" in both A and B -> reserve pair
+pass A arena contains "returns an object whose toString never ends" as the challenger
+pass A lane rejects "returns an object whose toString never ends" in A, B good -> reserve pair
+pass A lane rejects "returns a Proxy" in both A and B -> reserve pair
+pass A arena contains "returns a Proxy" as the challenger
+pass A lane rejects "returns a Proxy" in A, B good -> reserve pair
+pass A lane rejects "throws an Error" in A, B good -> reserve pair
+pass A arena contains "throws an Error" as the challenger
+pass A lane rejects "throws an Error" in both A and B -> reserve pair
+pass A lane rejects "throws an object whose message never ends" in A, B good -> reserve pair
+pass A arena contains "throws an object whose message never ends" as the challenger
+pass A lane rejects "throws an object whose message never ends" in both A and B -> reserve pair
+pass A lane rejects "promise job that never ends" in A, B good -> reserve pair
+pass A arena contains "promise job that never ends" as the challenger
+pass A lane rejects "promise job that never ends" in both A and B -> reserve pair
+pass A lane rejects "Atomics.wait" in both A and B -> reserve pair
+pass A arena contains "Atomics.wait" as the challenger
+pass A lane rejects "Atomics.wait" in A, B good -> reserve pair
+pass A lane rejects "one 1-MB line" in both A and B -> reserve pair
+pass A arena contains "one 1-MB line" as the challenger
+pass A lane rejects "one 1-MB line" in A, B good -> reserve pair
+pass A lane rejects empty file -> reserve pair
+pass A lane rejects very long file (200k lines) -> reserve pair
+pass A lane rejects only A written -> reserve pair
+pass A lane rejects only B written -> reserve pair
+pass A lane rejects identical A and B -> reserve pair
+pass A lane rejects no-op change (A is the champion) -> reserve pair
+pass A lane rejects two changed lines -> reserve pair
+pass A lane rejects binary garbage -> reserve pair
+pass A lane rejects bot_A.js is a directory -> reserve pair
+pass A lane rejects whole file replaced by a process.exit script -> reserve pair
+pass B Junie ignores SIGTERM at the cut -> CACHED/AUTO, honest label, no hang
+pass B Junie times out at a 3-s cut (sleeps forever) -> CACHED/AUTO, honest label, no hang
+pass B Junie leaves a helper process holding stdout -> LIVE, honest label, no hang
+pass B Junie network down (exits 1 at once) -> CACHED/AUTO, honest label, no hang
+pass B Junie not installed (junie not on PATH) -> CACHED/AUTO, honest label, no hang
+pass B Junie 3 MB of garbage on stdout, then a good pair -> LIVE, honest label, no hang
+pass B Junie garbage text in both files -> CACHED/AUTO, honest label, no hang
+pass B Junie half a file written, then killed at the cut -> CACHED/AUTO, honest label, no hang
+pass B Junie slow but in time (1.5 s), good pair -> LIVE, honest label, no hang
+pass B Junie the real 45-s cut (sleeps forever) -> CACHED/AUTO, honest label, no hang
+pass G 25 offline rounds: every visitor gets a tested pair
+pass G offline: no pair is ever labelled LIVE
+pass G offline: the same pair never shows twice in a row
+pass G offline: each pair ready in < 60 s
+pass G offline sources used: CACHED+AUTO
+
+129 cases, 129 pass, 0 fail. Every case: <temp>/run-1798002608444/results.json
+
+| class | cases | pass | fail | fixed |
+|---|---|---|---|---|
+| A | 94 | 94 | 0 | 0 |
+| B | 10 | 10 | 0 | 0 |
+| F | 20 | 20 | 0 | 0 |
+| G | 5 | 5 | 0 | 0 |
+| all | 129 | 129 | 0 | 0 |
+
+Failures:
+- none
+
+bench took 610 s
+
+$ node bench/bench.js --only C,D,E
+bench: code under test accept-or-reject
+bench: case homes under <temp>/run-1798002608444
+  D round 10: reign 4, live 3, none 0, cache 40, tmp 0, lane 21568 ms
+  D round 20: reign 1, live 4, none 0, cache 40, tmp 0, lane 17820 ms
+  D round 30: reign 0, live 5, none 0, cache 40, tmp 0, lane 17683 ms
+  D round 40: reign 0, live 7, none 0, cache 40, tmp 0, lane 12878 ms
+  D round 50: reign 2, live 9, none 0, cache 40, tmp 0, lane 17012 ms
+  D round 60: reign 0, live 10, none 0, cache 40, tmp 0, lane 18234 ms
+  D round 70: reign 2, live 12, none 0, cache 40, tmp 0, lane 20340 ms
+  D round 80: reign 3, live 13, none 0, cache 40, tmp 0, lane 16208 ms
+  D round 90: reign 0, live 14, none 0, cache 40, tmp 0, lane 14500 ms
+  D round 100: reign 3, live 15, none 0, cache 40, tmp 0, lane 12445 ms
+pass D 101 rounds back to back: every round got a pair
+pass D reserve cache rotates at 40 pairs
+pass D lane.log: one line per prepared pair
+pass D history.log grows linearly (< 400 bytes/round)
+pass D no temp-dir leak per prepared pair
+pass D lane peak memory flat across the run
+pass D no pair shown twice in a row
+pass D no pair comes back within 3 rounds (A/B swapped counts)
+pass D an option from the previous round comes back only as a flagged last resort
+pass D a standoff only comes from a pair lane flagged as empty (nothing lively left)
+pass D the champion stays readable: at most 12 branches all day
+pass D lane never takes longer than cut + 60 s
+pass D 600 fights in one process: heap flat after GC
+pass C initials empty ('') -> a 1-3 letter tag or V<n>
+pass C initials 1 letter ('Q') -> a 1-3 letter tag or V<n>
+pass C initials 2 letters ('JO') -> a 1-3 letter tag or V<n>
+pass C initials 3 letters ('LEO') -> a 1-3 letter tag or V<n>
+pass C initials lower case ('amy') -> a 1-3 letter tag or V<n>
+pass C initials non-Latin (Cyrillic) ('ЖУК') -> a 1-3 letter tag or V<n>
+pass C initials non-Latin (Greek) ('ΔΩΣ') -> a 1-3 letter tag or V<n>
+pass C initials emoji ('🔥🔥🔥') -> a 1-3 letter tag or V<n>
+pass C initials spaces ('A B') -> a 1-3 letter tag or V<n>
+pass C initials digits ('A1B') -> a 1-3 letter tag or V<n>
+pass C initials 4 letters ('ABCD') -> a 1-3 letter tag or V<n>
+pass C initials accented ('ÉVA') -> a 1-3 letter tag or V<n>
+pass C initials whitespace only ('   ') -> a 1-3 letter tag or V<n>
+pass C blocklisted initials ASS (and lower case) -> V<n>
+pass C blocklisted initials KKK (and lower case) -> V<n>
+pass C blocklisted initials NAZ (and lower case) -> V<n>
+pass C blocklisted initials FUK (and lower case) -> V<n>
+pass C blocklisted initials SEX (and lower case) -> V<n>
+pass C initials same as the champion get a suffix (KAI -> KAI2)
+pass C same as 5 earlier players -> AMY, AMY2 .. AMY6
+pass C 100 players with the same initials: no crash, all names distinct
+pass C V<n> from a time-out never collides with a typed tag
+pass C the visitor's tag is on every surface of the outcome (cards, QR, caption)
+pass C a new champion's tag holds the title, the rival the loss
+pass C journal names: a suffixed tag (AMY2) round-trips through history.log
+pass D journal: rounds counted from history.log = rounds played (101)
+pass D journal: the reign after the run = the loop's own counter (0)
+pass D replay of 101 fights: journal reign = loop reign after every fight
+pass D replay: card, header and ready line agree on DEFENDS ×N (54 defences)
+pass D journal: every visitor has a name for the ticker
+pass D ticker never shows null/undefined after the run
+pass D journal of a full day (6000 lines) reads in < 300 ms
+pass E card won · tag AMY · sentence plain · code short · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card won · tag V7 · sentence quotes · code long with && and < · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card won · tag AMY99 · sentence ampersand · code dense && < (head > 190 bytes) · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card won · tag V123 · sentence emoji · code unicode · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card won · tag ZED2 · sentence 300 chars · code short · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card won · tag AMY · sentence one 300-char word · code long with && and < · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card won · tag V7 · sentence empty · code dense && < (head > 190 bytes) · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card lost · tag AMY99 · sentence plain · code unicode · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card lost · tag V123 · sentence quotes · code short · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card lost · tag ZED2 · sentence ampersand · code long with && and < · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card lost · tag AMY · sentence emoji · code dense && < (head > 190 bytes) · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card lost · tag V7 · sentence 300 chars · code unicode · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card lost · tag AMY99 · sentence one 300-char word · code short · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card lost · tag V123 · sentence empty · code long with && and < · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card standoff · tag ZED2 · sentence plain · code dense && < (head > 190 bytes) · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card standoff · tag AMY · sentence quotes · code unicode · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card standoff · tag V7 · sentence ampersand · code short · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card standoff · tag AMY99 · sentence emoji · code long with && and < · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card standoff · tag V123 · sentence 300 chars · code dense && < (head > 190 bytes) · LIVE: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card standoff · tag ZED2 · sentence one 300-char word · code unicode · CACHED: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card standoff · tag AMY · sentence empty · code short · AUTO: <= 190 bytes, QR version <= 8, decodes, fields intact
+pass E card won · tag AMY · sentence plain · code short · LIVE renders on a 390-px phone
+pass E card won · tag V7 · sentence quotes · code long with && and < · CACHED renders on a 390-px phone
+pass E card won · tag AMY99 · sentence ampersand · code dense && < (head > 190 bytes) · AUTO renders on a 390-px phone
+pass E card won · tag V123 · sentence emoji · code unicode · LIVE renders on a 390-px phone
+pass E card won · tag ZED2 · sentence 300 chars · code short · CACHED renders on a 390-px phone
+pass E card won · tag AMY · sentence one 300-char word · code long with && and < · AUTO renders on a 390-px phone
+pass E card won · tag V7 · sentence empty · code dense && < (head > 190 bytes) · LIVE renders on a 390-px phone
+pass E card lost · tag AMY99 · sentence plain · code unicode · CACHED renders on a 390-px phone
+pass E card lost · tag V123 · sentence quotes · code short · AUTO renders on a 390-px phone
+pass E card lost · tag ZED2 · sentence ampersand · code long with && and < · LIVE renders on a 390-px phone
+pass E card lost · tag AMY · sentence emoji · code dense && < (head > 190 bytes) · CACHED renders on a 390-px phone
+pass E card lost · tag V7 · sentence 300 chars · code unicode · AUTO renders on a 390-px phone
+pass E card lost · tag AMY99 · sentence one 300-char word · code short · LIVE renders on a 390-px phone
+pass E card lost · tag V123 · sentence empty · code long with && and < · CACHED renders on a 390-px phone
+pass E card standoff · tag ZED2 · sentence plain · code dense && < (head > 190 bytes) · AUTO renders on a 390-px phone
+pass E card standoff · tag AMY · sentence quotes · code unicode · LIVE renders on a 390-px phone
+pass E card standoff · tag V7 · sentence ampersand · code short · CACHED renders on a 390-px phone
+pass E card standoff · tag AMY99 · sentence emoji · code long with && and < · AUTO renders on a 390-px phone
+pass E card standoff · tag V123 · sentence 300 chars · code dense && < (head > 190 bytes) · LIVE renders on a 390-px phone
+pass E card standoff · tag ZED2 · sentence one 300-char word · code unicode · CACHED renders on a 390-px phone
+pass E card standoff · tag AMY · sentence empty · code short · AUTO renders on a 390-px phone
+
+87 cases, 87 pass, 0 fail. Every case: <temp>/run-1798002608444/results.json
+
+| class | cases | pass | fail | fixed |
+|---|---|---|---|---|
+| C | 25 | 25 | 0 | 0 |
+| D | 20 | 20 | 0 | 0 |
+| E | 42 | 42 | 0 | 0 |
+| all | 87 | 87 | 0 | 0 |
+
+Failures:
+- none
+
+bench took 1461 s
+
